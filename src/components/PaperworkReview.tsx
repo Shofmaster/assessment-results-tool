@@ -72,6 +72,8 @@ import {
   buildReferenceOptionGroups,
   referenceOptionValue,
   newFinding,
+  serializeFindings,
+  findingsFromStored,
   reviewToPdfItem,
 } from './paperwork/paperworkReviewHelpers';
 import type { PaperworkReviewForPdf } from '../services/paperworkReviewPdfGenerator';
@@ -133,8 +135,6 @@ export default function PaperworkReview() {
   const activeProject = useProject(activeProjectId || undefined) as any;
 
   const allDocuments = (useDocuments(activeProjectId || undefined) || []) as any[];
-  const entityDocuments = (useDocuments(activeProjectId || undefined, 'entity') || []) as any[];
-  const smsDocuments = (useDocuments(activeProjectId || undefined, 'sms') || []) as any[];
   const referenceDocuments = (useDocuments(activeProjectId || undefined, 'reference') || []) as any[];
   const sharedRefDocs = (useSharedReferenceDocsResolved() || []) as any[];
   const paperworkKbAgentIds = useMemo(() => AUDIT_AGENTS.map((a) => a.id), []);
@@ -414,6 +414,21 @@ export default function PaperworkReview() {
     return await res.arrayBuffer();
   };
 
+  /** Downloads a document and extracts its text; throws when nothing readable comes back. */
+  const extractTextFromUrl = async (url: string, doc: any): Promise<string> => {
+    const fileBuffer = await fetchFileBuffer(url);
+    const extracted = await extractorRef.current.extractText(
+      fileBuffer,
+      doc.name,
+      doc.mimeType || 'application/octet-stream',
+      paperworkReviewModel
+    );
+    if (!extracted.trim()) {
+      throw new Error(`No readable text found in "${doc.name}".`);
+    }
+    return extracted;
+  };
+
   const ensureProjectDocText = async (doc: any): Promise<string> => {
     if (!doc) return '';
     const existing = getEffectiveDocText(doc);
@@ -431,16 +446,7 @@ export default function PaperworkReview() {
       if (!url) {
         throw new Error(`No stored file found for "${doc.name}". Re-import this file once so extraction can run automatically.`);
       }
-      const fileBuffer = await fetchFileBuffer(url);
-      const extracted = await extractorRef.current.extractText(
-        fileBuffer,
-        doc.name,
-        doc.mimeType || 'application/octet-stream',
-        paperworkReviewModel
-      );
-      if (!extracted.trim()) {
-        throw new Error(`No readable text found in "${doc.name}".`);
-      }
+      const extracted = await extractTextFromUrl(url, doc);
       await updateDocumentExtractedText({
         documentId: doc._id as Id<'documents'>,
         extractedText: extracted,
@@ -471,16 +477,7 @@ export default function PaperworkReview() {
       if (!url) {
         throw new Error(`No stored file found for shared reference "${doc.name}".`);
       }
-      const fileBuffer = await fetchFileBuffer(url);
-      const extracted = await extractorRef.current.extractText(
-        fileBuffer,
-        doc.name,
-        doc.mimeType || 'application/octet-stream',
-        paperworkReviewModel
-      );
-      if (!extracted.trim()) {
-        throw new Error(`No readable text found in "${doc.name}".`);
-      }
+      const extracted = await extractTextFromUrl(url, doc);
       setDocTextOverrides((prev) => ({ ...prev, [doc._id]: extracted }));
       return extracted;
     } finally {
@@ -797,15 +794,7 @@ export default function PaperworkReview() {
     try {
       await updateReview({
         reviewId: currentReviewId,
-        findings: findings.map(({ id, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
-          id,
-          severity,
-          location,
-          description,
-          humanStatus: humanStatus || 'draft',
-          reviewedBy,
-          reviewedAt,
-        })),
+        findings: serializeFindings(findings),
         reviewScope: reviewScope.trim() || undefined,
         notes: notes || undefined,
       });
@@ -827,15 +816,7 @@ export default function PaperworkReview() {
         reviewId: currentReviewId,
         status: 'completed',
         verdict,
-        findings: findings.map(({ id, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
-          id,
-          severity,
-          location,
-          description,
-          humanStatus: humanStatus || 'draft',
-          reviewedBy,
-          reviewedAt,
-        })),
+        findings: serializeFindings(findings),
         reviewScope: reviewScope.trim() || undefined,
         notes: notes || undefined,
       });
@@ -970,7 +951,7 @@ export default function PaperworkReview() {
       }
       try {
         toAdd.push(await readImageAsBase64(file));
-      } catch (err) {
+      } catch {
         toast.error(`Failed to read ${file.name}`);
       }
     }
@@ -1153,28 +1134,12 @@ export default function PaperworkReview() {
             description: f.description,
             humanStatus: 'draft',
           }));
-          const existingFindings: ReviewFinding[] = (review.findings as any[])?.map((f: any) => ({
-            id: f.id || crypto.randomUUID(),
-            severity: f.severity || 'minor',
-            location: f.location,
-            description: f.description ?? '',
-            humanStatus: f.humanStatus || 'draft',
-            reviewedBy: f.reviewedBy,
-            reviewedAt: f.reviewedAt,
-          })) ?? [];
+          const existingFindings: ReviewFinding[] = findingsFromStored(review.findings);
           const combined =
             i === 0 ? [...existingFindings, ...docFindings, ...crossAsFindings] : [...existingFindings, ...docFindings];
           await updateReview({
             reviewId,
-            findings: combined.map(({ id: fid, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
-              id: fid,
-              severity,
-              location,
-              description,
-              humanStatus: humanStatus || 'draft',
-              reviewedBy,
-              reviewedAt,
-            })),
+            findings: serializeFindings(combined),
           });
           if (reviewId === currentReviewId) {
             setFindings(combined);
@@ -1220,27 +1185,11 @@ export default function PaperworkReview() {
           description: f.description,
           humanStatus: 'draft',
         }));
-        const existingFindings: ReviewFinding[] = (review.findings as any[])?.map((f: any) => ({
-          id: f.id || crypto.randomUUID(),
-          severity: f.severity || 'minor',
-          location: f.location,
-          description: f.description ?? '',
-          humanStatus: f.humanStatus || 'draft',
-          reviewedBy: f.reviewedBy,
-          reviewedAt: f.reviewedAt,
-        })) ?? [];
+        const existingFindings: ReviewFinding[] = findingsFromStored(review.findings);
         const combined = [...existingFindings, ...newFindings];
         await updateReview({
           reviewId,
-          findings: combined.map(({ id: fid, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
-            id: fid,
-            severity,
-            location,
-            description,
-            humanStatus: humanStatus || 'draft',
-            reviewedBy,
-            reviewedAt,
-          })),
+          findings: serializeFindings(combined),
         });
         if (reviewId === currentReviewId) {
           setFindings(combined);
@@ -1830,19 +1779,11 @@ export default function PaperworkReview() {
                         try {
                           await updateReview({
                             reviewId: currentReviewId,
-                            findings: findings.map(({ id: fid, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
-                              id: fid,
-                              severity,
-                              location,
-                              description,
-                              humanStatus: humanStatus || 'draft',
-                              reviewedBy,
-                              reviewedAt,
-                            })),
+                            findings: serializeFindings(findings),
                             reviewScope: reviewScope.trim() || undefined,
                             notes: notes || undefined,
                           });
-                        } catch (_) {
+                        } catch {
                           /* keep editing current on save error */
                         }
                       }

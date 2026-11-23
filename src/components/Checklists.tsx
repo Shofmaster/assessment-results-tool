@@ -70,7 +70,7 @@ import {
 import { useFocusViewHeading } from "../hooks/useFocusViewHeading";
 import { AUDIT_CHECKLIST_TEMPLATES, getFrameworkTemplate } from "../config/auditChecklistTemplates";
 import { getDueStatus } from "../types/inspectionSchedule";
-import { Button, GlassCard, Input, Select, PageHeader, ProjectGate } from "./ui";
+import { Button, GlassCard, Input, Select, ProjectGate } from "./ui";
 import {
   type ChecklistItemStatus,
   type DueFilter,
@@ -780,7 +780,7 @@ export default function Checklists() {
     const errors: string[] = [];
     await Promise.allSettled(
       pfItems.map((i: any) =>
-        updateChecklistItem({ checklistItemId: i._id as any, passFail: pf as any }).catch((e: any) => {
+        updateChecklistItem({ checklistItemId: i._id as any, passFail: pf as any }).catch(() => {
           errors.push(i.title ?? i._id);
         })
       )
@@ -2474,7 +2474,7 @@ export default function Checklists() {
                   <div>
                     <p className="text-xs font-semibold text-white/50 uppercase tracking-wide mb-2">Compliance Trend (closed cycles)</p>
                     <div className="space-y-1.5">
-                      {closedOccs.map((o: any, i: number) => (
+                      {closedOccs.map((o: any) => (
                         <div key={o._id} className="flex items-center gap-3">
                           <span className="text-xs text-white/50 w-16 shrink-0">Cycle {o.occurrenceIndex}</span>
                           <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">

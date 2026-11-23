@@ -9,7 +9,7 @@ import {
   FiCheck,
 } from 'react-icons/fi';
 import { toast } from 'sonner';
-import { Button, GlassCard, Badge } from './ui';
+import { Button, GlassCard } from './ui';
 import { ManualDocxGenerator } from '../services/manualDocxGenerator';
 import type {
   ManualExportConfig,
@@ -40,7 +40,6 @@ export default function ManualExportModal({
   open,
   onClose,
   approvedSections,
-  manualTypeId,
   manualTypeLabel,
   standards,
   companyName,

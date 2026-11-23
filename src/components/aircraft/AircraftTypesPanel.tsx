@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiEdit2, FiPlus, FiTrash2, FiX } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiX } from 'react-icons/fi';
 import { toast } from 'sonner';
 import {
   useAircraftTypes,

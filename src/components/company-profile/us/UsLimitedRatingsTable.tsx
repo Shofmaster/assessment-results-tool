@@ -14,10 +14,10 @@ const inputCls =
 type Props = { companyId: string; authority?: "faa" | "easa" };
 
 export default function UsLimitedRatingsTable({ companyId, authority = "faa" }: Props) {
-  const list = (useLimitedRatingsByCompany(companyId) as any[]) ?? [];
+  const list = useLimitedRatingsByCompany(companyId) as any[] | undefined;
   const filtered = useMemo(() => {
-    if (authority === "easa") return list.filter((r) => isEasaAuthority(r.authority));
-    return list.filter((r) => isFaaAuthority(r.authority));
+    if (authority === "easa") return (list ?? []).filter((r) => isEasaAuthority(r.authority));
+    return (list ?? []).filter((r) => isFaaAuthority(r.authority));
   }, [list, authority]);
   const add = useAddLimitedRating();
   const remove = useRemoveLimitedRating();

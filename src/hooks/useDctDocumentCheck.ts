@@ -17,7 +17,7 @@
  *   - Rate-limit hits surface a single coalesced toast and rely on the engine's
  *     own backoff — there is no extra client retry loop.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useConvex } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '../../convex/_generated/api';

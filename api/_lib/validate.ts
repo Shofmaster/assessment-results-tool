@@ -180,3 +180,9 @@ export function checkBodySize(req: { headers?: Record<string, unknown> }): Valid
   }
   return null;
 }
+
+/** Compact thinking summary for audit logs: the budget, 'adaptive', or 0 when off. */
+export function thinkingForLog(thinking: ValidatedRequest['thinking']): number | 'adaptive' {
+  if (!thinking) return 0;
+  return thinking.type === 'enabled' ? thinking.budget_tokens : 'adaptive';
+}

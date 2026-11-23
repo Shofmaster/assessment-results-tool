@@ -14,8 +14,8 @@ const inputCls =
 type Props = { companyId: string };
 
 export default function UsCapabilityListTable({ companyId }: Props) {
-  const caps = (useCapabilityListByCompany(companyId) as any[]) ?? [];
-  const faaCaps = useMemo(() => caps.filter((c) => isFaaAuthority(c.authority)), [caps]);
+  const caps = useCapabilityListByCompany(companyId) as any[] | undefined;
+  const faaCaps = useMemo(() => (caps ?? []).filter((c) => isFaaAuthority(c.authority)), [caps]);
   const add = useAddCapabilityItem();
   const remove = useRemoveCapabilityItem();
   const [draft, setDraft] = useState({

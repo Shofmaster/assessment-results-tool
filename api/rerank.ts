@@ -3,7 +3,7 @@ import { applyCors } from './_lib/cors.js';
 import { applyRateLimitForKey } from './_lib/rateLimit.js';
 import {
   AiCredentialError,
-  projectHintFromRequest,
+  credentialContextFromRequest,
   withResolvedKey,
 } from './_lib/aiCredentials.js';
 
@@ -27,7 +27,6 @@ async function rerankVoyage(
   topK: number | undefined,
   apiKey: string,
 ): Promise<Array<{ index: number; relevance_score: number }>> {
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RERANK_TIMEOUT_MS);
   try {
@@ -60,6 +59,24 @@ async function rerankVoyage(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Pass through a valid upstream 4xx/5xx; a timeout is 504, anything else 500. */
+function rerankErrorStatus(error: any): number {
+  if (typeof error?.status === 'number' && error.status >= 400 && error.status < 600) {
+    return error.status;
+  }
+  return error?.name === 'AbortError' ? 504 : 500;
+}
+
+/** Generic client-facing copy; upstream detail stays in the server log. */
+function rerankErrorMessage(status: number): string {
+  if (status === 429) return 'Rerank rate limit hit — please wait a moment and try again.';
+  if (status === 504) return 'Rerank request timed out — results will use fusion order.';
+  if (status >= 400 && status < 500) {
+    return 'The rerank request was rejected. Please adjust and try again.';
+  }
+  return 'Rerank request failed. Please try again.';
 }
 
 export default async function handler(req: any, res: any) {
@@ -111,11 +128,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const credentialContext = {
-      clerkToken: auth.token as string,
-      userId: auth.userId as string,
-      projectId: projectHintFromRequest(req),
-    };
+    const credentialContext = credentialContextFromRequest(req, auth);
     const ranked = await withResolvedKey('voyage', credentialContext, (apiKey) =>
       rerankVoyage(query.trim(), documents, topK, apiKey),
     );
@@ -143,21 +156,8 @@ export default async function handler(req: any, res: any) {
       res.status(error.status).send(error.message);
       return;
     }
-    const upstreamStatus: number =
-      typeof error?.status === 'number' && error.status >= 400 && error.status < 600
-        ? error.status
-        : error?.name === 'AbortError'
-          ? 504
-          : 500;
+    const upstreamStatus = rerankErrorStatus(error);
     console.error('[api/rerank]', upstreamStatus, error?.message, error?.stack || '');
-    const message =
-      upstreamStatus === 429
-        ? 'Rerank rate limit hit — please wait a moment and try again.'
-        : upstreamStatus === 504
-          ? 'Rerank request timed out — results will use fusion order.'
-          : upstreamStatus >= 400 && upstreamStatus < 500
-            ? 'The rerank request was rejected. Please adjust and try again.'
-            : 'Rerank request failed. Please try again.';
-    res.status(upstreamStatus).send(message);
+    res.status(upstreamStatus).send(rerankErrorMessage(upstreamStatus));
   }
 }

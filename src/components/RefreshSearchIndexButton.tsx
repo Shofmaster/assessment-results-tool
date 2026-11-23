@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useConvex } from 'convex/react';
 import { FiRefreshCw, FiCheck, FiAlertCircle } from 'react-icons/fi';
 import { buildProjectSearchIndexes, type BuildIndexResult } from '../services/driveSearchIntegration';
@@ -9,6 +9,11 @@ import {
 } from '../services/localFileAccess';
 import { FolderNotWritableError } from '../services/folderIndexStorage';
 
+function storesLabel(stores: BuildIndexResult['stores']): string {
+  const names = stores.map((s) => (s === 'folder' ? 'linked folder' : 'Google Drive'));
+  return names.length ? ` · saved to ${names.join(' and ')}` : '';
+}
+
 /**
  * Builds / refreshes the project's external search indexes: the shared one inside
  * the linked manuals folder, and the Drive-hosted one when Drive is connected.
@@ -16,10 +21,6 @@ import { FolderNotWritableError } from '../services/folderIndexStorage';
  * writes the per-project `<projectId>.aqv.json` vector file — no document text is
  * stored, only vectors + offsets.
  */
-function storesLabel(stores: BuildIndexResult['stores']): string {
-  const names = stores.map((s) => (s === 'folder' ? 'linked folder' : 'Google Drive'));
-  return names.length ? ` · saved to ${names.join(' and ')}` : '';
-}
 export default function RefreshSearchIndexButton({
   projectId,
   className,
@@ -46,15 +47,12 @@ export default function RefreshSearchIndexButton({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
-  const subset =
-    (documentIds && documentIds.length > 0) || (categories && categories.length > 0);
-  const defaultLabel = subset
-    ? documentIds && documentIds.length > 0
-      ? `Refresh ${documentIds.length} selected`
-      : 'Refresh this category'
-    : 'Refresh search index';
+  const hasDocumentSubset = !!documentIds && documentIds.length > 0;
+  const subset = hasDocumentSubset || (!!categories && categories.length > 0);
+  let defaultLabel = 'Refresh search index';
+  if (hasDocumentSubset) defaultLabel = `Refresh ${documentIds.length} selected`;
+  else if (subset) defaultLabel = 'Refresh this category';
 
   const handleClick = async () => {
     if (!projectId || busy) return;
@@ -76,7 +74,6 @@ export default function RefreshSearchIndexButton({
     setBusy(true);
     setStatus('Starting…');
     const controller = new AbortController();
-    abortRef.current = controller;
     try {
       const result = await buildProjectSearchIndexes(
         convex,
@@ -101,7 +98,6 @@ export default function RefreshSearchIndexButton({
       setStatus(null);
     } finally {
       setBusy(false);
-      abortRef.current = null;
     }
   };
 

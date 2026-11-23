@@ -181,7 +181,8 @@ async function authedClaudeFetch(
   return response;
 }
 
-function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+/** Resolve after `ms`, or reject with `ClaudeRequestCancelledError` if `signal` aborts first. */
+export function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   if (!signal) {
     return new Promise((r) => setTimeout(r, ms));

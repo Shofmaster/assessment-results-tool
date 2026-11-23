@@ -11,8 +11,9 @@
  * FileSystemDirectoryHandle.
  */
 
-const IDB_NAME = 'aviation-local-files';
-const IDB_STORE = 'handles';
+import { idbGet, idbPut, type KeyValueStore } from './keyValueIdb';
+
+const HANDLES_STORE: KeyValueStore = { dbName: 'aviation-local-files', storeName: 'handles' };
 const DIR_HANDLE_KEY = 'manuals-dir';
 
 /**
@@ -71,47 +72,6 @@ export function isLocalFileAccessSupported(): boolean {
   return typeof window !== 'undefined' && typeof (window as any).showDirectoryPicker === 'function';
 }
 
-function openIdb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-        req.result.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function idbGet<T>(key: string): Promise<T | undefined> {
-  const db = await openIdb();
-  try {
-    return await new Promise<T | undefined>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result as T | undefined);
-      req.onerror = () => reject(req.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
-async function idbSet(key: string, value: unknown): Promise<void> {
-  const db = await openIdb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(value, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
 /**
  * Prompt the user to pick their manuals directory and persist the link.
  * Desktop: native dialog + path in userData. Browser: FSA handle in IndexedDB.
@@ -131,7 +91,7 @@ export async function pickManualsDirectory(): Promise<FileSystemDirectoryHandle 
   const handle: FileSystemDirectoryHandle = await (window as any).showDirectoryPicker({
     mode: 'readwrite',
   });
-  await idbSet(DIR_HANDLE_KEY, handle);
+  await idbPut(HANDLES_STORE, DIR_HANDLE_KEY, handle);
   return handle;
 }
 
@@ -155,7 +115,7 @@ export async function getLinkedFolder(): Promise<LinkedFolder | null> {
     return { kind: 'desktop', name: st.name, path: st.path, id: st.path };
   }
   try {
-    const handle = await idbGet<FileSystemDirectoryHandle>(DIR_HANDLE_KEY);
+    const handle = await idbGet<FileSystemDirectoryHandle>(HANDLES_STORE, DIR_HANDLE_KEY);
     if (!handle) return null;
     return {
       kind: 'fsa',
@@ -196,7 +156,7 @@ export async function getManualsFolderAccess(): Promise<ManualsFolderAccess> {
 
   let handle: FileSystemDirectoryHandle | undefined;
   try {
-    handle = await idbGet<FileSystemDirectoryHandle>(DIR_HANDLE_KEY);
+    handle = await idbGet<FileSystemDirectoryHandle>(HANDLES_STORE, DIR_HANDLE_KEY);
   } catch {
     return { status: 'none' };
   }

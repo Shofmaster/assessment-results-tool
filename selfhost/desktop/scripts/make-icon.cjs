@@ -17,7 +17,7 @@
  *
  *     npx electron scripts/make-icon.cjs
  */
-const { app, BrowserWindow, nativeImage } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

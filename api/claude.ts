@@ -1,14 +1,15 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { verifyRequestAuth } from './_lib/auth.js';
-import { checkBodySize, validateClaudeRequest } from './_lib/validate.js';
+import { checkBodySize, thinkingForLog, validateClaudeRequest } from './_lib/validate.js';
 import { getClaudeModelCatalog } from './_lib/modelCatalog.js';
 import { applyCors } from './_lib/cors.js';
 import { applyRateLimitForKey } from './_lib/rateLimit.js';
 import {
   AiCredentialError,
+  credentialContextFromRequest,
   invalidateAiKey,
   isAuthRejection,
-  projectHintFromRequest,
+  providerErrorStatus,
   resolveAiKey,
 } from './_lib/aiCredentials.js';
 
@@ -20,11 +21,31 @@ function sendSSE(res: any, data: object) {
   res.write(`data: ${JSON.stringify(data)}\n\n`);
 }
 
-/** Anthropic attaches `status` to its thrown errors; dig it out of either shape. */
-function upstreamStatusOf(error: any): number | undefined {
-  if (typeof error?.status === 'number') return error.status;
-  if (typeof error?.response?.status === 'number') return error.response.status;
+const KEY_REJECTED_MESSAGE =
+  'Your Anthropic key was rejected. A company admin should re-check it in Settings → AI Keys.';
+
+function isHttpErrorStatus(status: number | undefined): status is number {
+  return status !== undefined && status >= 400 && status < 600;
+}
+
+/** Retry-After from either SDK error shape (plain headers object or a fetch Headers). */
+function retryAfterOf(error: any): string | undefined {
+  if (typeof error?.headers?.['retry-after'] === 'string') return error.headers['retry-after'];
+  if (typeof error?.response?.headers?.get === 'function') {
+    return error.response.headers.get('retry-after') ?? undefined;
+  }
   return undefined;
+}
+
+/** Generic client-facing copy; upstream detail stays in the server log. */
+function claudeErrorMessage(status: number | undefined): string {
+  if (status === 429) return 'Anthropic rate limit hit — please wait a moment and try again.';
+  if (status === 529) return 'Anthropic is overloaded — please retry shortly.';
+  if (isAuthRejection(status)) return KEY_REJECTED_MESSAGE;
+  if (status && status >= 400 && status < 500) {
+    return 'Claude rejected the request. Please adjust and try again.';
+  }
+  return 'Claude request failed. Please try again.';
 }
 
 export default async function handler(req: any, res: any) {
@@ -60,13 +81,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    // Which company pays for this call. The project hint is untrusted - Convex
-    // re-authorizes it against the caller's memberships and drops it if bogus.
-    const credentialContext = {
-      clerkToken: auth.token as string,
-      userId: auth.userId as string,
-      projectId: projectHintFromRequest(req),
-    };
+    const credentialContext = credentialContextFromRequest(req, auth);
 
     let resolved;
     try {
@@ -97,7 +112,7 @@ export default async function handler(req: any, res: any) {
         userId: auth.userId,
         model,
         max_tokens,
-        thinking: thinking ? (thinking.type === 'enabled' ? thinking.budget_tokens : 'adaptive') : 0,
+        thinking: thinkingForLog(thinking),
         stream: streamRequested,
         credentialSource: resolved.source,
         companyId: resolved.companyId,
@@ -139,7 +154,7 @@ export default async function handler(req: any, res: any) {
       try {
         await runStream(resolved.apiKey);
       } catch (streamErr: any) {
-        const status = upstreamStatusOf(streamErr);
+        const status = providerErrorStatus(streamErr);
 
         // A rotated or revoked key: drop the cached copy and try once more.
         // Only safe while nothing has been written yet.
@@ -151,12 +166,12 @@ export default async function handler(req: any, res: any) {
             res.end();
             return;
           } catch (retryErr: any) {
-            const retryStatus = upstreamStatusOf(retryErr);
+            const retryStatus = providerErrorStatus(retryErr);
             const message = isAuthRejection(retryStatus)
-              ? 'Your Anthropic key was rejected. A company admin should re-check it in Settings → AI Keys.'
+              ? KEY_REJECTED_MESSAGE
               : retryErr?.message || 'Stream failed';
             if (!headersSent) {
-              res.status(retryStatus && retryStatus >= 400 && retryStatus < 600 ? retryStatus : 500);
+              res.status(isHttpErrorStatus(retryStatus) ? retryStatus : 500);
               res.send(message);
               return;
             }
@@ -177,7 +192,7 @@ export default async function handler(req: any, res: any) {
     try {
       result = await new Anthropic({ apiKey: resolved.apiKey }).messages.create(request);
     } catch (err: any) {
-      if (!isAuthRejection(upstreamStatusOf(err))) throw err;
+      if (!isAuthRejection(providerErrorStatus(err))) throw err;
       // Same one-shot retry as the streaming path.
       invalidateAiKey(resolved.cacheKey);
       const retry = await resolveAiKey('anthropic', credentialContext);
@@ -188,26 +203,12 @@ export default async function handler(req: any, res: any) {
   } catch (error: any) {
     // Preserve Anthropic error classification so the client can decide whether
     // to retry. The SDK attaches `status` (429/529/etc.) on its thrown errors.
-    const upstreamStatus = upstreamStatusOf(error);
-    const retryAfterSeconds: string | undefined =
-      typeof error?.headers?.['retry-after'] === 'string'
-        ? error.headers['retry-after']
-        : typeof error?.response?.headers?.get === 'function'
-          ? (error.response.headers.get('retry-after') ?? undefined)
-          : undefined;
+    const upstreamStatus = providerErrorStatus(error);
+    const retryAfterSeconds = retryAfterOf(error);
     // Log the detail server-side only; clients get a generic message so
     // upstream internals (key hints, infra paths) never leak in responses.
     console.error('[api/claude]', upstreamStatus ?? 500, error?.message, error?.stack || '');
-    const message =
-      upstreamStatus === 429
-        ? 'Anthropic rate limit hit — please wait a moment and try again.'
-        : upstreamStatus === 529
-          ? 'Anthropic is overloaded — please retry shortly.'
-          : isAuthRejection(upstreamStatus)
-            ? 'Your Anthropic key was rejected. A company admin should re-check it in Settings → AI Keys.'
-            : upstreamStatus && upstreamStatus >= 400 && upstreamStatus < 500
-              ? 'Claude rejected the request. Please adjust and try again.'
-              : 'Claude request failed. Please try again.';
+    const message = claudeErrorMessage(upstreamStatus);
     if (streamRequested && res.headersSent) {
       try {
         sendSSE(res, { type: 'error', error: message, status: upstreamStatus });
@@ -224,11 +225,7 @@ export default async function handler(req: any, res: any) {
         }
       }
       // Pass through 4xx/5xx upstream statuses unchanged when they look valid.
-      const statusToReturn =
-        upstreamStatus && upstreamStatus >= 400 && upstreamStatus < 600
-          ? upstreamStatus
-          : 500;
-      res.status(statusToReturn).send(message);
+      res.status(isHttpErrorStatus(upstreamStatus) ? upstreamStatus : 500).send(message);
     }
   }
 }

@@ -92,7 +92,7 @@ export async function fetchFileFromServer(
   let res: Response;
   try {
     res = await fetch(url, { headers: await buildHeaders(config, url) });
-  } catch (err) {
+  } catch {
     // Network failure / CORS rejection surface as a TypeError in the browser.
     // A same-origin source cannot hit CORS, so naming it would misdirect.
     throw new ServerUnreachableError(

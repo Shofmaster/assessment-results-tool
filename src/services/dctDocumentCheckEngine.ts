@@ -1,6 +1,13 @@
 import { ClaudeRateLimitError, ClaudeRequestCancelledError, createClaudeMessage } from './claudeProxy';
 import { getDctDocumentCheckSystemPrompt } from './auditAgents';
-import type { TraceabilityCompanyDoc, TraceabilityQuestionRow } from './dctTraceabilityEngine';
+import {
+  buildDocumentCorpus,
+  extractJsonArray,
+  formatQuestionBlock,
+  responseText,
+  type TraceabilityCompanyDoc,
+  type TraceabilityQuestionRow,
+} from './dctTraceabilityEngine';
 
 export type DctFindingSeverity = 'critical' | 'major' | 'minor' | 'observation';
 
@@ -16,44 +23,6 @@ export type DctDocumentCheckResult = {
 const MAX_CORPUS_CHARS = 120_000;
 const DEFAULT_BATCH = 10;
 const VALID_SEVERITY = new Set<DctFindingSeverity>(['critical', 'major', 'minor', 'observation']);
-
-function buildCorpus(docs: TraceabilityCompanyDoc[]): string {
-  const parts: string[] = [];
-  let used = 0;
-  const sorted = [...docs].sort((a, b) => {
-    const pri = (c: string | undefined) =>
-      c === 'entity' ? 0 : c === 'regulatory' ? 1 : c === 'sms' ? 2 : 3;
-    return pri(a.category) - pri(b.category);
-  });
-  for (const d of sorted) {
-    const header = `\n\n=== DOCUMENT id=${d.id} name=${d.name} category=${d.category ?? 'unknown'} ===\n`;
-    const chunk = header + d.text;
-    if (used + chunk.length > MAX_CORPUS_CHARS) {
-      const remain = MAX_CORPUS_CHARS - used - header.length;
-      if (remain < 500) break;
-      parts.push(header + d.text.slice(0, remain) + '\n[…truncated…]');
-      break;
-    }
-    parts.push(chunk);
-    used += chunk.length;
-  }
-  return parts.join('');
-}
-
-function extractJsonArray(text: string): unknown[] | null {
-  for (const opener of ['[{', '[']) {
-    const start = text.indexOf(opener);
-    const end = text.lastIndexOf(']');
-    if (start === -1 || end === -1 || end <= start) continue;
-    try {
-      const parsed = JSON.parse(text.slice(start, end + 1));
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      // try next opener
-    }
-  }
-  return null;
-}
 
 function normalizeSeverity(value: unknown): DctFindingSeverity {
   if (typeof value !== 'string') return 'observation';
@@ -78,7 +47,7 @@ export async function runDctDocumentCheckBatch(
   const batchSize = options?.batchSize ?? DEFAULT_BATCH;
   const system =
     options?.systemPrompt ?? getDctDocumentCheckSystemPrompt('faa-dct-traceability');
-  const corpus = buildCorpus(companyDocs);
+  const corpus = buildDocumentCorpus(companyDocs, MAX_CORPUS_CHARS);
   const idSet = new Set(companyDocs.map((d) => d.id));
   const out: DctDocumentCheckResult[] = [];
 
@@ -95,12 +64,7 @@ export async function runDctDocumentCheckBatch(
       if (signal?.aborted) return out;
     }
     const slice = questions.slice(i, i + batchSize);
-    const qBlock = slice
-      .map(
-        (q) =>
-          `- comparisonId: ${q.comparisonId}\n  dct: ${q.dctFileName ?? '—'}\n  question: ${q.questionText.replace(/\s+/g, ' ').trim()}\n  refs: ${(q.questionReferences ?? []).join('; ') || '—'}`,
-      )
-      .join('\n');
+    const qBlock = formatQuestionBlock(slice);
 
     let res;
     try {
@@ -127,7 +91,6 @@ export async function runDctDocumentCheckBatch(
             if (status === 429 || status === 529) {
               options?.onRateLimit?.({ batchIndex, waitMs });
             }
-            // eslint-disable-next-line no-console
             console.info(
               `[dct-document-check] retrying batch ${batchIndex + 1} (attempt ${attempt}) after ${Math.round(waitMs / 1000)}s — status ${status ?? 'network'}`,
             );
@@ -136,7 +99,6 @@ export async function runDctDocumentCheckBatch(
       );
     } catch (err) {
       if (err instanceof ClaudeRequestCancelledError) return out;
-      // eslint-disable-next-line no-console
       console.error(`[dct-document-check] batch ${batchIndex + 1} failed`, err);
       if (err instanceof ClaudeRateLimitError) {
         options?.onRateLimit?.({ batchIndex, waitMs: err.retryAfterMs ?? 0 });
@@ -146,11 +108,7 @@ export async function runDctDocumentCheckBatch(
       continue;
     }
 
-    const text =
-      res.content
-        ?.map((b) => (b.type === 'text' && 'text' in b ? (b as { text?: string }).text : ''))
-        .join('\n') ?? '';
-    const arr = extractJsonArray(text);
+    const arr = extractJsonArray(responseText(res));
     if (!arr) {
       options?.onBatchError?.({ batchIndex, reason: 'parse', message: 'Model response was not valid JSON for this batch.' });
       options?.onBatchProgress?.(Math.min(i + batchSize, questions.length), questions.length);

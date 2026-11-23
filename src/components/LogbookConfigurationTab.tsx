@@ -17,6 +17,13 @@ import {
 import { FiPlus } from 'react-icons/fi';
 import { toast } from 'sonner';
 
+/** Sort key for life-limited components: overdue first, then by remainingPct asc, manual-check last. */
+function urgencyRank(ttl: TTLResult): number {
+  if (ttl.manualCheck) return 1;
+  if (ttl.remaining <= 0) return -1;
+  return ttl.remainingPct;
+}
+
 export default function LogbookConfigurationTab({
   projectId,
   aircraftId,
@@ -71,13 +78,8 @@ export default function LogbookConfigurationTab({
       .filter((c) => c.isLifeLimited && c.lifeLimit)
       .map((c) => ({ c, ttl: calcTTL(c, currentTT) }))
       .filter((x) => x.ttl !== null)
-      .sort((a, b) => {
-        // Sort by urgency: overdue first, then by remainingPct asc, then manual-check last
-        const aR = a.ttl!.manualCheck ? 1 : a.ttl!.remaining <= 0 ? -1 : a.ttl!.remainingPct;
-        const bR = b.ttl!.manualCheck ? 1 : b.ttl!.remaining <= 0 ? -1 : b.ttl!.remainingPct;
-        return aR - bR;
-      }) as { c: AircraftComponent; ttl: TTLResult }[];
-  }, [components, currentTT, entries]);
+      .sort((a, b) => urgencyRank(a.ttl!) - urgencyRank(b.ttl!)) as { c: AircraftComponent; ttl: TTLResult }[];
+  }, [components, currentTT]);
 
   const overdueCt = lifeLimitedComponents.filter((x) => !x.ttl.manualCheck && x.ttl.remaining <= 0).length;
   const warnCt = lifeLimitedComponents.filter((x) => !x.ttl.manualCheck && x.ttl.remaining > 0 && x.ttl.remainingPct < 0.20).length;

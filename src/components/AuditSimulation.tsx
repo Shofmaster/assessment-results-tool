@@ -25,7 +25,7 @@ import {
   useAddEntityIssue,
 } from '../hooks/useConvexData';
 import { useStandardsAgentDocs } from '../hooks/useStandardsAgentDocs';
-import type { AuditAgent, AuditMessage, AuditDiscrepancy, SelfReviewMode, SimulationDataSummary, FAAConfig, FAAPartScope, PaperworkReviewContext, PublicUseConfig } from '../types/auditSimulation';
+import type { AuditAgent, AuditMessage, AuditDiscrepancy, SelfReviewMode, SimulationDataSummary, FAAConfig, PaperworkReviewContext, PublicUseConfig } from '../types/auditSimulation';
 import { DEFAULT_FAA_CONFIG } from '../data/faaInspectorTypes';
 import { useFocusViewHeading } from '../hooks/useFocusViewHeading';
 import AuditorQuestionModal from './AuditorQuestionModal';
@@ -36,7 +36,6 @@ import { DocumentExtractor } from '../services/documentExtractor';
 import { searchProjectDocuments } from '../services/driveSearchIntegration';
 import { AUDIT_AGENT_TOP_K } from '../constants/search';
 import { useConvex } from 'convex/react';
-import { api } from '../../convex/_generated/api';
 import {
   hasExtractedTextContent,
   mapProjectDocumentsToOptionalText,
@@ -70,8 +69,6 @@ export default function AuditSimulation() {
   // A2 (experimental): scope each auditor's org documents to vector-retrieved excerpts
   // instead of injecting full entity/SMS docs into every agent. Off by default.
   const [useRetrievalDocs, setUseRetrievalDocs] = useState(false);
-  const [uploadingFor, setUploadingFor] = useState<AuditAgent['id'] | null>(null);
-  const [expandedAgent, setExpandedAgent] = useState<AuditAgent['id'] | null>(null);
   const [messages, setMessages] = useState<AuditMessage[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [simulationError, setSimulationError] = useState<string | null>(null);
@@ -104,7 +101,6 @@ export default function AuditSimulation() {
   const [selectedRegion, setSelectedRegion] = useState<RegionId>('all');
 
   const abortRef = useRef(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const serviceRef = useRef<AuditSimulationService | null>(null);
   const isPausedRef = useRef(false);
   const unpauseResolveRef = useRef<(() => void) | null>(null);
@@ -130,7 +126,6 @@ export default function AuditSimulation() {
 
   const convex = useConvex();
   const assessments = (useAssessments(activeProjectId || undefined) || []) as any[];
-  const regulatoryFiles = (useDocuments(activeProjectId || undefined, 'regulatory') || []) as any[];
   const entityDocuments = (useDocuments(activeProjectId || undefined, 'entity') || []) as any[];
   const smsDocuments = (useDocuments(activeProjectId || undefined, 'sms') || []) as any[];
   const uploadedDocuments = (useDocuments(activeProjectId || undefined, 'uploaded') || []) as any[];
@@ -542,7 +537,7 @@ export default function AuditSimulation() {
           }
         },
         Array.from(selectedAgents) as AuditAgent['id'][],
-        async (round, agentId) => {
+        async () => {
           while (isPausedRef.current && !abortRef.current) {
             await new Promise<void>((resolve) => {
               unpauseResolveRef.current = resolve;
@@ -643,7 +638,7 @@ export default function AuditSimulation() {
       }
       try {
         toAdd.push(await readImageAsBase64(file));
-      } catch (err) {
+      } catch {
         toast.error(`Failed to read ${file.name}`);
       }
     }

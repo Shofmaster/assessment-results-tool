@@ -106,7 +106,7 @@ export const useAppStore = create<AppStore>()(
         companyLibraryFolderByCompanyId: state.companyLibraryFolderByCompanyId,
         companyLibraryAircraftScopeByCompanyId: state.companyLibraryAircraftScopeByCompanyId,
       }),
-      migrate: (persisted, version) => {
+      migrate: (persisted) => {
         const state = (persisted ?? {}) as Partial<AppStore> & { logbookReviewStandard?: string };
         if (!state.companyLibraryFolderByCompanyId || typeof state.companyLibraryFolderByCompanyId !== 'object') {
           state.companyLibraryFolderByCompanyId = {};

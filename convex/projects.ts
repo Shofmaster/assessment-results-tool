@@ -1,7 +1,7 @@
 import { internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { requireAuth, requireCompanyRole, requireProjectOwner } from "./_helpers";
+import { checkIsAerogapPrivileged, requireAuth, requireCompanyRole, requireProjectOwner } from "./_helpers";
 import { assertBundleVersion } from "./lib/projectBundle";
 import { buildProjectBundle, insertProjectBundleContents } from "./lib/projectBundleOps";
 
@@ -61,12 +61,7 @@ export const list = query({
   args: {},
   handler: async (ctx) => {
     const userId = await requireAuth(ctx);
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-      .first();
-
-    if (user?.role === "admin" || user?.role === "aerogap_employee") {
+    if (await checkIsAerogapPrivileged(ctx, userId)) {
       return await ctx.db.query("projects").collect();
     }
 

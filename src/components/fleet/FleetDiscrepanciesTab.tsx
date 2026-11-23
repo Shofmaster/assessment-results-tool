@@ -24,7 +24,16 @@ function statusColor(status: string): string {
 
 /** Sort key: open first, then deferred, then everything closed out. */
 function statusOrder(s: string): number {
-  return s === 'open' ? 0 : s === 'deferred' ? 1 : s === 'resolved' ? 2 : 3;
+  switch (s) {
+    case 'open':
+      return 0;
+    case 'deferred':
+      return 1;
+    case 'resolved':
+      return 2;
+    default:
+      return 3;
+  }
 }
 
 /**

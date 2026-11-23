@@ -15,7 +15,7 @@ async function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRateLimitError(error: unknown): boolean {
+export function isRateLimitError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);
   return (
     msg.includes('429') ||
@@ -145,12 +145,10 @@ async function runOpenai(
     });
   }
 
-  const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = system
-    ? ([
-        { role: 'system', content: system },
-        ...messages.map((m) => ({ role: m.role, content: toOpenaiContent(m.content) } as const)),
-      ] as OpenAI.Chat.ChatCompletionMessageParam[])
-    : (messages.map((m) => ({ role: m.role, content: toOpenaiContent(m.content) })) as OpenAI.Chat.ChatCompletionMessageParam[]);
+  const conversation = messages.map((m) => ({ role: m.role, content: toOpenaiContent(m.content) }));
+  const openaiMessages = (
+    system ? [{ role: 'system', content: system }, ...conversation] : conversation
+  ) as OpenAI.Chat.ChatCompletionMessageParam[];
 
   const completion = await client.chat.completions.create({
     model,

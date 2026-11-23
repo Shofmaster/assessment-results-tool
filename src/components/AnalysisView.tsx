@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { FiPlay, FiDownload, FiCheckCircle, FiCloud, FiSend, FiImage, FiX, FiLock } from 'react-icons/fi';
 import { toast } from 'sonner';
 import { track, ANALYTICS_EVENTS } from '../services/analyticsEvents';
 import { useAppStore } from '../store/appStore';
-import { ClaudeAnalyzer, type DocWithOptionalText, type AttachedImage } from '../services/claudeApi';
+import { ClaudeAnalyzer, type AttachedImage } from '../services/claudeApi';
 import { PDFReportGenerator } from '../services/pdfGenerator';
 import {
   useAssessments,
@@ -115,7 +115,7 @@ export default function AnalysisView() {
       }
       try {
         toAdd.push(await readImageAsBase64(file));
-      } catch (err) {
+      } catch {
         toast.error(`Failed to read ${file.name}`);
       }
     }

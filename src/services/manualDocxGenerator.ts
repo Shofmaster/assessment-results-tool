@@ -380,8 +380,16 @@ export class ManualDocxGenerator {
     rows.push(
       new TableRow({
         tableHeader: true,
-        children: ['Section', 'Title', 'Page(s)', 'Revision', 'Date'].map(
-          (text) =>
+        children: (
+          [
+            ['Section', 15],
+            ['Title', 35],
+            ['Page(s)', 15],
+            ['Revision', 17],
+            ['Date', 17],
+          ] as const
+        ).map(
+          ([text, widthPct]) =>
             new TableCell({
               shading: { type: ShadingType.SOLID, color: NAVY },
               children: [
@@ -390,7 +398,7 @@ export class ManualDocxGenerator {
                   children: [new TextRun({ text, bold: true, size: sz(10), color: WHITE, font: this.font })],
                 }),
               ],
-              width: { size: text === 'Title' ? 35 : text === 'Section' ? 15 : text === 'Page(s)' ? 15 : 17, type: WidthType.PERCENTAGE },
+              width: { size: widthPct, type: WidthType.PERCENTAGE },
             })
         ),
       })
@@ -734,7 +742,13 @@ export class ManualDocxGenerator {
       const changeRows: TableRow[] = [
         new TableRow({
           tableHeader: true,
-          children: ['Date', 'Section', 'Description'].map((text) =>
+          children: (
+            [
+              ['Date', 20],
+              ['Section', 25],
+              ['Description', 55],
+            ] as const
+          ).map(([text, widthPct]) =>
             new TableCell({
               shading: { type: ShadingType.SOLID, color: NAVY },
               children: [
@@ -742,10 +756,7 @@ export class ManualDocxGenerator {
                   children: [new TextRun({ text, bold: true, size: sz(10), color: WHITE, font: this.font })],
                 }),
               ],
-              width: {
-                size: text === 'Description' ? 55 : text === 'Date' ? 20 : 25,
-                type: WidthType.PERCENTAGE,
-              },
+              width: { size: widthPct, type: WidthType.PERCENTAGE },
             })
           ),
         }),

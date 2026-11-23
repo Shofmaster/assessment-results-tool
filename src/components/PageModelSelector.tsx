@@ -63,18 +63,8 @@ export function PageModelSelector({
   const upsertSettings = useUpsertUserSettings();
 
   const handleChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const next = e.target.value;
-    await upsertSettings(
-      field === 'claudeModel'
-        ? { claudeModel: next }
-        : field === 'auditSimModel'
-          ? { auditSimModel: next }
-          : field === 'paperworkReviewModel'
-            ? { paperworkReviewModel: next }
-            : field === 'dctTraceabilityModel'
-              ? { dctTraceabilityModel: next }
-              : { dctDocumentCheckModel: next }
-    );
+    const update: Partial<Record<PageModelField, string>> = { [field]: e.target.value };
+    await upsertSettings(update);
   };
 
   const selectContent = (

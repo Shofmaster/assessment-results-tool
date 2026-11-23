@@ -190,7 +190,8 @@ export default function CompanyLibrary() {
   const setCompanyLibraryFolderSelection = useAppStore((s) => s.setCompanyLibraryFolderSelection);
   const companyLibraryAircraftScopeByCompanyId = useAppStore((s) => s.companyLibraryAircraftScopeByCompanyId);
   const setCompanyLibraryAircraftScope = useAppStore((s) => s.setCompanyLibraryAircraftScope);
-  const projects = (useProjects() || []) as any[];
+  const projectsQuery = useProjects();
+  const projects = useMemo(() => (projectsQuery || []) as any[], [projectsQuery]);
   const sidebarSettings = useUserSettings();
   const isStaff = useIsAerogapEmployee();
   const isAdmin = useIsAdmin();

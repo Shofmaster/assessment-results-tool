@@ -64,7 +64,6 @@ import { FEATURE_KEYS } from '../config/featureKeys';
 import {
   getSplashDestinations,
   type NavFlags,
-  type SplashDestination,
 } from '../config/navConfig';
 import { AUDIT_CHECKLIST_TEMPLATES } from '../config/auditChecklistTemplates';
 import { downloadSplashReportPdf, type SplashReportEntry } from '../services/splashReportGenerator';
@@ -138,8 +137,6 @@ import {
   parseSourcesSection,
   extractReportExtrasViaClaude,
 } from './splash/askExtraction';
-
-type InternalDestination = SplashDestination;
 
 export default function SplashPage() {
   const navigate = useNavigate();
@@ -428,7 +425,6 @@ export default function SplashPage() {
   // Company Library so all reindex actions surface the same live progress UI.
   const {
     indexingState,
-    start: startIndexingProgress,
     stop: stopIndexingProgress,
     elapsedSec,
     sinceProgressMs,
@@ -1163,6 +1159,28 @@ export default function SplashPage() {
     setIsLoading(true);
     setAskPhase('searching');
     let driveUnavailableThisTurn = false;
+    const rollbackUserTurn = () => {
+      setAgentChat((prev) => {
+        const last = prev[prev.length - 1];
+        return last?.role === 'user' && last.content === trimmed ? prev.slice(0, -1) : prev;
+      });
+    };
+    const reportHangTimeout = () => {
+      trackAskTurn({
+        cited: false,
+        citedCount: 0,
+        groundedSourceCount: 0,
+        underCited: false,
+        driveUnavailable: driveUnavailableThisTurn,
+        demotedCitations: 0,
+        hangTimeout: true,
+      });
+      toast.error(ASK_HANG_USER_MESSAGE, {
+        duration: 14000,
+        action: { label: 'Settings', onClick: () => navigate('/settings') },
+      });
+      rollbackUserTurn();
+    };
     const messagesForApi: Array<{ role: 'user' | 'assistant'; content: string }> = [
       ...agentChat.map((turn) => ({ role: turn.role, content: turn.content })),
       { role: 'user', content: trimmed },
@@ -1305,25 +1323,7 @@ export default function SplashPage() {
       }
       if (!isCurrent()) return;
       if (askSignal.aborted) {
-        if (wasAskHangAbort(askSignal)) {
-          trackAskTurn({
-            cited: false,
-            citedCount: 0,
-            groundedSourceCount: 0,
-            underCited: false,
-            driveUnavailable: driveUnavailableThisTurn,
-            demotedCitations: 0,
-            hangTimeout: true,
-          });
-          toast.error(ASK_HANG_USER_MESSAGE, {
-            duration: 14000,
-            action: { label: 'Settings', onClick: () => navigate('/settings') },
-          });
-          setAgentChat((prev) => {
-            const last = prev[prev.length - 1];
-            return last?.role === 'user' && last.content === trimmed ? prev.slice(0, -1) : prev;
-          });
-        }
+        if (wasAskHangAbort(askSignal)) reportHangTimeout();
         return;
       }
       setAskPhase('answering');
@@ -1733,26 +1733,7 @@ export default function SplashPage() {
       disarmHangBudget();
       if (!isCurrent()) return;
       if (wasAskHangAbort(askSignal)) {
-        trackAskTurn({
-          cited: false,
-          citedCount: 0,
-          groundedSourceCount: 0,
-          underCited: false,
-          driveUnavailable: driveUnavailableThisTurn,
-          demotedCitations: 0,
-          hangTimeout: true,
-        });
-        toast.error(ASK_HANG_USER_MESSAGE, {
-          duration: 14000,
-          action: {
-            label: 'Settings',
-            onClick: () => navigate('/settings'),
-          },
-        });
-        setAgentChat((prev) => {
-          const last = prev[prev.length - 1];
-          return last?.role === 'user' && last.content === trimmed ? prev.slice(0, -1) : prev;
-        });
+        reportHangTimeout();
         return;
       }
       if (error instanceof ClaudeRequestCancelledError) return;
@@ -1762,10 +1743,7 @@ export default function SplashPage() {
         toast.error(error instanceof Error ? error.message : 'Agent answer failed.');
       }
       // Roll back the orphaned user turn so a retry doesn't double it up.
-      setAgentChat((prev) => {
-        const last = prev[prev.length - 1];
-        return last?.role === 'user' && last.content === trimmed ? prev.slice(0, -1) : prev;
-      });
+      rollbackUserTurn();
     } finally {
       disarmHangBudget();
       if (askAbortRef.current === abortController) {

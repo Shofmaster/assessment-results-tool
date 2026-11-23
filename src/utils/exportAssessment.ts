@@ -2,6 +2,8 @@
  * Export assessments to the user's local drive as JSON files.
  */
 
+import { downloadBlob } from './downloadBlob';
+
 export interface AssessmentExportItem {
   data: Record<string, unknown>;
   companyName?: string;
@@ -18,15 +20,7 @@ export function downloadAssessmentJson(
   const date = new Date().toISOString().split('T')[0];
   const filename = options?.filename ?? `assessment-${safeName}-${date}.json`;
   const json = JSON.stringify(data, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([json], { type: 'application/json' }), filename);
 }
 
 /** Trigger browser download of all assessments as a single JSON file. */
@@ -39,13 +33,5 @@ export function downloadAssessmentsExport(items: AssessmentExportItem[]): void {
     importedAt,
   }));
   const json = JSON.stringify(payload, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([json], { type: 'application/json' }), filename);
 }

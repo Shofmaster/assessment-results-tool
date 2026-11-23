@@ -19,8 +19,9 @@
  * error.
  */
 
-const IDB_NAME = 'aviation-ocr-cache';
-const IDB_STORE = 'pages';
+import { idbGet, idbPut, type KeyValueStore } from './keyValueIdb';
+
+const OCR_STORE: KeyValueStore = { dbName: 'aviation-ocr-cache', storeName: 'pages' };
 /** Bump when rasterization or the prompt changes in a way that alters output. */
 const CACHE_FORMAT_VERSION = 1;
 
@@ -36,19 +37,6 @@ export interface CachedOcrPage {
 
 function idbAvailable(): boolean {
   return typeof indexedDB !== 'undefined';
-}
-
-function openIdb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-        req.result.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
 }
 
 /** SHA-256 hex of raw bytes — the cache identity of a source file. */
@@ -74,20 +62,10 @@ export async function getCachedOcrPage(
 ): Promise<CachedOcrPage | null> {
   if (!idbAvailable()) return null;
   try {
-    const db = await openIdb();
-    try {
-      const entry = await new Promise<CachedOcrPage | undefined>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(cacheKey(sourceHash, pageIndex, model));
-        req.onsuccess = () => resolve(req.result as CachedOcrPage | undefined);
-        req.onerror = () => reject(req.error);
-      });
-      if (!entry || typeof entry.text !== 'string') return null;
-      if (Date.now() - (entry.storedAt ?? 0) > MAX_ENTRY_AGE_MS) return null;
-      return entry;
-    } finally {
-      db.close();
-    }
+    const entry = await idbGet<CachedOcrPage>(OCR_STORE, cacheKey(sourceHash, pageIndex, model));
+    if (!entry || typeof entry.text !== 'string') return null;
+    if (Date.now() - (entry.storedAt ?? 0) > MAX_ENTRY_AGE_MS) return null;
+    return entry;
   } catch {
     return null;
   }
@@ -103,22 +81,12 @@ export async function putCachedOcrPage(
   // Never cache a failed transcription — it would poison the doc permanently.
   if (!page.text.trim()) return;
   try {
-    const db = await openIdb();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const value: CachedOcrPage = {
-          text: page.text,
-          confidence: page.confidence,
-          storedAt: Date.now(),
-        };
-        tx.objectStore(IDB_STORE).put(value, cacheKey(sourceHash, pageIndex, model));
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
+    const value: CachedOcrPage = {
+      text: page.text,
+      confidence: page.confidence,
+      storedAt: Date.now(),
+    };
+    await idbPut(OCR_STORE, cacheKey(sourceHash, pageIndex, model), value);
   } catch {
     // Quota exceeded / private mode — indexing continues uncached.
   }

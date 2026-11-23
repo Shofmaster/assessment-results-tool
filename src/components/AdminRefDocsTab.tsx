@@ -8,7 +8,6 @@ import {
   useRemoveSharedReferenceDoc,
   useGenerateUploadUrl,
   useDefaultClaudeModel,
-  useIsAerogapEmployee,
 } from '../hooks/useConvexData';
 import { useConvex } from 'convex/react';
 import { api } from '../../convex/_generated/api';

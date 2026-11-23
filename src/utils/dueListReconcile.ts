@@ -96,12 +96,23 @@ function normalizedAta(value: string | undefined): string | undefined {
 
 // ── Comparison ──────────────────────────────────────────────────────────────
 
+function providerDisplayName(provider: string): string {
+  switch (provider) {
+    case 'camp':
+      return 'CAMP';
+    case 'veryon':
+      return 'Veryon';
+    default:
+      return 'Tracker';
+  }
+}
+
 function compareMatched(
   external: ExternalDueRow,
   native: DueForecastItem,
   rates: AircraftRates | undefined,
 ): ReconcilePair {
-  const providerLabel = external.provider === 'camp' ? 'CAMP' : external.provider === 'veryon' ? 'Veryon' : 'Tracker';
+  const providerLabel = providerDisplayName(external.provider);
 
   // Hours axis: external due-at hours vs native current + remaining.
   const currentHours = rates?.currentTotals.hours;

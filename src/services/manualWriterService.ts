@@ -1,5 +1,9 @@
-import type { ClaudeMessageParams } from './claudeProxy';
-import { createClaudeMessage, createClaudeMessageStream, type ClaudeMessageStreamCallbacks } from './claudeProxy';
+import {
+  createClaudeMessage,
+  createClaudeMessageStream,
+  type ClaudeMessageParams,
+  type ClaudeMessageStreamCallbacks,
+} from './claudeProxy';
 import type { ManualDefinition } from './manualDocxGenerator';
 
 // ---------------------------------------------------------------------------

@@ -95,11 +95,7 @@ const MODE = resolveMode(INSTALL_DIR);
 const DATA_ROOT = resolveDataRoot();
 
 installConsoleBridge();
-initShellLog(
-  MODE === 'desktop'
-    ? path.join(DATA_ROOT, 'logs')
-    : path.join(process.env.ProgramData || 'C:\\ProgramData', 'AeroGap', 'logs'),
-);
+initShellLog(logDir());
 
 /**
  * In desktop mode the URL is not known until the supervisor has picked its
@@ -532,7 +528,7 @@ function hostedSignInHost() {
   if (MODE !== 'desktop') return null;
   const { clerkIssuerDomain } = resolveDesktopAuth({
     installDir: INSTALL_DIR,
-    configDir: path.join(DATA_ROOT, 'config'),
+    configDir: configDir(),
   });
   if (!clerkIssuerDomain) return null;
   try {

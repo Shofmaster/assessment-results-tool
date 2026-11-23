@@ -60,7 +60,6 @@ function main() {
     return;
   }
 
-  const cwd = process.cwd();
   const pkgPath = join(rootDir, 'package.json');
   const convexDir = join(rootDir, 'convex');
 

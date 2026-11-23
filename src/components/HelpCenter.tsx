@@ -192,6 +192,7 @@ export default function HelpCenter() {
   const [selectedId, setSelectedId] = useState<string>('index');
   const selectedDoc = useMemo(() => HELP_DOCS.find((doc) => doc.id === selectedId) ?? HELP_DOCS[0], [selectedId]);
   const headings = useMemo(() => extractHeadings(selectedDoc.markdown), [selectedDoc.markdown]);
+  const hasHeadings = headings.length > 0;
   const groupedDocs = useMemo(
     () =>
       HELP_GROUPS.map((group) => ({
@@ -257,7 +258,7 @@ export default function HelpCenter() {
           </div>
         </section>
 
-        <section className={`grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 ${headings.length ? '2xl:grid-cols-[280px_minmax(0,1fr)_220px]' : '2xl:grid-cols-[280px_minmax(0,1fr)]'}`}>
+        <section className={`grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 ${hasHeadings ? '2xl:grid-cols-[280px_minmax(0,1fr)_220px]' : '2xl:grid-cols-[280px_minmax(0,1fr)]'}`}>
           <aside className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit lg:sticky lg:top-4">
             <div className="flex items-center gap-2 text-white/90 mb-3.5">
               <FiBookOpen className="text-sky-lighter" />
@@ -350,12 +351,12 @@ export default function HelpCenter() {
             </div>
           </article>
 
-          {headings.length ? (
-          <aside className="hidden 2xl:block rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit 2xl:sticky 2xl:top-4">
-            <div className="flex items-center gap-2 text-white/90 mb-3">
-              <FiImage className="text-sky-lighter" />
-              <h2 className="text-sm font-semibold uppercase tracking-wide">On this page</h2>
-            </div>
+          {hasHeadings && (
+            <aside className="hidden 2xl:block rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit 2xl:sticky 2xl:top-4">
+              <div className="flex items-center gap-2 text-white/90 mb-3">
+                <FiImage className="text-sky-lighter" />
+                <h2 className="text-sm font-semibold uppercase tracking-wide">On this page</h2>
+              </div>
               <ul className="space-y-1.5">
                 {headings.map((heading) => (
                   <li key={heading.id}>
@@ -368,8 +369,8 @@ export default function HelpCenter() {
                   </li>
                 ))}
               </ul>
-          </aside>
-          ) : null}
+            </aside>
+          )}
         </section>
       </div>
     </div>

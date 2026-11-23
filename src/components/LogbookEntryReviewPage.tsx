@@ -164,10 +164,7 @@ export default function LogbookEntryReviewPage() {
     setStandards(ids.length ? ids : ['part_43_general']);
   }, []);
 
-  const hasCustomSelection = useMemo(() => {
-    const key = [...standards].sort().join(',');
-    return key !== ['part_43_general'].sort().join(',');
-  }, [standards]);
+  const hasCustomSelection = standards.length !== 1 || standards[0] !== 'part_43_general';
 
   // Seed the standards from the company's certificate once the profile loads, unless
   // the user has already picked their own set. Adjusted during render so the review
@@ -221,62 +218,53 @@ export default function LogbookEntryReviewPage() {
     setError(null);
   };
 
-  const doTextReview = async (src: string) => {
-    if (!src.trim()) return;
+  /** Shared wrapper for every compliance review: resets state, switches to results, surfaces errors. */
+  const runReview = async (review: () => Promise<void>) => {
     setReviewing(true);
     setResult(null);
     setError(null);
     setMobileTab('results');
     try {
-      const userText = buildLogbookReviewUser({
-        mode: 'text',
-        standards,
-        entryText: src,
-        companyContext,
-      });
-      setResult(await callReview('text', { text: src, userText }, DEFAULT_CLAUDE_MODEL, reviewSystemPrompt));
+      await review();
     } catch (err: unknown) {
       setError(userFacingReviewCallError(err));
     } finally {
       setReviewing(false);
     }
+  };
+
+  const reviewTextSegment = (segment: string): Promise<SmartReviewResult> => {
+    const userText = buildLogbookReviewUser({
+      mode: 'text',
+      standards,
+      entryText: segment,
+      companyContext,
+    });
+    return callReview('text', { text: segment, userText }, DEFAULT_CLAUDE_MODEL, reviewSystemPrompt);
+  };
+
+  const doTextReview = async (src: string) => {
+    if (!src.trim()) return;
+    await runReview(async () => {
+      setResult(await reviewTextSegment(src));
+    });
   };
 
   const doBatchTextReview = async () => {
     if (entrySegments.length === 0) return;
-    setReviewing(true);
-    setResult(null);
-    setError(null);
-    setMobileTab('results');
-    try {
+    await runReview(async () => {
       const batchResults: SmartReviewResult[] = [];
       for (const segment of entrySegments) {
-        const userText = buildLogbookReviewUser({
-          mode: 'text',
-          standards,
-          entryText: segment,
-          companyContext,
-        });
-        batchResults.push(
-          await callReview('text', { text: segment, userText }, DEFAULT_CLAUDE_MODEL, reviewSystemPrompt),
-        );
+        batchResults.push(await reviewTextSegment(segment));
       }
       const top = batchResults.sort((a, b) => a.complianceScore - b.complianceScore)[0];
       setResult(top);
       toast.success(`Reviewed ${batchResults.length} entries. Showing the highest-risk result first.`);
-    } catch (err: unknown) {
-      setError(userFacingReviewCallError(err));
-    } finally {
-      setReviewing(false);
-    }
+    });
   };
 
   const doImageReview = async (b64: string, mt: string) => {
-    setReviewing(true);
-    setResult(null);
-    setError(null);
-    setMobileTab('results');
-    try {
+    await runReview(async () => {
       const userText = buildLogbookReviewUser({
         mode: 'image',
         standards,
@@ -285,11 +273,7 @@ export default function LogbookEntryReviewPage() {
       setResult(
         await callReview('image', { base64: b64, mediaType: mt, userText }, DEFAULT_CLAUDE_MODEL, reviewSystemPrompt),
       );
-    } catch (err: unknown) {
-      setError(userFacingReviewCallError(err));
-    } finally {
-      setReviewing(false);
-    }
+    });
   };
 
   const handleDocUpload = async (file: File) => {

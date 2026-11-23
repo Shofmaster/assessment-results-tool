@@ -59,7 +59,7 @@ import {
 } from '../hooks/useConvexData';
 import { useStandardsAgentDocs } from '../hooks/useStandardsAgentDocs';
 import { useDocumentUpload } from '../hooks/useDocumentUpload';
-import { ClaudeAnalyzer, type DocWithOptionalText, type AttachedImage } from '../services/claudeApi';
+import { ClaudeAnalyzer, type AttachedImage } from '../services/claudeApi';
 import { AuditSimulationService, AUDIT_AGENTS, extractDiscrepanciesFromTranscript, getPaperworkReviewSystemPrompt } from '../services/auditAgents';
 import { DEFAULT_FAA_CONFIG } from '../data/faaInspectorTypes';
 import { RevisionChecker } from '../services/revisionChecker';
@@ -422,7 +422,7 @@ export default function GuidedAudit() {
       }
       try {
         toAdd.push(await readImageAsBase64(file));
-      } catch (err) {
+      } catch {
         toast.error(`Failed to read ${file.name}`);
       }
     }

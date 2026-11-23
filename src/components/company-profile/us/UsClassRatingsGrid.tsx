@@ -15,10 +15,10 @@ import { isFaaAuthority } from "../authorityUtils";
 type Props = { companyId: string };
 
 export default function UsClassRatingsGrid({ companyId }: Props) {
-  const rows = (useClassRatingsByCompany(companyId) as any[]) ?? [];
+  const rows = useClassRatingsByCompany(companyId) as any[] | undefined;
   const upsert = useUpsertClassRating();
   const remove = useRemoveClassRating();
-  const faaRows = useMemo(() => rows.filter((r) => isFaaAuthority(r.authority)), [rows]);
+  const faaRows = useMemo(() => (rows ?? []).filter((r) => isFaaAuthority(r.authority)), [rows]);
   const [limitationsDraft, setLimitationsDraft] = useState<Record<string, string>>({});
 
   function key(cat: string, cls: number) {

@@ -17,13 +17,13 @@ type Props = {
  */
 export default function UsFaaAuthChecklist({ companyId, certPart }: Props) {
   const catalog = FAA_AUTH_CATALOG_BY_PART[certPart];
-  const rows = (useOpSpecsByCompany(companyId) as any[]) ?? [];
+  const rows = useOpSpecsByCompany(companyId) as any[] | undefined;
   const upsert = useUpsertOpSpec();
   const [showRarelyUsed, setShowRarelyUsed] = useState(false);
 
   const scopedRows = useMemo(
     () =>
-      rows.filter(
+      (rows ?? []).filter(
         (r) =>
           (r.authority === undefined || r.authority === "faa") &&
           // Legacy rows (pre-migration) without `certPart` default to "145".

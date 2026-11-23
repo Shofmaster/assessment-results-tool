@@ -1,5 +1,6 @@
 import { createClaudeMessage, type ClaudeMessageParams } from './claudeProxy';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { downloadBlob } from '../utils/downloadBlob';
 
 export type Form337Status = 'draft' | 'ready_for_review';
 export type RepairOrAlteration = 'repair' | 'alteration';
@@ -333,16 +334,7 @@ ${logbook ? `
 </html>`;
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+export { downloadBlob };
 
 export function wrapLinesByWidth(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const src = (text || '').replace(/\r/g, '');

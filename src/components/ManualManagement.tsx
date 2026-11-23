@@ -836,8 +836,6 @@ function NewManualModal({
   const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(false);
   const createManual = useCreateManual();
-  const upsertManualRevisionLinks = useUpsertManualRevisionLinks();
-  const location = useLocation();
 
   const handleCreate = async () => {
     if (!title.trim()) { toast.error('Title is required'); return; }
@@ -1036,14 +1034,16 @@ export default function ManualManagement() {
               extractedAt: new Date().toISOString(),
             } as any);
             successCount += 1;
-            await upsertManualRevisionLinks({
-              projectId: activeProjectId as any,
-              scannedRevisions: [{
-                sourceDocumentId,
-                documentName: file.name,
-                detectedRevision: detectRevisionFromFileName(file.name),
-              }],
-            } as any);
+            const linkRevision = () =>
+              upsertManualRevisionLinks({
+                projectId: activeProjectId as any,
+                scannedRevisions: [{
+                  sourceDocumentId,
+                  documentName: file.name,
+                  detectedRevision: detectRevisionFromFileName(file.name),
+                }],
+              } as any);
+            await linkRevision();
 
             const inferredType = inferManualTypeFromFileName(file.name);
             if (inferredType) {
@@ -1056,14 +1056,7 @@ export default function ManualManagement() {
                     manualType: inferredType,
                     title: inferredTitle,
                   } as any);
-                  await upsertManualRevisionLinks({
-                    projectId: activeProjectId as any,
-                    scannedRevisions: [{
-                      sourceDocumentId,
-                      documentName: file.name,
-                      detectedRevision: detectRevisionFromFileName(file.name),
-                    }],
-                  } as any);
+                  await linkRevision();
                   existingManualKeys.add(dedupeKey);
                   createdManualCount += 1;
                 } catch {

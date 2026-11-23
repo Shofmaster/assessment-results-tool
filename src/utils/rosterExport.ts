@@ -1,5 +1,6 @@
 import type { OrgChartNode, RosterPersonRow } from "./rosterOrganization";
 import { groupPersonnelByDepartment } from "./rosterOrganization";
+import { downloadBlob } from "./downloadBlob";
 import {
   ORG_GRID_PADDING,
   ORG_NODE_HEIGHT,
@@ -52,17 +53,6 @@ type OrgChartRenderData = {
   personById: Map<string, RosterPersonRow>;
   getPersonCardColor: (person: RosterPersonRow) => string | undefined;
 };
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
 
 function escapeHtml(value: string): string {
   return value

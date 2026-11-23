@@ -940,7 +940,7 @@ export const startTraceabilityRun = action({
 
     // Resolve once here and PIN the company on the run row below: every later
     // step (poll, cancel) must use this same account or batch retrieval 404s.
-    const { apiKey, companyId: credentialCompanyId } = await resolveAiKeyInAction(
+    const { companyId: credentialCompanyId } = await resolveAiKeyInAction(
       ctx,
       "anthropic",
       { userId, projectId: args.projectId },

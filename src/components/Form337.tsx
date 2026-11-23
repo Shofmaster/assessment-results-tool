@@ -378,6 +378,22 @@ export default function Form337() {
     setForm((prev) => ({ ...prev, unitIdentification: { ...(prev.unitIdentification || {}), ...patch } }));
   };
 
+  const updateAircraft = (patch: Partial<Form337Input['aircraft']>) => {
+    setForm((prev) => ({ ...prev, aircraft: { ...prev.aircraft, ...patch } }));
+  };
+
+  const updateOwner = (patch: Partial<Form337Input['owner']>) => {
+    setForm((prev) => ({ ...prev, owner: { ...prev.owner, ...patch } }));
+  };
+
+  const updateAgency = (patch: Partial<Form337Input['agency']>) => {
+    setForm((prev) => ({ ...prev, agency: { ...prev.agency, ...patch } }));
+  };
+
+  const updateReturnToService = (patch: Partial<Form337Input['returnToService']>) => {
+    setForm((prev) => ({ ...prev, returnToService: { ...prev.returnToService, ...patch } }));
+  };
+
   if (!activeProjectId) {
     return (
       <div ref={containerRef} className="w-full min-w-0 p-3 sm:p-6 lg:p-8 h-full min-h-0">
@@ -425,31 +441,31 @@ export default function Form337() {
             </Field>
           )}
           <Field label="Nationality & registration mark" required>
-            <input className={INPUT_CLASS} placeholder="e.g. N12345" value={form.aircraft.nationalityRegistration} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, nationalityRegistration: e.target.value } })} />
+            <input className={INPUT_CLASS} placeholder="e.g. N12345" value={form.aircraft.nationalityRegistration} onChange={(e) => updateAircraft({ nationalityRegistration: e.target.value })} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Make">
-              <input className={INPUT_CLASS} placeholder="e.g. Cessna" value={form.aircraft.make} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, make: e.target.value } })} />
+              <input className={INPUT_CLASS} placeholder="e.g. Cessna" value={form.aircraft.make} onChange={(e) => updateAircraft({ make: e.target.value })} />
             </Field>
             <Field label="Model">
-              <input className={INPUT_CLASS} placeholder="e.g. 172S" value={form.aircraft.model} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, model: e.target.value } })} />
+              <input className={INPUT_CLASS} placeholder="e.g. 172S" value={form.aircraft.model} onChange={(e) => updateAircraft({ model: e.target.value })} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Series">
-              <input className={INPUT_CLASS} value={form.aircraft.series || ''} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, series: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.aircraft.series || ''} onChange={(e) => updateAircraft({ series: e.target.value })} />
             </Field>
             <Field label="Serial number" required>
-              <input className={INPUT_CLASS} value={form.aircraft.serialNumber} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, serialNumber: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.aircraft.serialNumber} onChange={(e) => updateAircraft({ serialNumber: e.target.value })} />
             </Field>
           </div>
 
           <SectionHeading>Item 2 — Owner</SectionHeading>
           <Field label="Owner name" hint="As shown on the registration certificate" required>
-            <input className={INPUT_CLASS} value={form.owner.name} onChange={(e) => setForm({ ...form, owner: { ...form.owner, name: e.target.value } })} />
+            <input className={INPUT_CLASS} value={form.owner.name} onChange={(e) => updateOwner({ name: e.target.value })} />
           </Field>
           <Field label="Owner address" hint={'Street on the first line, then "City, ST 12345"'}>
-            <textarea className={INPUT_CLASS} rows={2} value={form.owner.address} onChange={(e) => setForm({ ...form, owner: { ...form.owner, address: e.target.value } })} />
+            <textarea className={INPUT_CLASS} rows={2} value={form.owner.address} onChange={(e) => updateOwner({ address: e.target.value })} />
           </Field>
 
           <SectionHeading>Item 4 — Type / Item 5 — Unit Identification</SectionHeading>
@@ -585,47 +601,47 @@ export default function Form337() {
 
           <SectionHeading>Item 6 — Conformity Statement</SectionHeading>
           <Field label="Agency name and address" hint={'Name on the first line, street next, then "City, ST 12345"'}>
-            <textarea className={INPUT_CLASS} rows={3} value={form.agency.nameAndAddress} onChange={(e) => setForm({ ...form, agency: { ...form.agency, nameAndAddress: e.target.value } })} />
+            <textarea className={INPUT_CLASS} rows={3} value={form.agency.nameAndAddress} onChange={(e) => updateAgency({ nameAndAddress: e.target.value })} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Kind of agency">
-              <input className={INPUT_CLASS} placeholder="e.g. Repair station" value={form.agency.kindOfAgency} onChange={(e) => setForm({ ...form, agency: { ...form.agency, kindOfAgency: e.target.value } })} />
+              <input className={INPUT_CLASS} placeholder="e.g. Repair station" value={form.agency.kindOfAgency} onChange={(e) => updateAgency({ kindOfAgency: e.target.value })} />
             </Field>
             <Field label="Certificate no.">
-              <input className={INPUT_CLASS} value={form.agency.certificateNumber} onChange={(e) => setForm({ ...form, agency: { ...form.agency, certificateNumber: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.agency.certificateNumber} onChange={(e) => updateAgency({ certificateNumber: e.target.value })} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Date work completed">
-              <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.agency.completionDate} onChange={(e) => setForm({ ...form, agency: { ...form.agency, completionDate: e.target.value } })} />
+              <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.agency.completionDate} onChange={(e) => updateAgency({ completionDate: e.target.value })} />
             </Field>
             <Field label="Authorized signer name">
-              <input className={INPUT_CLASS} value={form.agency.signerName || ''} onChange={(e) => setForm({ ...form, agency: { ...form.agency, signerName: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.agency.signerName || ''} onChange={(e) => updateAgency({ signerName: e.target.value })} />
             </Field>
           </div>
 
           <SectionHeading>Item 7 — Approval for Return to Service</SectionHeading>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Decision">
-              <select className={INPUT_CLASS} value={form.returnToService.decision} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, decision: e.target.value as 'approved' | 'rejected' } })}>
+              <select className={INPUT_CLASS} value={form.returnToService.decision} onChange={(e) => updateReturnToService({ decision: e.target.value as 'approved' | 'rejected' })}>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
               </select>
             </Field>
             <Field label="Approver name">
-              <input className={INPUT_CLASS} value={form.returnToService.approverName} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverName: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.returnToService.approverName} onChange={(e) => updateReturnToService({ approverName: e.target.value })} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Approver kind">
-              <input className={INPUT_CLASS} placeholder="e.g. IA, repair station" value={form.returnToService.approverKind} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverKind: e.target.value } })} />
+              <input className={INPUT_CLASS} placeholder="e.g. IA, repair station" value={form.returnToService.approverKind} onChange={(e) => updateReturnToService({ approverKind: e.target.value })} />
             </Field>
             <Field label="Certificate / designation no.">
-              <input className={INPUT_CLASS} value={form.returnToService.approverCertificateOrDesignation} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverCertificateOrDesignation: e.target.value } })} />
+              <input className={INPUT_CLASS} value={form.returnToService.approverCertificateOrDesignation} onChange={(e) => updateReturnToService({ approverCertificateOrDesignation: e.target.value })} />
             </Field>
           </div>
           <Field label="Approval date">
-            <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.returnToService.approvalDate} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approvalDate: e.target.value } })} />
+            <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.returnToService.approvalDate} onChange={(e) => updateReturnToService({ approvalDate: e.target.value })} />
           </Field>
           <Field label="Field approval notes" hint="Optional">
             <textarea className={INPUT_CLASS} rows={2} value={form.fieldApprovalNotes || ''} onChange={(e) => setForm({ ...form, fieldApprovalNotes: e.target.value })} />
@@ -694,7 +710,7 @@ export default function Form337() {
           </div>
           <textarea
             id="form337-output-item8"
-            className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm min-h-40"
+            className={`${INPUT_CLASS} min-h-40`}
             value={narrativeDraftOutput}
             onChange={(e) => setNarrativeDraftOutput(e.target.value)}
             placeholder="Generated Item 8 draft appears here..."
@@ -709,7 +725,7 @@ export default function Form337() {
           </div>
           <textarea
             id="form337-output-logbook"
-            className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm min-h-32"
+            className={`${INPUT_CLASS} min-h-32`}
             value={logbookEntryOutput}
             onChange={(e) => setLogbookEntryOutput(e.target.value)}
             placeholder="Matching maintenance-record (logbook) entry appears here..."

@@ -245,3 +245,19 @@ export function projectHintFromRequest(req: any): string | undefined {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
+
+/**
+ * Which company pays for this call, built from a verified request. The project
+ * hint is untrusted - Convex re-authorizes it against the caller's memberships
+ * and drops it if bogus.
+ */
+export function credentialContextFromRequest(
+  req: unknown,
+  auth: { token?: string; userId?: string },
+): ResolveContext {
+  return {
+    clerkToken: auth.token as string,
+    userId: auth.userId as string,
+    projectId: projectHintFromRequest(req),
+  };
+}

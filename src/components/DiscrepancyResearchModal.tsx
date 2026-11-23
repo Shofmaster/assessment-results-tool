@@ -21,12 +21,14 @@ export default function DiscrepancyResearchModal({ discrepancyId, onClose }: Pro
     discrepancyId: discrepancyId as any,
   }) as AircraftDiscrepancy | null | undefined;
   const activeProjectId = useAppStore((s) => s.activeProjectId);
-  const aircraftList = (useFleetAircraft(activeProjectId ?? undefined) ?? []) as Array<{
-    _id: string;
-    tailNumber: string;
-    make?: string;
-    model?: string;
-  }>;
+  const aircraftList = useFleetAircraft(activeProjectId ?? undefined) as
+    | Array<{
+        _id: string;
+        tailNumber: string;
+        make?: string;
+        model?: string;
+      }>
+    | undefined;
 
   const research = useResearchDiscrepancy();
   const acceptResearch = useAcceptResearchAsLogbookDraft();
@@ -39,7 +41,7 @@ export default function DiscrepancyResearchModal({ discrepancyId, onClose }: Pro
 
   const result = localResult ?? (discrepancy?.research ?? null);
   const aircraft = useMemo(
-    () => aircraftList.find((a) => a._id === discrepancy?.aircraftId),
+    () => aircraftList?.find((a) => a._id === discrepancy?.aircraftId),
     [aircraftList, discrepancy?.aircraftId],
   );
 

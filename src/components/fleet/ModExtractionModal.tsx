@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useConvex } from 'convex/react';
 import { toast } from 'sonner';
 import { FiFileText, FiExternalLink } from 'react-icons/fi';

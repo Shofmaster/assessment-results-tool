@@ -78,6 +78,11 @@ function dataRoot(): string {
   return process.env.AEROGAP_DATA_ROOT || process.cwd();
 }
 
+/** APP_ORIGIN without trailing slashes; '' when unset. */
+function appOrigin(): string {
+  return (process.env.APP_ORIGIN || '').replace(/\/+$/, '');
+}
+
 /**
  * Ensure LOCAL_AUTH_ISSUER and LOCAL_AUTH_JWKS_URL match APP_ORIGIN.
  *
@@ -86,8 +91,8 @@ function dataRoot(): string {
  * issuer stamped into tokens at sign-in.
  */
 function applyLocalAuthEnv(): void {
-  if (!acceptsLocalTokens(process.env.AUTH_MODE)) return;
-  const origin = (process.env.APP_ORIGIN || '').replace(/\/+$/, '');
+  if (!usingLocalAuth()) return;
+  const origin = appOrigin();
   if (!origin) return;
   if (!process.env.LOCAL_AUTH_ISSUER?.trim() || process.env.LOCAL_AUTH_ISSUER === 'unused') {
     process.env.LOCAL_AUTH_ISSUER = issuerFor(origin);
@@ -106,6 +111,26 @@ function currentEntitlements(): Entitlements {
   return evaluateCache(readCache(dataRoot()), Date.now());
 }
 
+/** Check in with the licensing server and remember the answer. */
+async function checkIn(
+  endpoint: string | null,
+  licenseKey: string | null,
+  appVersion: string,
+  deploymentMode: string,
+): Promise<Entitlements> {
+  entitlementState = await resolveEntitlements({
+    endpoint,
+    dataRoot: dataRoot(),
+    payload: buildCheckInPayload({
+      installId: process.env.AEROGAP_INSTALL_ID || 'unknown',
+      licenseKey,
+      appVersion,
+      deploymentMode,
+    }),
+  });
+  return entitlementState;
+}
+
 /**
  * Check in, then keep checking in.
  *
@@ -115,15 +140,8 @@ function currentEntitlements(): Entitlements {
 function startEntitlementRefresh(appVersion: string, deploymentMode: string): void {
   const endpoint = entitlementEndpoint();
 
-  const refresh = async () => {
-    const payload = buildCheckInPayload({
-      installId: process.env.AEROGAP_INSTALL_ID || 'unknown',
-      licenseKey: process.env.AEROGAP_LICENSE_KEY || null,
-      appVersion,
-      deploymentMode,
-    });
-    entitlementState = await resolveEntitlements({ endpoint, dataRoot: dataRoot(), payload });
-  };
+  const refresh = () =>
+    checkIn(endpoint, process.env.AEROGAP_LICENSE_KEY || null, appVersion, deploymentMode);
 
   void refresh();
 
@@ -158,6 +176,24 @@ function adapt(name: string, handler: VercelStyleHandler) {
   };
 }
 
+/** Each `api/<name>.ts` handler, mounted at /api/<name>. */
+const API_HANDLERS: Record<string, unknown> = {
+  claude: claudeHandler,
+  chat: chatHandler,
+  'claude-models': claudeModelsHandler,
+  embed: embedHandler,
+  rerank: rerankHandler,
+  ecfr: ecfrHandler,
+  'faa-nnumber': faaNnumberHandler,
+  'due-ical': dueIcalHandler,
+};
+
+function describeEgress(egress: ReturnType<typeof configureEgressProxy>): string {
+  if (!egress.enabled) return 'direct (no proxy configured)';
+  const bypass = egress.noProxy ? ` (bypass: ${egress.noProxy})` : '';
+  return `${redactProxyUrl(egress.proxyUrl!)}${bypass}`;
+}
+
 export function buildApp(): Express {
   const app = express();
 
@@ -179,14 +215,9 @@ export function buildApp(): Express {
   });
 
   const api = express.Router();
-  api.all('/claude', adapt('claude', claudeHandler as VercelStyleHandler));
-  api.all('/chat', adapt('chat', chatHandler as VercelStyleHandler));
-  api.all('/claude-models', adapt('claude-models', claudeModelsHandler as VercelStyleHandler));
-  api.all('/embed', adapt('embed', embedHandler as VercelStyleHandler));
-  api.all('/rerank', adapt('rerank', rerankHandler as VercelStyleHandler));
-  api.all('/ecfr', adapt('ecfr', ecfrHandler as VercelStyleHandler));
-  api.all('/faa-nnumber', adapt('faa-nnumber', faaNnumberHandler as VercelStyleHandler));
-  api.all('/due-ical', adapt('due-ical', dueIcalHandler as VercelStyleHandler));
+  for (const [name, handler] of Object.entries(API_HANDLERS)) {
+    api.all(`/${name}`, adapt(name, handler as VercelStyleHandler));
+  }
 
   // What this install is licensed to do. Served from the in-process cache, not
   // fetched per request: the licensing server must never sit in the hot path of
@@ -244,19 +275,13 @@ export function buildApp(): Express {
 
     // Check in immediately rather than waiting for the next timer tick: the
     // customer is watching this button and expects an answer now.
-    const endpoint = entitlementEndpoint();
-    entitlementState = await resolveEntitlements({
-      endpoint,
-      dataRoot: dataRoot(),
-      payload: buildCheckInPayload({
-        installId: process.env.AEROGAP_INSTALL_ID || 'unknown',
-        licenseKey,
-        appVersion: process.env.npm_package_version || '0.0.0',
-        deploymentMode: process.env.DEPLOYMENT_MODE || 'server',
-      }),
-    });
-
-    res.status(200).json(entitlementState);
+    const entitlements = await checkIn(
+      entitlementEndpoint(),
+      licenseKey,
+      process.env.npm_package_version || '0.0.0',
+      process.env.DEPLOYMENT_MODE || 'server',
+    );
+    res.status(200).json(entitlements);
   });
 
   app.use('/api', api);
@@ -274,7 +299,7 @@ export function buildApp(): Express {
    * OIDC discovery is a published document by design.
    */
   if (usingLocalAuth()) {
-    const origin = (process.env.APP_ORIGIN || '').replace(/\/+$/, '');
+    const origin = appOrigin();
     const issuer = issuerFor(origin);
 
     app.get('/local-auth/.well-known/jwks.json', (_req, res) => {
@@ -388,14 +413,15 @@ function main(): void {
   // The operator here is a customer sysadmin reading `docker compose logs`, not
   // one of us. A Node stack trace buries the actionable part, so config
   // failures print as a plain checklist and exit non-zero for the orchestrator.
-  // Must precede requireConfig(): when running as a Windows Service the
-  // configuration lives in a file rather than the process environment.
+
   // Baked build-time defaults, applied FIRST so that both the environment and
   // the env file can override them. This is what lets the installer stop asking
   // for Clerk configuration: those values identify our tenant, are the same at
   // every site, and none of them is a secret.
   const buildConfig = applyBuildConfig();
 
+  // Must precede requireConfig(): when running as a Windows Service the
+  // configuration lives in a file rather than the process environment.
   let envFile;
   try {
     envFile = loadEnvFile();
@@ -436,7 +462,7 @@ function main(): void {
   if (usingLocalAuth()) {
     try {
       localKeyPair = loadOrCreateKeyPair(dataRoot());
-      console.log(`[aerogap] local auth      issuer ${issuerFor((process.env.APP_ORIGIN || '').replace(/\/+$/, ''))}`);
+      console.log(`[aerogap] local auth      issuer ${issuerFor(appOrigin())}`);
     } catch (err) {
       console.error(`
   AeroGap cannot start - could not load the local signing key: ${(err as Error).message}
@@ -476,13 +502,7 @@ function main(): void {
     if (buildLine) console.log(`[aerogap] ${buildLine}`);
     console.log(`[aerogap] ${describeEntitlements(currentEntitlements())}`);
     for (const line of describeConfig(config)) console.log(`[aerogap] ${line}`);
-    console.log(
-      `[aerogap] egress proxy    ${
-        egress.enabled
-          ? `${redactProxyUrl(egress.proxyUrl!)}${egress.noProxy ? ` (bypass: ${egress.noProxy})` : ''}`
-          : 'direct (no proxy configured)'
-      }`,
-    );
+    console.log(`[aerogap] egress proxy    ${describeEgress(egress)}`);
   };
 
   // An empty host means "all interfaces" — passing '' explicitly would be

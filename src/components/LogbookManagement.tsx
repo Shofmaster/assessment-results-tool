@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAppStore } from '../store/appStore';
 import { useNow } from '../hooks/useNow';

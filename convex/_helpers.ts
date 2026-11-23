@@ -78,10 +78,7 @@ export function isUserApproved(
 
 export async function requireAdmin(ctx: QueryCtx | MutationCtx): Promise<string> {
   const userId = await requireAuth(ctx);
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-    .first();
+  const user = await getCurrentUserRecord(ctx, userId);
   if (!user) {
     throw new Error(MISSING_USER_PROFILE);
   }
@@ -97,10 +94,7 @@ export async function requirePlatformAdmin(ctx: QueryCtx | MutationCtx): Promise
 
 export async function requireAerogapEmployee(ctx: QueryCtx | MutationCtx): Promise<string> {
   const userId = await requireAuth(ctx);
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-    .first();
+  const user = await getCurrentUserRecord(ctx, userId);
   if (!user) {
     throw new Error(MISSING_USER_PROFILE);
   }
@@ -124,11 +118,26 @@ export async function checkIsAerogapPrivileged(
   ctx: QueryCtx | MutationCtx,
   userId: string
 ): Promise<boolean> {
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-    .first();
-  return user?.role === "admin" || user?.role === "aerogap_employee";
+  const user = await getCurrentUserRecord(ctx, userId);
+  return isPlatformPrivileged(user?.role);
+}
+
+/**
+ * Gate for user-owned rows (manuals, legacy projects): passes when the signed-in
+ * user owns the row or is AeroGap staff. A missing row also throws "Not authorized"
+ * so callers cannot probe for existence. Returns the narrowed row and the privilege
+ * flag for callers that branch on it.
+ */
+export async function requireOwnerOrAerogapPrivileged<T extends { userId: string }>(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  row: T | null,
+): Promise<{ row: T; privileged: boolean }> {
+  const privileged = await checkIsAerogapPrivileged(ctx, userId);
+  if (!row || (!privileged && row.userId !== userId)) {
+    throw new Error("Not authorized");
+  }
+  return { row, privileged };
 }
 
 type CompanyRole = "company_admin" | "company_manager" | "company_user";

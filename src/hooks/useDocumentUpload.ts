@@ -112,7 +112,7 @@ export function useDocumentUpload() {
         const file = accepted[i];
         const displayName = buildDisplayName(file);
         const path = buildPath ? buildPath(file) : displayName;
-        const shortLabel = displayName.includes('/') ? displayName.split('/').pop() ?? displayName : displayName;
+        const shortLabel = displayName.split('/').pop() ?? displayName;
 
         if (toastId && (i % 3 === 0 || i === accepted.length - 1)) {
           toast.loading(`${sourceLabel}: ${i + 1}/${accepted.length} — ${shortLabel}`, { id: toastId });

@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
+import { downloadBlob } from '../utils/downloadBlob';
 import { stripMarkdownForPdf } from '../utils/exportPlainTextPdf';
 
 export type SplashReportEntry = {
@@ -18,17 +19,6 @@ export type SplashReportInput = {
   generatedAt: Date;
   entries: SplashReportEntry[];
 };
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
 
 function formatCategory(category: string): string {
   const trimmed = (category || '').trim();

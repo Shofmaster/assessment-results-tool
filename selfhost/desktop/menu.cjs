@@ -193,6 +193,12 @@ function buildMenu(deps) {
   return Menu.buildFromTemplate(template);
 }
 
+function describeWorkspace({ current, hostedHost }) {
+  if (current === 'online') return `online (${hostedHost})`;
+  if (current === 'offline') return 'offline (this computer)';
+  return 'not yet chosen';
+}
+
 /**
  * About box.
  *
@@ -203,15 +209,7 @@ function buildMenu(deps) {
 function showAbout(deps) {
   const { getWindow, getServerUrl, getDataRoot, getLogDir, mode, workspaces } = deps;
 
-  const workspaceLine = workspaces
-    ? `Workspace: ${
-        workspaces.current === 'online'
-          ? `online (${workspaces.hostedHost})`
-          : workspaces.current === 'offline'
-            ? 'offline (this computer)'
-            : 'not yet chosen'
-      }`
-    : null;
+  const workspaceLine = workspaces ? `Workspace: ${describeWorkspace(workspaces)}` : null;
 
   const detail = [
     `Version:  ${app.getVersion()}`,

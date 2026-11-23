@@ -6,15 +6,7 @@ import { api } from '../../convex/_generated/api';
 import { useAppStore } from '../store/appStore';
 import { resolveModel } from '../services/llmConfig';
 import { authedJsonHeaders } from '../services/authToken';
-import {
-  searchDocuments,
-  searchProjectDocuments,
-  INDEX_META_PAGE_SIZE,
-  type SearchDocumentsArgs,
-} from '../services/driveSearchIntegration';
-import { buildScheduleLogbookCrossRef } from '../services/scheduleLogbookCrossRef';
-import type { InspectionScheduleItem } from '../types/inspectionSchedule';
-import type { LogbookEntry } from '../types/logbook';
+import { searchProjectDocuments, INDEX_META_PAGE_SIZE } from '../services/driveSearchIntegration';
 import {
   applyBillingEnforcement,
   intersectEnabledLists,
@@ -1197,22 +1189,18 @@ export function useSyncBillingFromStripe() {
 }
 
 /**
- * Returns the set of enabled feature keys for the current user.
- * Returns null while loading (optimistic: treat as all-enabled to avoid flash)
- * and when neither layer restricts (unset = all enabled).
- * Company policy acts as a ceiling; per-user toggles further restrict within it.
+ * Company-policy and per-user entitlement layers after billing enforcement.
+ * Billing applies to the company layer only in a company context; otherwise
+ * the effective billing falls through to the user layer.
  */
-export function useEnabledFeatures(): Set<string> | null {
-  const settings = useUserSettings();
-  const resolvedPolicy = useResolvedCompanyFeaturePolicyForEntitlements();
-  const billing = useBillingEntitlements();
-  const companyId = useEffectiveBillingCompanyId();
-  if (settings === undefined || !resolvedPolicy.ready) return null;
-
-  const { policy } = resolvedPolicy;
+function resolveEntitlementLayers(
+  policy: (ReturnType<typeof useResolvedCompanyFeaturePolicyForEntitlements> & { ready: true })['policy'],
+  settings: ReturnType<typeof useUserSettings>,
+  billing: ReturnType<typeof useBillingEntitlements>,
+  companyId: Id<'companies'> | undefined,
+) {
   const enforcement = billing?.enforcementEnabled === true;
   const inCompanyContext = Boolean(companyId);
-
   const companyLayer = applyBillingEnforcement(
     policy?.entitlementSource,
     policy?.enabledFeatures,
@@ -1226,6 +1214,28 @@ export function useEnabledFeatures(): Set<string> | null {
     settings?.logbookEnabled,
     billing?.user ?? (!inCompanyContext ? billing?.effective ?? undefined : null),
     enforcement,
+  );
+  return { companyLayer, userLayer };
+}
+
+/**
+ * Returns the set of enabled feature keys for the current user.
+ * Returns null while loading (optimistic: treat as all-enabled to avoid flash)
+ * and when neither layer restricts (unset = all enabled).
+ * Company policy acts as a ceiling; per-user toggles further restrict within it.
+ */
+export function useEnabledFeatures(): Set<string> | null {
+  const settings = useUserSettings();
+  const resolvedPolicy = useResolvedCompanyFeaturePolicyForEntitlements();
+  const billing = useBillingEntitlements();
+  const companyId = useEffectiveBillingCompanyId();
+  if (settings === undefined || !resolvedPolicy.ready) return null;
+
+  const { companyLayer, userLayer } = resolveEntitlementLayers(
+    resolvedPolicy.policy,
+    settings,
+    billing,
+    companyId,
   );
 
   const resolved = intersectEnabledLists(
@@ -1309,22 +1319,11 @@ export function useIsLogbookEnabled(): boolean {
   if (!resolvedPolicy.ready) {
     return true;
   }
-  const { policy } = resolvedPolicy;
-  const enforcement = billing?.enforcementEnabled === true;
-  const inCompanyContext = Boolean(companyId);
-  const companyLayer = applyBillingEnforcement(
-    policy?.entitlementSource,
-    policy?.enabledFeatures,
-    policy?.logbookEnabled,
-    inCompanyContext ? (billing?.company ?? billing?.effective ?? undefined) : null,
-    enforcement,
-  );
-  const userLayer = applyBillingEnforcement(
-    settings?.entitlementSource,
-    settings?.enabledFeatures,
-    settings?.logbookEnabled,
-    billing?.user ?? (!inCompanyContext ? billing?.effective ?? undefined : null),
-    enforcement,
+  const { companyLayer, userLayer } = resolveEntitlementLayers(
+    resolvedPolicy.policy,
+    settings,
+    billing,
+    companyId,
   );
   return resolveLogbookEnabled(undefined, companyLayer.logbookEnabled, userLayer.logbookEnabled);
 }

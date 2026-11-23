@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FiX, FiCheck } from 'react-icons/fi';
 import {
   KNOWN_REFERENCE_DOC_TYPES,
