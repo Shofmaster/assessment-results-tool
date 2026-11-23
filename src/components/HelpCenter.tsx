@@ -5,7 +5,6 @@ import remarkGfm from 'remark-gfm';
 import {
   FiArrowRight,
   FiBookOpen,
-  FiExternalLink,
   FiFileText,
   FiHelpCircle,
   FiImage,
@@ -212,9 +211,9 @@ export default function HelpCenter() {
                 <FiHelpCircle />
                 Help Center
               </p>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-white">Polished product guidance</h1>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-white">How can we help?</h1>
               <p className="text-sm text-white/75 max-w-2xl">
-                Workflows, screenshots, and function-level guidance rendered from <code>docs/help</code>.
+                Step-by-step guides for every AeroGap workflow, with screenshots and tips.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -258,8 +257,8 @@ export default function HelpCenter() {
           </div>
         </section>
 
-        <section className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)_220px] gap-4">
-          <aside className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit xl:sticky xl:top-4">
+        <section className={`grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 ${headings.length ? '2xl:grid-cols-[280px_minmax(0,1fr)_220px]' : '2xl:grid-cols-[280px_minmax(0,1fr)]'}`}>
+          <aside className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit lg:sticky lg:top-4">
             <div className="flex items-center gap-2 text-white/90 mb-3.5">
               <FiBookOpen className="text-sky-lighter" />
               <h2 className="text-sm font-semibold uppercase tracking-wide">Help Topics</h2>
@@ -299,10 +298,6 @@ export default function HelpCenter() {
           <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6 lg:p-8">
             <div className="flex items-center justify-between gap-3 mb-5">
               <h2 className="text-xl font-semibold text-white">{selectedDoc.title}</h2>
-              <span className="inline-flex items-center gap-1 text-xs text-white/60">
-                Synced from markdown
-                <FiExternalLink />
-              </span>
             </div>
             <div className="prose prose-invert prose-sm sm:prose-base max-w-none prose-headings:text-white prose-p:text-white/80 prose-strong:text-white prose-code:text-sky-lighter prose-a:text-sky-lighter prose-a:no-underline hover:prose-a:underline prose-li:text-white/80 prose-th:text-white prose-td:text-white/80 prose-hr:border-white/10">
               <ReactMarkdown
@@ -355,12 +350,12 @@ export default function HelpCenter() {
             </div>
           </article>
 
-          <aside className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit xl:sticky xl:top-4">
+          {headings.length ? (
+          <aside className="hidden 2xl:block rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 h-fit 2xl:sticky 2xl:top-4">
             <div className="flex items-center gap-2 text-white/90 mb-3">
               <FiImage className="text-sky-lighter" />
               <h2 className="text-sm font-semibold uppercase tracking-wide">On this page</h2>
             </div>
-            {headings.length ? (
               <ul className="space-y-1.5">
                 {headings.map((heading) => (
                   <li key={heading.id}>
@@ -373,10 +368,8 @@ export default function HelpCenter() {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="text-xs text-white/50">No section anchors in this doc yet.</p>
-            )}
           </aside>
+          ) : null}
         </section>
       </div>
     </div>
