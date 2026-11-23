@@ -1,4 +1,4 @@
-import { ClaudeRateLimitError, ClaudeRequestCancelledError, createClaudeMessage } from './claudeProxy';
+import { ClaudeRateLimitError, ClaudeRequestCancelledError, createClaudeMessage, sleepWithAbort } from './claudeProxy';
 import { getDctDocumentCheckSystemPrompt } from './auditAgents';
 import type { TraceabilityCompanyDoc, TraceabilityQuestionRow } from './dctTraceabilityEngine';
 
@@ -88,11 +88,14 @@ export async function runDctDocumentCheckBatch(
     batchIndex += 1;
     if (signal?.aborted) return out;
     if (i > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(resolve, 4_000);
-        signal?.addEventListener('abort', () => { clearTimeout(t); reject(new ClaudeRequestCancelledError()); }, { once: true });
-      }).catch((e) => { if (e instanceof ClaudeRequestCancelledError) throw e; });
-      if (signal?.aborted) return out;
+      // Abort during the wait returns the partial results collected so far,
+      // matching every other cancellation path here and the traceability engine.
+      try {
+        await sleepWithAbort(4_000, signal);
+      } catch (e) {
+        if (e instanceof ClaudeRequestCancelledError) return out;
+        throw e;
+      }
     }
     const slice = questions.slice(i, i + batchSize);
     const qBlock = slice

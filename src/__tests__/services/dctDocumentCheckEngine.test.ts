@@ -223,29 +223,42 @@ describe('runDctDocumentCheckBatch', () => {
       expect(createClaudeMessage).not.toHaveBeenCalled();
     });
 
-    it('stops issuing further batches once aborted mid-run', async () => {
+    it('returns partial results (no throw) when aborted during the inter-batch delay', async () => {
       vi.useFakeTimers();
       const controller = new AbortController();
-      vi.mocked(createClaudeMessage).mockResolvedValueOnce(textResponse('[]'));
+      vi.mocked(createClaudeMessage).mockResolvedValueOnce(
+        textResponse(JSON.stringify([{ comparisonId: 'c0', status: 'aligned' }])),
+      );
       const promise = runDctDocumentCheckBatch(
         'claude-sonnet-4-20250514',
         DOCS,
         makeQuestions(20),
         { batchSize: 10, signal: controller.signal },
       );
-      // Swallow either outcome: aborting during the inter-batch delay rejects
-      // with ClaudeRequestCancelledError; aborting between iterations resolves
-      // early. Both are valid — the spend-safety invariant we assert is simply
-      // that no further API call is issued after the abort.
-      const settled = promise.then(
-        () => undefined,
-        () => undefined,
-      );
       await vi.advanceTimersByTimeAsync(0); // let the first batch settle and enter the delay
       controller.abort();
-      await vi.runAllTimersAsync();
-      await settled;
+      const results = await promise;
       expect(createClaudeMessage).toHaveBeenCalledTimes(1);
+      expect(results.map((r) => r.comparisonId)).toEqual(['c0']);
+    });
+
+    it('removes its abort listener once the inter-batch delay elapses', async () => {
+      vi.useFakeTimers();
+      const controller = new AbortController();
+      const add = vi.spyOn(controller.signal, 'addEventListener');
+      const remove = vi.spyOn(controller.signal, 'removeEventListener');
+      const promise = runDctDocumentCheckBatch(
+        'claude-sonnet-4-20250514',
+        DOCS,
+        makeQuestions(20),
+        { batchSize: 10, signal: controller.signal },
+      );
+      await vi.runAllTimersAsync();
+      await promise;
+      const abortAdds = add.mock.calls.filter(([type]) => type === 'abort').length;
+      const abortRemoves = remove.mock.calls.filter(([type]) => type === 'abort').length;
+      expect(abortAdds).toBeGreaterThan(0);
+      expect(abortRemoves).toBe(abortAdds);
     });
   });
 });
