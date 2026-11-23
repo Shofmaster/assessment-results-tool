@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type MouseEvent } from 'react';
+import { cloneElement, useId, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import {
   FiFileText,
   FiSave,
@@ -55,6 +55,52 @@ interface AircraftAssetDoc {
   make?: string;
   model?: string;
   serial?: string;
+}
+
+const INPUT_CLASS = 'w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm';
+
+/** Section divider for the Form 337 item groups (Item 1, Item 2, ...). */
+function SectionHeading({ children, className = 'mt-3' }: { children: ReactNode; className?: string }) {
+  return <h3 className={`text-xs font-semibold uppercase tracking-wide text-white/60 ${className}`}>{children}</h3>;
+}
+
+/**
+ * A visible label above its control, tied to it with htmlFor/id. The label
+ * stays put once the field has a value (the placeholder-as-label it replaces
+ * vanished as soon as you typed). The hint is linked as a description rather
+ * than nested in the label, so screen readers announce a short name first.
+ */
+function Field({
+  label,
+  hint,
+  required = false,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactElement<{ id?: string; 'aria-describedby'?: string; required?: boolean }>;
+}) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  return (
+    <div className="min-w-0 space-y-1">
+      <label htmlFor={id} className="block text-xs font-medium text-white/80">
+        {label}
+        {required ? <span aria-hidden="true" className="text-amber-300"> *</span> : null}
+      </label>
+      {hint ? (
+        <p id={hintId} className="text-[11px] leading-snug text-white/50">
+          {hint}
+        </p>
+      ) : null}
+      {cloneElement(children, {
+        id,
+        'aria-describedby': hint ? hintId : undefined,
+        required: required || undefined,
+      })}
+    </div>
+  );
 }
 
 function makeWorkItem(): WorkItem {
@@ -332,6 +378,22 @@ export default function Form337() {
     setForm((prev) => ({ ...prev, unitIdentification: { ...(prev.unitIdentification || {}), ...patch } }));
   };
 
+  const updateAircraft = (patch: Partial<Form337Input['aircraft']>) => {
+    setForm((prev) => ({ ...prev, aircraft: { ...prev.aircraft, ...patch } }));
+  };
+
+  const updateOwner = (patch: Partial<Form337Input['owner']>) => {
+    setForm((prev) => ({ ...prev, owner: { ...prev.owner, ...patch } }));
+  };
+
+  const updateAgency = (patch: Partial<Form337Input['agency']>) => {
+    setForm((prev) => ({ ...prev, agency: { ...prev.agency, ...patch } }));
+  };
+
+  const updateReturnToService = (patch: Partial<Form337Input['returnToService']>) => {
+    setForm((prev) => ({ ...prev, returnToService: { ...prev.returnToService, ...patch } }));
+  };
+
   if (!activeProjectId) {
     return (
       <div ref={containerRef} className="w-full min-w-0 p-3 sm:p-6 lg:p-8 h-full min-h-0">
@@ -345,8 +407,8 @@ export default function Form337() {
 
   return (
     <div ref={containerRef} className="w-full min-w-0 p-3 sm:p-6 lg:p-8 h-full flex flex-col min-h-0">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <h1 className="text-xl lg:text-2xl font-display font-bold text-white flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-4">
+        <h1 className="text-xl lg:text-2xl font-display font-bold text-white flex shrink-0 items-center gap-2">
           <FiFileText className="text-sky-lighter" /> FAA Form 337
         </h1>
         <div className="text-xs text-amber-300/80">
@@ -354,49 +416,74 @@ export default function Form337() {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[380px_1fr_320px] gap-4 overflow-y-auto">
-        <GlassCard padding="sm" border className="space-y-2 overflow-y-auto">
+      <div className="flex-1 min-h-0 grid grid-cols-1 content-start xl:content-stretch xl:grid-cols-[380px_1fr_320px] gap-4 overflow-y-auto">
+        <GlassCard padding="sm" border className="space-y-2 xl:min-h-0 xl:overflow-y-auto">
           <h2 className="text-sm text-white/80 font-medium">Input Data</h2>
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Draft title (required)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <Field label="Draft title" required>
+            <input className={INPUT_CLASS} placeholder="e.g. N12345 left elevator repair" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </Field>
 
-          <div className="text-xs text-white/60 mt-2">Item 1 — Aircraft</div>
+          <SectionHeading>Item 1 — Aircraft</SectionHeading>
           {aircraftAssets.length > 0 && (
-            <select
-              className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-              value={selectedAircraftId}
-              onChange={(e) => applyAircraftAsset(e.target.value)}
-              aria-label="Fill aircraft from fleet"
-            >
-              <option value="">Fill from fleet aircraft…</option>
-              {aircraftAssets.map((asset) => (
-                <option key={asset._id} value={asset._id}>
-                  {asset.tailNumber} — {[asset.make, asset.model].filter(Boolean).join(' ') || 'Unknown type'}
-                </option>
-              ))}
-            </select>
+            <Field label="Fill from fleet">
+              <select
+                className={INPUT_CLASS}
+                value={selectedAircraftId}
+                onChange={(e) => applyAircraftAsset(e.target.value)}
+              >
+                <option value="">Choose a fleet aircraft…</option>
+                {aircraftAssets.map((asset) => (
+                  <option key={asset._id} value={asset._id}>
+                    {asset.tailNumber} — {[asset.make, asset.model].filter(Boolean).join(' ') || 'Unknown type'}
+                  </option>
+                ))}
+              </select>
+            </Field>
           )}
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Nationality & registration mark (N-number) *" value={form.aircraft.nationalityRegistration} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, nationalityRegistration: e.target.value } })} />
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Make" value={form.aircraft.make} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, make: e.target.value } })} />
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Model" value={form.aircraft.model} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, model: e.target.value } })} />
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Series" value={form.aircraft.series || ''} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, series: e.target.value } })} />
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Serial number *" value={form.aircraft.serialNumber} onChange={(e) => setForm({ ...form, aircraft: { ...form.aircraft, serialNumber: e.target.value } })} />
-
-          <div className="text-xs text-white/60 mt-2">Item 2 — Owner</div>
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Owner name (as on registration certificate) *" value={form.owner.name} onChange={(e) => setForm({ ...form, owner: { ...form.owner, name: e.target.value } })} />
-          <textarea className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder={'Owner address — street on first line, then "City, ST 12345"'} rows={2} value={form.owner.address} onChange={(e) => setForm({ ...form, owner: { ...form.owner, address: e.target.value } })} />
-
-          <div className="text-xs text-white/60 mt-2">Item 4 — Type / Item 5 — Unit Identification</div>
+          <Field label="Nationality & registration mark" required>
+            <input className={INPUT_CLASS} placeholder="e.g. N12345" value={form.aircraft.nationalityRegistration} onChange={(e) => updateAircraft({ nationalityRegistration: e.target.value })} />
+          </Field>
           <div className="grid grid-cols-2 gap-2">
-            <select className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" value={form.typeOfWork} onChange={(e) => setForm({ ...form, typeOfWork: e.target.value as Form337Input['typeOfWork'] })}>
-              <option value="repair">Repair</option>
-              <option value="alteration">Alteration</option>
-            </select>
-            <select className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" value={form.unitType} onChange={(e) => setForm({ ...form, unitType: e.target.value as Form337Input['unitType'] })}>
-              <option value="airframe">Airframe</option>
-              <option value="powerplant">Powerplant</option>
-              <option value="propeller">Propeller</option>
-              <option value="appliance">Appliance</option>
-            </select>
+            <Field label="Make">
+              <input className={INPUT_CLASS} placeholder="e.g. Cessna" value={form.aircraft.make} onChange={(e) => updateAircraft({ make: e.target.value })} />
+            </Field>
+            <Field label="Model">
+              <input className={INPUT_CLASS} placeholder="e.g. 172S" value={form.aircraft.model} onChange={(e) => updateAircraft({ model: e.target.value })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Series">
+              <input className={INPUT_CLASS} value={form.aircraft.series || ''} onChange={(e) => updateAircraft({ series: e.target.value })} />
+            </Field>
+            <Field label="Serial number" required>
+              <input className={INPUT_CLASS} value={form.aircraft.serialNumber} onChange={(e) => updateAircraft({ serialNumber: e.target.value })} />
+            </Field>
+          </div>
+
+          <SectionHeading>Item 2 — Owner</SectionHeading>
+          <Field label="Owner name" hint="As shown on the registration certificate" required>
+            <input className={INPUT_CLASS} value={form.owner.name} onChange={(e) => updateOwner({ name: e.target.value })} />
+          </Field>
+          <Field label="Owner address" hint={'Street on the first line, then "City, ST 12345"'}>
+            <textarea className={INPUT_CLASS} rows={2} value={form.owner.address} onChange={(e) => updateOwner({ address: e.target.value })} />
+          </Field>
+
+          <SectionHeading>Item 4 — Type / Item 5 — Unit Identification</SectionHeading>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Type of work">
+              <select className={INPUT_CLASS} value={form.typeOfWork} onChange={(e) => setForm({ ...form, typeOfWork: e.target.value as Form337Input['typeOfWork'] })}>
+                <option value="repair">Repair</option>
+                <option value="alteration">Alteration</option>
+              </select>
+            </Field>
+            <Field label="Unit">
+              <select className={INPUT_CLASS} value={form.unitType} onChange={(e) => setForm({ ...form, unitType: e.target.value as Form337Input['unitType'] })}>
+                <option value="airframe">Airframe</option>
+                <option value="powerplant">Powerplant</option>
+                <option value="propeller">Propeller</option>
+                <option value="appliance">Appliance</option>
+              </select>
+            </Field>
           </div>
           {form.unitType !== 'airframe' && (
             <div className="border border-white/15 rounded p-2 space-y-2 bg-white/[0.03]">
@@ -405,24 +492,36 @@ export default function Form337() {
               </div>
               {form.unitType === 'appliance' && (
                 <>
-                  <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Appliance type (e.g. Autopilot)" value={form.unitIdentification?.applianceType || ''} onChange={(e) => updateUnitIdentification({ applianceType: e.target.value })} />
-                  <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Appliance manufacturer" value={form.unitIdentification?.applianceManufacturer || ''} onChange={(e) => updateUnitIdentification({ applianceManufacturer: e.target.value })} />
+                  <Field label="Appliance type">
+                    <input className={INPUT_CLASS} placeholder="e.g. Autopilot" value={form.unitIdentification?.applianceType || ''} onChange={(e) => updateUnitIdentification({ applianceType: e.target.value })} />
+                  </Field>
+                  <Field label="Appliance manufacturer">
+                    <input className={INPUT_CLASS} value={form.unitIdentification?.applianceManufacturer || ''} onChange={(e) => updateUnitIdentification({ applianceManufacturer: e.target.value })} />
+                  </Field>
                 </>
               )}
               {form.unitType !== 'appliance' && (
-                <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder={`${form.unitType === 'powerplant' ? 'Engine' : 'Propeller'} make (e.g. Lycoming)`} value={form.unitIdentification?.make || ''} onChange={(e) => updateUnitIdentification({ make: e.target.value })} />
+                <Field label={`${form.unitType === 'powerplant' ? 'Engine' : 'Propeller'} make`}>
+                  <input className={INPUT_CLASS} placeholder="e.g. Lycoming" value={form.unitIdentification?.make || ''} onChange={(e) => updateUnitIdentification({ make: e.target.value })} />
+                </Field>
               )}
-              <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Unit model" value={form.unitIdentification?.model || ''} onChange={(e) => updateUnitIdentification({ model: e.target.value })} />
-              <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Unit serial number" value={form.unitIdentification?.serialNumber || ''} onChange={(e) => updateUnitIdentification({ serialNumber: e.target.value })} />
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Unit model">
+                  <input className={INPUT_CLASS} value={form.unitIdentification?.model || ''} onChange={(e) => updateUnitIdentification({ model: e.target.value })} />
+                </Field>
+                <Field label="Unit serial number">
+                  <input className={INPUT_CLASS} value={form.unitIdentification?.serialNumber || ''} onChange={(e) => updateUnitIdentification({ serialNumber: e.target.value })} />
+                </Field>
+              </div>
             </div>
           )}
 
           <div className="flex items-center justify-between mt-2">
-            <div className="text-xs text-white/60">Item 8 (Reverse) — Description of Work Accomplished</div>
+            <SectionHeading className="mt-0">Item 8 (Reverse) — Description of Work Accomplished</SectionHeading>
             <button
               type="button"
               onClick={addWorkItem}
-              className="flex items-center gap-1 text-xs text-sky-300 hover:text-sky-200 transition-colors"
+              className="flex shrink-0 items-center gap-1 text-xs text-sky-300 hover:text-sky-200 transition-colors"
             >
               <FiPlus className="w-3 h-3" /> Add Work Item
             </button>
@@ -431,88 +530,122 @@ export default function Form337() {
             Per AC 43.9-1G &amp; 14 CFR 43.9: use active past tense (Removed, Inspected, Repaired, Replaced, Installed…). Include component P/N or S/N, measurements/tolerances, approved data citation inline (e.g. "per AMM 27-30-00 Rev 6"), parts traceability (8130-3/PMA/TSO), and W&amp;B delta.
           </div>
           {form.workItems.map((item, idx) => (
-            <div key={item.id} className="border border-white/15 rounded p-2 space-y-2 bg-white/[0.03]">
+            <div key={item.id} role="group" aria-labelledby={`work-item-${item.id}`} className="border border-white/15 rounded p-2 space-y-2 bg-white/[0.03]">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-sky-200">Work Item {idx + 1}</span>
+                <span id={`work-item-${item.id}`} className="text-[11px] font-medium text-sky-200">Work Item {idx + 1}</span>
                 {form.workItems.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeWorkItem(item.id)}
                     className="text-white/40 hover:text-red-400 transition-colors"
                     title="Remove this item"
+                    aria-label={`Remove work item ${idx + 1}`}
                   >
                     <FiMinus className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
-              <input
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder="Location on aircraft / component (e.g. Left MLG door hinge)"
-                value={item.location}
-                onChange={(e) => updateWorkItem(item.id, { location: e.target.value })}
-              />
-              <textarea
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder="Description of work performed * — Active past tense. E.g.: Removed left elevator pushrod, P/N 0450166-1, S/N 12345. Inspected per AMM 27-30-00 Rev 6 para 3-4. Found elongated aft attach hole, 0.003 in. oversize. Fabricated repair doubler IAW AC 43-13-1B Fig. 4-17. Reinstalled pushrod. Checked travel per AMM 27-30-00 para 3-7. All within limits. [14 CFR 43.9(a)(1)]"
-                rows={3}
-                value={item.description}
-                onChange={(e) => updateWorkItem(item.id, { description: e.target.value })}
-              />
-              <textarea
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder="Approved data * — cite specific section/rev. E.g.: AMM 57-10-00 Rev 15 para 3-4 | AC 43-13-1B Ch. 4 Fig. 4-17 | STC SA01234NM Rev A Install. Instr. para 3.2 | AD 2023-14-07 para (e)(1) | OEM SB 07-57-12 Rev B [14 CFR 43.13(a)]"
-                rows={2}
-                value={item.approvedData}
-                onChange={(e) => updateWorkItem(item.id, { approvedData: e.target.value })}
-              />
-              <textarea
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder="Parts used — Mfr, P/N, S/N, traceability tag. E.g.: Cessna Aircraft, P/N 0450166-1, S/N A4521, FAA Form 8130-3 attached | or: PMA-approved, P/N XYZ-100 | If none: No parts installed or removed"
-                rows={2}
-                value={item.partsUsed || ''}
-                onChange={(e) => updateWorkItem(item.id, { partsUsed: e.target.value })}
-              />
-              <input
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder='Weight &amp; balance — state actual delta with arm (e.g. "+3.2 lb at +42.5 in. arm") or "No change to weight or balance." W&amp;B revised per [doc ref] if altered. (required on 337)'
-                value={item.weightChange || ''}
-                onChange={(e) => updateWorkItem(item.id, { weightChange: e.target.value })}
-              />
-              <textarea
-                className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm"
-                placeholder="Continued airworthiness — post-maintenance inspections or limitations, if any"
-                rows={2}
-                value={item.continuedAirworthiness || ''}
-                onChange={(e) => updateWorkItem(item.id, { continuedAirworthiness: e.target.value })}
-              />
+              <Field label="Location on aircraft / component">
+                <input
+                  className={INPUT_CLASS}
+                  placeholder="e.g. Left MLG door hinge"
+                  value={item.location}
+                  onChange={(e) => updateWorkItem(item.id, { location: e.target.value })}
+                />
+              </Field>
+              <Field label="Description of work performed" hint="Active past tense. Cite the rule, e.g. [14 CFR 43.9(a)(1)]" required>
+                <textarea
+                  className={INPUT_CLASS}
+                  placeholder="e.g. Removed left elevator pushrod, P/N 0450166-1, S/N 12345. Inspected per AMM 27-30-00 Rev 6 para 3-4. Found elongated aft attach hole, 0.003 in. oversize. Fabricated repair doubler IAW AC 43-13-1B Fig. 4-17. Reinstalled pushrod. Checked travel per AMM 27-30-00 para 3-7. All within limits."
+                  rows={3}
+                  value={item.description}
+                  onChange={(e) => updateWorkItem(item.id, { description: e.target.value })}
+                />
+              </Field>
+              <Field label="Approved data" hint="Cite the specific section and revision [14 CFR 43.13(a)]" required>
+                <textarea
+                  className={INPUT_CLASS}
+                  placeholder="e.g. AMM 57-10-00 Rev 15 para 3-4 | AC 43-13-1B Ch. 4 Fig. 4-17 | STC SA01234NM Rev A Install. Instr. para 3.2 | AD 2023-14-07 para (e)(1) | OEM SB 07-57-12 Rev B"
+                  rows={2}
+                  value={item.approvedData}
+                  onChange={(e) => updateWorkItem(item.id, { approvedData: e.target.value })}
+                />
+              </Field>
+              <Field label="Parts used" hint="Manufacturer, P/N, S/N, traceability tag">
+                <textarea
+                  className={INPUT_CLASS}
+                  placeholder="e.g. Cessna Aircraft, P/N 0450166-1, S/N A4521, FAA Form 8130-3 attached | or: PMA-approved, P/N XYZ-100 | If none: No parts installed or removed"
+                  rows={2}
+                  value={item.partsUsed || ''}
+                  onChange={(e) => updateWorkItem(item.id, { partsUsed: e.target.value })}
+                />
+              </Field>
+              <Field label="Weight & balance" hint="Required on the 337. State the delta with arm, or no change.">
+                <input
+                  className={INPUT_CLASS}
+                  placeholder='e.g. "+3.2 lb at +42.5 in. arm" or "No change to weight or balance."'
+                  value={item.weightChange || ''}
+                  onChange={(e) => updateWorkItem(item.id, { weightChange: e.target.value })}
+                />
+              </Field>
+              <Field label="Continued airworthiness" hint="Post-maintenance inspections or limitations, if any">
+                <textarea
+                  className={INPUT_CLASS}
+                  rows={2}
+                  value={item.continuedAirworthiness || ''}
+                  onChange={(e) => updateWorkItem(item.id, { continuedAirworthiness: e.target.value })}
+                />
+              </Field>
             </div>
           ))}
 
-          <div className="text-xs text-white/60 mt-2">Item 6 — Conformity Statement</div>
-          <textarea className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder={'Agency name and address — name on first line, street next, then "City, ST 12345"'} rows={3} value={form.agency.nameAndAddress} onChange={(e) => setForm({ ...form, agency: { ...form.agency, nameAndAddress: e.target.value } })} />
+          <SectionHeading>Item 6 — Conformity Statement</SectionHeading>
+          <Field label="Agency name and address" hint={'Name on the first line, street next, then "City, ST 12345"'}>
+            <textarea className={INPUT_CLASS} rows={3} value={form.agency.nameAndAddress} onChange={(e) => updateAgency({ nameAndAddress: e.target.value })} />
+          </Field>
           <div className="grid grid-cols-2 gap-2">
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Kind of agency (e.g. Certificated Repair Station)" value={form.agency.kindOfAgency} onChange={(e) => setForm({ ...form, agency: { ...form.agency, kindOfAgency: e.target.value } })} />
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Certificate no." value={form.agency.certificateNumber} onChange={(e) => setForm({ ...form, agency: { ...form.agency, certificateNumber: e.target.value } })} />
+            <Field label="Kind of agency">
+              <input className={INPUT_CLASS} placeholder="e.g. Repair station" value={form.agency.kindOfAgency} onChange={(e) => updateAgency({ kindOfAgency: e.target.value })} />
+            </Field>
+            <Field label="Certificate no.">
+              <input className={INPUT_CLASS} value={form.agency.certificateNumber} onChange={(e) => updateAgency({ certificateNumber: e.target.value })} />
+            </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Date work completed (YYYY-MM-DD)" value={form.agency.completionDate} onChange={(e) => setForm({ ...form, agency: { ...form.agency, completionDate: e.target.value } })} />
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Signer name (authorized individual)" value={form.agency.signerName || ''} onChange={(e) => setForm({ ...form, agency: { ...form.agency, signerName: e.target.value } })} />
+            <Field label="Date work completed">
+              <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.agency.completionDate} onChange={(e) => updateAgency({ completionDate: e.target.value })} />
+            </Field>
+            <Field label="Authorized signer name">
+              <input className={INPUT_CLASS} value={form.agency.signerName || ''} onChange={(e) => updateAgency({ signerName: e.target.value })} />
+            </Field>
           </div>
 
-          <div className="text-xs text-white/60 mt-2">Item 7 — Approval for Return to Service</div>
+          <SectionHeading>Item 7 — Approval for Return to Service</SectionHeading>
           <div className="grid grid-cols-2 gap-2">
-            <select className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" value={form.returnToService.decision} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, decision: e.target.value as 'approved' | 'rejected' } })}>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Approver name" value={form.returnToService.approverName} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverName: e.target.value } })} />
+            <Field label="Decision">
+              <select className={INPUT_CLASS} value={form.returnToService.decision} onChange={(e) => updateReturnToService({ decision: e.target.value as 'approved' | 'rejected' })}>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </Field>
+            <Field label="Approver name">
+              <input className={INPUT_CLASS} value={form.returnToService.approverName} onChange={(e) => updateReturnToService({ approverName: e.target.value })} />
+            </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Approver kind (e.g. Inspection Authorization)" value={form.returnToService.approverKind} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverKind: e.target.value } })} />
-            <input className="px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Certificate / designation no." value={form.returnToService.approverCertificateOrDesignation} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approverCertificateOrDesignation: e.target.value } })} />
+            <Field label="Approver kind">
+              <input className={INPUT_CLASS} placeholder="e.g. IA, repair station" value={form.returnToService.approverKind} onChange={(e) => updateReturnToService({ approverKind: e.target.value })} />
+            </Field>
+            <Field label="Certificate / designation no.">
+              <input className={INPUT_CLASS} value={form.returnToService.approverCertificateOrDesignation} onChange={(e) => updateReturnToService({ approverCertificateOrDesignation: e.target.value })} />
+            </Field>
           </div>
-          <input className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Approval date (YYYY-MM-DD)" value={form.returnToService.approvalDate} onChange={(e) => setForm({ ...form, returnToService: { ...form.returnToService, approvalDate: e.target.value } })} />
-          <textarea className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm" placeholder="Field approval notes (optional)" rows={2} value={form.fieldApprovalNotes || ''} onChange={(e) => setForm({ ...form, fieldApprovalNotes: e.target.value })} />
+          <Field label="Approval date">
+            <input className={INPUT_CLASS} placeholder="YYYY-MM-DD" value={form.returnToService.approvalDate} onChange={(e) => updateReturnToService({ approvalDate: e.target.value })} />
+          </Field>
+          <Field label="Field approval notes" hint="Optional">
+            <textarea className={INPUT_CLASS} rows={2} value={form.fieldApprovalNotes || ''} onChange={(e) => setForm({ ...form, fieldApprovalNotes: e.target.value })} />
+          </Field>
 
           {!canGenerate && validation.messages.length > 0 && (
             <ul className="mt-2 space-y-1 rounded-lg border border-amber-300/30 bg-amber-500/10 p-3 text-xs text-amber-100/90">
@@ -565,10 +698,10 @@ export default function Form337() {
           </div>
         </GlassCard>
 
-        <GlassCard padding="sm" border className="min-h-0 overflow-y-auto">
+        <GlassCard padding="sm" border className="xl:min-h-0 xl:overflow-y-auto">
           <h2 className="text-sm text-white/80 font-medium mb-2">Generated Outputs</h2>
           <div className="flex items-center justify-between mt-1 mb-1">
-            <div className="text-xs text-white/60">Item 8 — Description of Work Accomplished</div>
+            <label htmlFor="form337-output-item8" className="text-xs text-white/60">Item 8 — Description of Work Accomplished</label>
             {narrativeDraftOutput && (
               <button type="button" className="flex items-center gap-1 text-xs text-sky-300 hover:text-sky-200" onClick={() => copyToClipboard('Item 8 narrative', narrativeDraftOutput)}>
                 <FiCopy className="w-3 h-3" /> Copy
@@ -576,13 +709,14 @@ export default function Form337() {
             )}
           </div>
           <textarea
-            className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm min-h-40"
+            id="form337-output-item8"
+            className={`${INPUT_CLASS} min-h-40`}
             value={narrativeDraftOutput}
             onChange={(e) => setNarrativeDraftOutput(e.target.value)}
             placeholder="Generated Item 8 draft appears here..."
           />
           <div className="flex items-center justify-between mt-3 mb-1">
-            <div className="text-xs text-white/60">Companion Logbook Entry (14 CFR 43.9)</div>
+            <label htmlFor="form337-output-logbook" className="text-xs text-white/60">Companion Logbook Entry (14 CFR 43.9)</label>
             {logbookEntryOutput && (
               <button type="button" className="flex items-center gap-1 text-xs text-sky-300 hover:text-sky-200" onClick={() => copyToClipboard('Logbook entry', logbookEntryOutput)}>
                 <FiCopy className="w-3 h-3" /> Copy
@@ -590,16 +724,18 @@ export default function Form337() {
             )}
           </div>
           <textarea
-            className="w-full px-3 py-2 rounded bg-white/5 border border-white/10 text-sm min-h-32"
+            id="form337-output-logbook"
+            className={`${INPUT_CLASS} min-h-32`}
             value={logbookEntryOutput}
             onChange={(e) => setLogbookEntryOutput(e.target.value)}
             placeholder="Matching maintenance-record (logbook) entry appears here..."
           />
           <div className="flex items-center justify-between mt-3 mb-1">
-            <div className="text-xs text-white/60">Field-Mapped Output (Items 1–8)</div>
+            <label htmlFor="form337-output-fields" className="text-xs text-white/60">Field-Mapped Output (Items 1–8)</label>
             {!fieldMappedTextValid && <span className="text-[11px] text-amber-300">Invalid JSON — fix to save</span>}
           </div>
           <textarea
+            id="form337-output-fields"
             className={`w-full px-3 py-2 rounded bg-white/5 border text-xs min-h-72 font-mono ${fieldMappedTextValid ? 'border-white/10' : 'border-amber-400/60'}`}
             value={fieldMappedText}
             onChange={(e) => {
@@ -624,7 +760,7 @@ export default function Form337() {
           </p>
         </GlassCard>
 
-        <GlassCard padding="sm" border className="min-h-0 overflow-y-auto">
+        <GlassCard padding="sm" border className="xl:min-h-0 xl:overflow-y-auto">
           <h2 className="text-sm text-white/80 font-medium mb-2">Saved Form 337 Drafts</h2>
           {sortedRecords.length === 0 ? (
             <p className="text-xs text-white/50">No saved drafts for this project yet.</p>

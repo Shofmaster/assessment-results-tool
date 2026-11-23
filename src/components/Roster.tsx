@@ -458,6 +458,19 @@ export default function Roster() {
     }
   };
 
+  const resetAddPersonForm = () => {
+    setPersonName("");
+    setPersonRole("");
+    setPersonDepartment("");
+    setPersonManagementLevel("");
+    setPersonCardColor(undefined);
+    setPersonReportsTo("");
+    setPersonJobDescription("");
+    setPersonCapabilities([]);
+    setPersonCustomCaps("");
+    setShowAddPersonForm(false);
+  };
+
   const handleAddPerson = async () => {
     if (!activeProjectId || !personName.trim()) return;
     const customCaps = personCustomCaps
@@ -477,16 +490,7 @@ export default function Roster() {
         jobDescription: personJobDescription.trim() || undefined,
         capabilities,
       });
-      setPersonName("");
-      setPersonRole("");
-      setPersonDepartment("");
-      setPersonManagementLevel("");
-      setPersonCardColor(undefined);
-      setPersonReportsTo("");
-      setPersonJobDescription("");
-      setPersonCapabilities([]);
-      setPersonCustomCaps("");
-      setShowAddPersonForm(false);
+      resetAddPersonForm();
       toast.success("Person added to roster");
     } catch (error: any) {
       toast.error(error?.message ?? "Failed to add person");
@@ -1157,18 +1161,7 @@ export default function Roster() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  setShowAddPersonForm(false);
-                  setPersonName("");
-                  setPersonRole("");
-                  setPersonDepartment("");
-                  setPersonManagementLevel("");
-                  setPersonCardColor(undefined);
-                  setPersonReportsTo("");
-                  setPersonJobDescription("");
-                  setPersonCapabilities([]);
-                  setPersonCustomCaps("");
-                }}
+                onClick={resetAddPersonForm}
               >
                 Cancel
               </Button>

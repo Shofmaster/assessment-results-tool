@@ -497,7 +497,14 @@ export class GoogleDriveService {
     return this.accessToken;
   }
 
-  async openPicker(): Promise<GoogleDriveFile[]> {
+  /**
+   * Show a multi-select Google Picker over the view built by `buildView`. Resolves with
+   * `mapPicked(docs)` when the user picks, or an empty array when they cancel.
+   */
+  private async showPicker<T>(
+    buildView: (picker: NonNullable<Window['google']>['picker']) => GoogleDocsView,
+    mapPicked: (docs: NonNullable<GooglePickerResponse['docs']>) => T[],
+  ): Promise<T[]> {
     await this.loadScripts();
     const token = await this.ensureValidToken();
 
@@ -507,30 +514,34 @@ export class GoogleDriveService {
 
     return new Promise((resolve) => {
       const picker = window.google!.picker;
-      const view = new picker.DocsView(picker.ViewId.DOCS);
-      view.setMimeTypes(SUPPORTED_MIME_TYPES);
-
-      const pickerBuilder = new picker.PickerBuilder()
+      new picker.PickerBuilder()
         .setOAuthToken(token)
         .setDeveloperKey(this.config.apiKey)
-        .addView(view)
+        .addView(buildView(picker))
         .enableFeature(picker.Feature.MULTISELECT_ENABLED)
         .setCallback((data: GooglePickerResponse) => {
           if (data.action === picker.Action.PICKED && data.docs) {
-            const files: GoogleDriveFile[] = data.docs.map((doc) => ({
-              id: doc.id,
-              name: doc.name,
-              mimeType: doc.mimeType,
-              sizeBytes: doc.sizeBytes || 0,
-            }));
-            resolve(files);
+            resolve(mapPicked(data.docs));
           } else if (data.action === picker.Action.CANCEL) {
             resolve([]);
           }
-        });
-
-      pickerBuilder.build().setVisible(true);
+        })
+        .build()
+        .setVisible(true);
     });
+  }
+
+  openPicker(): Promise<GoogleDriveFile[]> {
+    return this.showPicker(
+      (picker) => new picker.DocsView(picker.ViewId.DOCS).setMimeTypes(SUPPORTED_MIME_TYPES),
+      (docs) =>
+        docs.map((doc) => ({
+          id: doc.id,
+          name: doc.name,
+          mimeType: doc.mimeType,
+          sizeBytes: doc.sizeBytes || 0,
+        })),
+    );
   }
 
   /** Prompt the user to pick a single Drive folder. Returns null if cancelled. */
@@ -544,40 +555,19 @@ export class GoogleDriveService {
    * folder-selection + multi-select lets the user ctrl/shift-click several folders
    * (or drill in and pick a few) in one pass. Returns an empty array if cancelled.
    */
-  async pickFolders(): Promise<Array<{ id: string; name: string }>> {
-    await this.loadScripts();
-    const token = await this.ensureValidToken();
-
-    if (!window.google?.picker) {
-      throw new Error('Google Picker API not loaded');
-    }
-
-    return new Promise((resolve) => {
-      const picker = window.google!.picker;
+  pickFolders(): Promise<Array<{ id: string; name: string }>> {
+    return this.showPicker(
       // FOLDERS view with folder-selection enabled lets the user drill in and pick folders.
-      const view = new picker.DocsView(picker.ViewId.FOLDERS)
-        .setSelectFolderEnabled(true)
-        .setIncludeFolders(true)
-        .setMimeTypes('application/vnd.google-apps.folder');
-
-      const pickerBuilder = new picker.PickerBuilder()
-        .setOAuthToken(token)
-        .setDeveloperKey(this.config.apiKey)
-        .addView(view)
-        .enableFeature(picker.Feature.MULTISELECT_ENABLED)
-        .setCallback((data: GooglePickerResponse) => {
-          if (data.action === picker.Action.PICKED && data.docs) {
-            const folders = data.docs
-              .filter((doc) => doc.mimeType === 'application/vnd.google-apps.folder')
-              .map((doc) => ({ id: doc.id, name: doc.name }));
-            resolve(folders);
-          } else if (data.action === picker.Action.CANCEL) {
-            resolve([]);
-          }
-        });
-
-      pickerBuilder.build().setVisible(true);
-    });
+      (picker) =>
+        new picker.DocsView(picker.ViewId.FOLDERS)
+          .setSelectFolderEnabled(true)
+          .setIncludeFolders(true)
+          .setMimeTypes('application/vnd.google-apps.folder'),
+      (docs) =>
+        docs
+          .filter((doc) => doc.mimeType === 'application/vnd.google-apps.folder')
+          .map((doc) => ({ id: doc.id, name: doc.name })),
+    );
   }
 
   /**

@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
+import { useState, useRef, useMemo, useCallback } from 'react';
 import {
   FiEdit,
   FiCheck,
@@ -56,10 +56,7 @@ import {
   getStaticInterviewQuestions,
   extractCfrRefs,
   type ManualWriterContext,
-  type StandardDefinition,
-  type ManualTypeDefinition,
   type WritingStyle,
-  type SectionTemplate,
 } from '../services/manualWriterService';
 import {
   checkManualForUpdates,
@@ -72,6 +69,13 @@ import { resolveExtractedTextForConvexDoc } from '../utils/documentExtractedText
 import { Button, GlassCard, Badge, Select, PageHeader, ProjectGate } from './ui';
 import { useConfirmDialog } from './confirm/ConfirmDialogProvider';
 import { PageModelSelector } from './PageModelSelector';
+
+/** Maps a per-section citation override to its <select> value ('' = inherit global). */
+function citationOverrideSelectValue(override: boolean | null | undefined): '' | 'on' | 'off' {
+  if (override === true) return 'on';
+  if (override === false) return 'off';
+  return '';
+}
 
 export default function ManualWriter() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1009,7 +1013,7 @@ export default function ManualWriter() {
                   <div className="flex items-center gap-2">
                     <label className="text-[11px] text-white/55 flex-shrink-0 w-12">Citations</label>
                     <select
-                      value={sectionCitationOverrides[selectedSection.title] === true ? 'on' : sectionCitationOverrides[selectedSection.title] === false ? 'off' : ''}
+                      value={citationOverrideSelectValue(sectionCitationOverrides[selectedSection.title])}
                       onChange={(e) => {
                         const val = e.target.value;
                         setSectionCitationOverrides((prev) => {

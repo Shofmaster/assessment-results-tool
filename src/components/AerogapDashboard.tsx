@@ -2,10 +2,10 @@ import { useRef, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import {
   FiUsers, FiBook, FiClock, FiCheck, FiChevronDown, FiChevronUp,
-  FiMail, FiArrowRight, FiAlertCircle, FiSearch, FiTrendingUp,
+  FiMail, FiArrowRight, FiAlertCircle, FiSearch,
 } from 'react-icons/fi';
 import { useFocusViewHeading } from '../hooks/useFocusViewHeading';
-import { GlassCard, Badge } from './ui';
+import { GlassCard } from './ui';
 import { useQuery } from '../hooks/useConvexQueryNoThrow';
 import { api } from '../../convex/_generated/api';
 import { useIsAerogapEmployee } from '../hooks/useConvexData';
@@ -112,14 +112,6 @@ function UserRow({
   user, onNavigate, isDarkMode,
 }: { user: any; onNavigate: (uid: string) => void; isDarkMode: boolean }) {
   const [expanded, setExpanded] = useState(false);
-
-  const worstStatus = (() => {
-    if (user.statusCounts.in_review > 0) return 'in_review';
-    if (user.statusCounts.draft > 0) return 'draft';
-    if (user.statusCounts.approved > 0) return 'approved';
-    if (user.statusCounts.published > 0) return 'published';
-    return null;
-  })();
 
   return (
     <>
@@ -231,7 +223,7 @@ export default function AerogapDashboard() {
     else { setSortKey(key); setSortDir('desc'); }
   };
 
-  const handleNavigateToUser = (userId: string) => {
+  const handleNavigateToUser = () => {
     navigate('/manual-management');
   };
 

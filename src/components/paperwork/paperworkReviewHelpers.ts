@@ -191,6 +191,34 @@ export function newFinding(): ReviewFinding {
   };
 }
 
+/** Shape persisted to `documentReviews.findings`; unreviewed findings save as 'draft'. */
+export function serializeFindings(findings: ReviewFinding[]) {
+  return findings.map(({ id, severity, location, description, humanStatus, reviewedBy, reviewedAt }) => ({
+    id,
+    severity,
+    location,
+    description,
+    humanStatus: humanStatus || 'draft',
+    reviewedBy,
+    reviewedAt,
+  }));
+}
+
+/** Rehydrates stored findings (an untyped Convex field), filling in missing defaults. */
+export function findingsFromStored(stored: any[] | undefined | null): ReviewFinding[] {
+  return (
+    stored?.map((f: any) => ({
+      id: f.id || crypto.randomUUID(),
+      severity: f.severity || 'minor',
+      location: f.location,
+      description: f.description ?? '',
+      humanStatus: f.humanStatus || 'draft',
+      reviewedBy: f.reviewedBy,
+      reviewedAt: f.reviewedAt,
+    })) ?? []
+  );
+}
+
 export function reviewToPdfItem(
   r: any,
   docIdToName: Map<string, string>,

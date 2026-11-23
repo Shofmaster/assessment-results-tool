@@ -154,6 +154,16 @@ if (!rootEl) {
   throw new Error('Missing #root element');
 }
 
+/**
+ * Clerk titles its forms with the application name from the Clerk dashboard,
+ * which still reads "Aviation Assessment" from before the AeroGap rename.
+ * Pin the product name here so the sign-in card matches the rest of the site.
+ */
+const clerkLocalization = {
+  signIn: { start: { title: 'Sign in to AeroGap' } },
+  signUp: { start: { title: 'Create your AeroGap account' } },
+};
+
 function ThemedApp({
   convex,
   publishableKey,
@@ -169,7 +179,7 @@ function ThemedApp({
 
   return (
     <BrowserRouter>
-      <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance}>
+      <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance} localization={clerkLocalization}>
         <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
           <ErrorBoundary>
             <App />

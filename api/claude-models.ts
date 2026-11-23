@@ -4,7 +4,7 @@
  */
 import { getClaudeModelCatalog, FALLBACK_CLAUDE_MODELS } from './_lib/modelCatalog.js';
 import { verifyRequestAuth } from './_lib/auth.js';
-import { projectHintFromRequest, resolveAiKey } from './_lib/aiCredentials.js';
+import { credentialContextFromRequest, resolveAiKey } from './_lib/aiCredentials.js';
 
 export type { ClaudeModelEntry } from './_lib/modelCatalog.js';
 
@@ -21,11 +21,7 @@ async function listingKey(req: any): Promise<string | undefined> {
   try {
     const auth = await verifyRequestAuth(req);
     if (!auth.ok) return undefined;
-    const resolved = await resolveAiKey('anthropic', {
-      clerkToken: auth.token as string,
-      userId: auth.userId as string,
-      projectId: projectHintFromRequest(req),
-    });
+    const resolved = await resolveAiKey('anthropic', credentialContextFromRequest(req, auth));
     return resolved.apiKey;
   } catch {
     return undefined;

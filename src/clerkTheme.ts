@@ -28,6 +28,12 @@ export function getClerkAppearance(theme: Theme) {
         ? 'bg-white/5 border-white/10 text-white placeholder-white/20 focus:border-sky/50 rounded-lg'
         : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-sky/50 rounded-lg',
       footerActionLink: 'text-sky-light hover:text-sky',
+      // Clerk paints the "Secured by Clerk" footer with a lightened copy of
+      // colorBackground. With our translucent dark background that came out as
+      // a near-white slab under the card with unreadable white text on it.
+      footer: isDark
+        ? { background: 'transparent', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }
+        : { background: '#f8fafc' },
       dividerLine: isDark ? 'bg-white/10' : 'bg-gray-200',
       dividerText: isDark ? 'text-white/70' : 'text-gray-500',
     },

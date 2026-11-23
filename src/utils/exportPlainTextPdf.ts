@@ -1,20 +1,10 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont, type RGB } from 'pdf-lib';
+import { downloadBlob } from './downloadBlob';
 
 const PAGE_SIZE: [number, number] = [612, 792];
 const MARGIN = 50;
 const MAX_WIDTH = 612 - MARGIN * 2;
 const LINE_HEIGHT = 14;
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
 
 /** Lightweight markdown stripping for PDF body text (no renderer). */
 export function stripMarkdownForPdf(markdown: string): string {

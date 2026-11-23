@@ -1,5 +1,5 @@
 import { useMemo, useCallback } from 'react';
-import { useMutation, useAction, usePaginatedQuery, useConvex } from 'convex/react';
+import { useMutation, usePaginatedQuery, useConvex } from 'convex/react';
 import { useQuery } from './useConvexQueryNoThrow';
 import type { Id } from '../../convex/_generated/dataModel';
 import { api } from '../../convex/_generated/api';

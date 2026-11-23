@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
 import type { AircraftAsset } from '../../types/aircraftAsset';
-import { deriveDailyRates, type DueUnit } from '../../utils/dueForecast';
+import { deriveDailyRates, type DueUnit, type RateInfo } from '../../utils/dueForecast';
 
 const RATE_FIELDS: Array<{
   unit: DueUnit;
@@ -14,6 +14,16 @@ const RATE_FIELDS: Array<{
   { unit: 'cycles', field: 'estDailyCycles', label: 'Cycles / day', suffix: 'cyc' },
   { unit: 'landings', field: 'estDailyLandings', label: 'Landings / day', suffix: 'ldg' },
 ];
+
+function describeRate(derived: RateInfo | undefined, suffix: string): string {
+  if (derived?.source === 'derived') {
+    return `Derived from Avianis: ${derived.perDay.toFixed(2)} ${suffix}/day over ${derived.windowDays} days`;
+  }
+  if (derived?.source === 'manual') {
+    return `Using manual rate: ${derived.perDay.toFixed(2)} ${suffix}/day`;
+  }
+  return 'No rate available yet';
+}
 
 /**
  * Manual daily-utilization overrides for due-list forecasting. Shows the
@@ -31,8 +41,10 @@ export default function UtilizationRatesEditor({ aircraft }: { aircraft: Aircraf
     [aircraft],
   );
 
-  const draftFor = (field: string, stored: number | undefined): string =>
-    drafts[field] !== undefined ? drafts[field] : stored !== undefined ? String(stored) : '';
+  const draftFor = (field: string, stored: number | undefined): string => {
+    if (drafts[field] !== undefined) return drafts[field];
+    return stored !== undefined ? String(stored) : '';
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -50,7 +62,6 @@ export default function UtilizationRatesEditor({ aircraft }: { aircraft: Aircraf
             setMessage(
               `Enter a positive number for ${field.replace('estDaily', '').toLowerCase()} (or leave blank).`,
             );
-            setSaving(false);
             return;
           }
           payload[field] = parsed;
@@ -58,7 +69,6 @@ export default function UtilizationRatesEditor({ aircraft }: { aircraft: Aircraf
       }
       if (Object.keys(payload).length === 0) {
         setMessage('No changes to save.');
-        setSaving(false);
         return;
       }
       await setRates({ aircraftId: aircraft._id as never, ...payload });
@@ -93,11 +103,7 @@ export default function UtilizationRatesEditor({ aircraft }: { aircraft: Aircraf
                 className="mt-1 w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm focus:border-sky-light focus:outline-none"
               />
               <span className="mt-1 block text-[10px] text-white/45">
-                {derived?.source === 'derived'
-                  ? `Derived from Avianis: ${derived.perDay.toFixed(2)} ${suffix}/day over ${derived.windowDays} days`
-                  : derived?.source === 'manual'
-                    ? `Using manual rate: ${derived.perDay.toFixed(2)} ${suffix}/day`
-                    : 'No rate available yet'}
+                {describeRate(derived, suffix)}
               </span>
             </label>
           );

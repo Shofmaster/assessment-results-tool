@@ -112,10 +112,6 @@ export function useIdleLogout(): IdleLogoutState {
     setShowWarning((prev) => (prev ? false : prev));
   }, []);
 
-  const stayActive = useCallback(() => {
-    resetActivity();
-  }, [resetActivity]);
-
   // Throttled activity listeners — a brushed mouse shouldn't write state 100×/sec.
   useEffect(() => {
     if (!isSignedIn) return;
@@ -173,6 +169,11 @@ export function useIdleLogout(): IdleLogoutState {
     writeSharedActivity(startedAt);
     armedDeadlineRef.current = null;
     signingOutRef.current = false;
+    const signOutOnce = () => {
+      if (signingOutRef.current) return;
+      signingOutRef.current = true;
+      void signOutWithCleanup();
+    };
     const id = window.setInterval(() => {
       const now = Date.now();
       const lastActivity = Math.max(lastActivityRef.current, readSharedActivity());
@@ -192,9 +193,7 @@ export function useIdleLogout(): IdleLogoutState {
             setSecondsLeft(Math.ceil(WARN_MS / 1000));
             return;
           }
-          if (signingOutRef.current) return;
-          signingOutRef.current = true;
-          void signOutWithCleanup();
+          signOutOnce();
           return;
         }
         if (now < armedDeadlineRef.current) {
@@ -202,9 +201,7 @@ export function useIdleLogout(): IdleLogoutState {
           setSecondsLeft(Math.max(0, Math.ceil((armedDeadlineRef.current - now) / 1000)));
           return;
         }
-        if (signingOutRef.current) return;
-        signingOutRef.current = true;
-        void signOutWithCleanup();
+        signOutOnce();
         return;
       }
       armedDeadlineRef.current = null;
@@ -218,5 +215,5 @@ export function useIdleLogout(): IdleLogoutState {
     return () => clearInterval(id);
   }, [isSignedIn, signOutWithCleanup]);
 
-  return { showWarning, secondsLeft, stayActive };
+  return { showWarning, secondsLeft, stayActive: resetActivity };
 }

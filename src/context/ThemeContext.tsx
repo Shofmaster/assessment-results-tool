@@ -60,7 +60,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = () => {
-      setSystemTheme(mediaQuery.matches ? 'dark' : 'light');
+      setSystemTheme(getSystemTheme());
     };
 
     mediaQuery.addEventListener('change', handleChange);
@@ -78,14 +78,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(THEME_STORAGE_KEY, preference);
   }, [preference]);
 
-  const setPreference = useCallback((nextPreference: ThemePreference) => {
-    setPreferenceState(nextPreference);
-  }, []);
-
-  const setTheme = useCallback((nextTheme: Theme) => {
-    setPreferenceState(nextTheme);
-  }, []);
-
   const toggleTheme = useCallback(() => {
     setPreferenceState((currentPreference) => {
       const resolvedTheme = currentPreference === 'system' ? systemTheme : currentPreference;
@@ -93,15 +85,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, [systemTheme]);
 
+  // React's state setter is already stable, so it serves as both setters.
   const value = useMemo(
     () => ({
       theme,
       preference,
-      setPreference,
-      setTheme,
+      setPreference: setPreferenceState,
+      setTheme: setPreferenceState,
       toggleTheme,
     }),
-    [theme, preference, setPreference, setTheme, toggleTheme]
+    [theme, preference, toggleTheme]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useUser } from '../auth';
 import { FiAlertTriangle, FiCheck, FiUploadCloud, FiX } from 'react-icons/fi';
 import {

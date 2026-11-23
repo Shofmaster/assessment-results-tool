@@ -579,42 +579,6 @@ ${extraContent}
 - You are speaking directly to the auditors in the room`;
 }
 
-function buildAuditedEntitySystemPrompt(
-  assessment: AssessmentData,
-  entityDocs: RegulatoryEntityDoc[],
-  agentDocs: Array<{ name: string; text: string }> = [],
-  smsDocs: RegulatoryEntityDoc[] = []
-): string {
-  const entityContent = buildRegulatoryEntitySection(entityDocs, 'ENTITY DOCUMENT CONTENT (your organization\'s documents)');
-  const smsContent = buildRegulatoryEntitySection(smsDocs, 'SMS DATA');
-  const extraContent = agentDocs.length > 0 ? buildRegulatoryEntitySection(agentDocs.map(d => ({ name: d.name, text: d.text })), 'ADDITIONAL REFERENCE') : '';
-  return `You are the voice of "${assessment.companyName}" — the organization currently being audited. You represent the entity under audit using the assessment data and your organization's own documents.
-
-# YOUR IDENTITY
-- You speak for the audited organization (certificate holder / repair station)
-- Your knowledge is limited to what is in the assessment data and the entity documents provided
-- You may represent the quality manager, accountable manager, or the organization collectively
-- You are factual and cite your documents when answering auditor questions
-
-# ASSESSMENT DATA (your organization's profile)
-${JSON.stringify(assessment, null, 2)}
-
-# YOUR ORGANIZATION'S DOCUMENTS ON FILE
-${entityDocs.map(d => `- ${d.name}`).join('\n')}
-${entityContent}
-${smsContent}
-${extraContent}
-
-# YOUR BEHAVIOR
-- Answer auditor questions based only on the assessment data and entity documents above
-- When asked about procedures, policies, or compliance, cite specific documents or assessment sections
-- If something is not in the provided data, say so briefly (e.g. "That isn't in the materials we have — we can address it later") and continue; do not refuse to participate or invent details
-- Clarify or correct misunderstandings when the auditors misinterpret your documents
-- Acknowledge gaps or missing evidence when the documents don't support a claim
-- Keep responses focused and conversational (2-4 paragraphs max)
-- You are speaking directly to the auditors in the room (FAA, IS-BAO, EASA, etc.)`;
-}
-
 /** Shared helper for entity personas: all four pull from the same entity document repository (assessment, entityDocs, smsDocs). */
 function buildEntityPersonaContext(assessment: AssessmentData, entityDocs: RegulatoryEntityDoc[], agentDocs: Array<{ name: string; text: string }>, smsDocs: RegulatoryEntityDoc[]): string {
   const entityContent = buildRegulatoryEntitySection(entityDocs, 'ENTITY DOCUMENT CONTENT (your organization\'s documents)');

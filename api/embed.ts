@@ -4,7 +4,7 @@ import { applyCors } from './_lib/cors.js';
 import { applyRateLimitForKey } from './_lib/rateLimit.js';
 import {
   AiCredentialError,
-  projectHintFromRequest,
+  credentialContextFromRequest,
   withResolvedKey,
 } from './_lib/aiCredentials.js';
 import { EMBEDDING_DIMENSIONS } from '../convex/lib/embeddingConfig.js';
@@ -74,6 +74,15 @@ async function embedOpenai(texts: string[], apiKey: string): Promise<number[][]>
   return resp.data.map((row) => row.embedding);
 }
 
+/** Generic client-facing copy; upstream detail stays in the server log. */
+function embedErrorMessage(status: number): string {
+  if (status === 429) return 'Embedding rate limit hit — please wait a moment and try again.';
+  if (status >= 400 && status < 500) {
+    return 'The embedding request was rejected. Please adjust and try again.';
+  }
+  return 'Embedding request failed. Please try again.';
+}
+
 export default async function handler(req: any, res: any) {
   if (applyCors(req, res)) return;
 
@@ -121,11 +130,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const credentialContext = {
-      clerkToken: auth.token as string,
-      userId: auth.userId as string,
-      projectId: projectHintFromRequest(req),
-    };
+    const credentialContext = credentialContextFromRequest(req, auth);
     const embeddings = await withResolvedKey(PROVIDER, credentialContext, (apiKey) =>
       PROVIDER === 'openai'
         ? embedOpenai(texts, apiKey)
@@ -173,12 +178,6 @@ export default async function handler(req: any, res: any) {
         ? error.status
         : 500;
     console.error('[api/embed]', upstreamStatus, error?.message, error?.stack || '');
-    const message =
-      upstreamStatus === 429
-        ? 'Embedding rate limit hit — please wait a moment and try again.'
-        : upstreamStatus >= 400 && upstreamStatus < 500
-          ? 'The embedding request was rejected. Please adjust and try again.'
-          : 'Embedding request failed. Please try again.';
-    res.status(upstreamStatus).send(message);
+    res.status(upstreamStatus).send(embedErrorMessage(upstreamStatus));
   }
 }

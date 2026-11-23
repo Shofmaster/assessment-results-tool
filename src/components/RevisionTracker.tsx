@@ -79,6 +79,32 @@ function getRevisionPile(revision: any): PileId {
   return 'faa'; // default for regulatory/unknown
 }
 
+/** Maps a stored revision row to the shape RevisionChecker expects. */
+function toDocumentRevision(revision: any): DocumentRevision {
+  return {
+    id: revision.originalId || revision._id,
+    documentName: revision.documentName,
+    documentType: revision.documentType,
+    sourceDocumentId: revision.sourceDocumentId,
+    category: revision.category,
+    detectedRevision: revision.detectedRevision,
+    latestKnownRevision: revision.latestKnownRevision,
+    isCurrentRevision: revision.isCurrentRevision ?? undefined,
+    lastCheckedAt: revision.lastCheckedAt || undefined,
+    searchSummary: revision.searchSummary,
+    status: revision.status,
+  } as DocumentRevision;
+}
+
+/** Normalizes null optional fields to undefined before saving. */
+function sanitizeRevisionUpdates<T extends { isCurrentRevision?: unknown; lastCheckedAt?: unknown }>(updates: T) {
+  return {
+    ...updates,
+    isCurrentRevision: updates.isCurrentRevision ?? undefined,
+    lastCheckedAt: updates.lastCheckedAt ?? undefined,
+  };
+}
+
 export default function RevisionTracker() {
   const containerRef = useRef<HTMLDivElement>(null);
   useFocusViewHeading(containerRef);
@@ -172,7 +198,7 @@ export default function RevisionTracker() {
       }
       try {
         toAdd.push(await readImageAsBase64(file));
-      } catch (err) {
+      } catch {
         toast.error(`Failed to read ${file.name}`);
       }
     }
@@ -260,25 +286,8 @@ export default function RevisionTracker() {
 
     try {
       const checker = new RevisionChecker();
-      const updates = await checker.checkCurrentRevision({
-        id: revision.originalId || revision._id,
-        documentName: revision.documentName,
-        documentType: revision.documentType,
-        sourceDocumentId: revision.sourceDocumentId,
-        category: revision.category,
-        detectedRevision: revision.detectedRevision,
-        latestKnownRevision: revision.latestKnownRevision,
-        isCurrentRevision: revision.isCurrentRevision ?? undefined,
-        lastCheckedAt: revision.lastCheckedAt || undefined,
-        searchSummary: revision.searchSummary,
-        status: revision.status,
-      } as DocumentRevision, defaultModel);
-      const sanitizedUpdates = {
-        ...updates,
-        isCurrentRevision: updates.isCurrentRevision ?? undefined,
-        lastCheckedAt: updates.lastCheckedAt ?? undefined,
-      };
-      await updateDocumentRevision({ revisionId: revision._id, ...sanitizedUpdates });
+      const updates = await checker.checkCurrentRevision(toDocumentRevision(revision), defaultModel);
+      await updateDocumentRevision({ revisionId: revision._id, ...sanitizeRevisionUpdates(updates) });
     } catch (err) {
       await updateDocumentRevision({
         revisionId: revision._id,
@@ -299,25 +308,8 @@ export default function RevisionTracker() {
       for (const revision of documentRevisions) {
         if (revision.detectedRevision === 'No revision detected') continue;
         await updateDocumentRevision({ revisionId: revision._id, status: 'checking' });
-        const updates = await checker.checkCurrentRevision({
-          id: revision.originalId || revision._id,
-          documentName: revision.documentName,
-          documentType: revision.documentType,
-          sourceDocumentId: revision.sourceDocumentId,
-          category: revision.category,
-          detectedRevision: revision.detectedRevision,
-          latestKnownRevision: revision.latestKnownRevision,
-          isCurrentRevision: revision.isCurrentRevision ?? undefined,
-          lastCheckedAt: revision.lastCheckedAt || undefined,
-          searchSummary: revision.searchSummary,
-          status: revision.status,
-        } as DocumentRevision, defaultModel);
-        const sanitizedUpdates = {
-          ...updates,
-          isCurrentRevision: updates.isCurrentRevision ?? undefined,
-          lastCheckedAt: updates.lastCheckedAt ?? undefined,
-        };
-        await updateDocumentRevision({ revisionId: revision._id, ...sanitizedUpdates });
+        const updates = await checker.checkCurrentRevision(toDocumentRevision(revision), defaultModel);
+        await updateDocumentRevision({ revisionId: revision._id, ...sanitizeRevisionUpdates(updates) });
       }
     } catch (err) {
       setError(`Failed to check revisions: ${getConvexErrorMessage(err)}`);

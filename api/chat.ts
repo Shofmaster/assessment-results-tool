@@ -1,27 +1,17 @@
-import { handleChat, type LLMProvider } from './_lib/dispatch.js';
+import { handleChat, isRateLimitError, type LLMProvider } from './_lib/dispatch.js';
 import { verifyRequestAuth } from './_lib/auth.js';
-import { checkBodySize, validateClaudeRequest } from './_lib/validate.js';
+import { checkBodySize, thinkingForLog, validateClaudeRequest } from './_lib/validate.js';
 import { getClaudeModelCatalog } from './_lib/modelCatalog.js';
 import { applyCors } from './_lib/cors.js';
 import { applyRateLimitForKey } from './_lib/rateLimit.js';
 import {
   AiCredentialError,
-  projectHintFromRequest,
+  credentialContextFromRequest,
   withResolvedKey,
 } from './_lib/aiCredentials.js';
 
 /** Max AI requests per user per minute. Blunts runaway spend; tune as needed. */
 const PER_USER_MAX_PER_MINUTE = 15;
-
-function isRateLimitError(error: unknown): boolean {
-  const msg = error instanceof Error ? error.message : String(error);
-  return (
-    msg.includes('429') ||
-    msg.includes('rate limit') ||
-    msg.includes('tokens per minute') ||
-    msg.includes('overloaded')
-  );
-}
 
 export default async function handler(req: any, res: any) {
   if (applyCors(req, res)) return;
@@ -91,20 +81,12 @@ export default async function handler(req: any, res: any) {
       provider,
       model: validated.model,
       max_tokens: validated.max_tokens,
-      thinking: validated.thinking
-        ? validated.thinking.type === 'enabled'
-          ? validated.thinking.budget_tokens
-          : 'adaptive'
-        : 0,
+      thinking: thinkingForLog(validated.thinking),
     })
   );
 
   try {
-    const credentialContext = {
-      clerkToken: auth.token as string,
-      userId: auth.userId as string,
-      projectId: projectHintFromRequest(req),
-    };
+    const credentialContext = credentialContextFromRequest(req, auth);
     const result = await withResolvedKey(provider, credentialContext, (apiKey) =>
       handleChat(
         provider,

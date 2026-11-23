@@ -70,7 +70,7 @@ import {
 import { useFocusViewHeading } from "../hooks/useFocusViewHeading";
 import { AUDIT_CHECKLIST_TEMPLATES, getFrameworkTemplate } from "../config/auditChecklistTemplates";
 import { getDueStatus } from "../types/inspectionSchedule";
-import { Button, GlassCard, Input, Select, PageHeader, ProjectGate } from "./ui";
+import { Button, GlassCard, Input, Select, ProjectGate } from "./ui";
 import {
   type ChecklistItemStatus,
   type DueFilter,
@@ -780,7 +780,7 @@ export default function Checklists() {
     const errors: string[] = [];
     await Promise.allSettled(
       pfItems.map((i: any) =>
-        updateChecklistItem({ checklistItemId: i._id as any, passFail: pf as any }).catch((e: any) => {
+        updateChecklistItem({ checklistItemId: i._id as any, passFail: pf as any }).catch(() => {
           errors.push(i.title ?? i._id);
         })
       )
@@ -1247,33 +1247,35 @@ export default function Checklists() {
         <GlassCard className="p-4 space-y-3">
           <h2 className="text-lg font-semibold text-white">Source Documents</h2>
           <p className="text-xs text-white/70">Select the exact reference material to use when generating the checklist.</p>
-          <div className="rounded-lg border border-white/10 p-2 max-h-36 overflow-auto space-y-2">
+          <div className="rounded-lg border border-white/10 p-2 max-h-36 overflow-y-auto overflow-x-hidden space-y-2">
             <p className="text-xs text-white/60">Project documents</p>
             {allDocuments.length === 0 && <p className="text-xs text-white/50">No project documents available.</p>}
             {allDocuments.map((doc) => (
-              <label key={doc._id} className="flex items-center gap-2 text-xs text-white/80">
+              <label key={doc._id} className="flex min-w-0 items-center gap-2 text-xs text-white/80">
                 <input
                   type="checkbox"
+                  className="shrink-0"
                   checked={selectedProjectDocumentIds.includes(doc._id)}
                   onChange={() => toggleProjectDocument(doc._id)}
                 />
-                <span>{doc.name}</span>
-                <span className="text-white/50">({doc.category})</span>
+                <span className="min-w-0 truncate" title={doc.name}>{doc.name}</span>
+                <span className="shrink-0 text-white/50">({doc.category})</span>
               </label>
             ))}
           </div>
-          <div className="rounded-lg border border-white/10 p-2 max-h-36 overflow-auto space-y-2">
+          <div className="rounded-lg border border-white/10 p-2 max-h-36 overflow-y-auto overflow-x-hidden space-y-2">
             <p className="text-xs text-white/60">Shared reference documents</p>
             {sharedReferenceDocuments.length === 0 && <p className="text-xs text-white/50">No shared references available.</p>}
             {sharedReferenceDocuments.map((doc) => (
-              <label key={doc._id} className="flex items-center gap-2 text-xs text-white/80">
+              <label key={doc._id} className="flex min-w-0 items-center gap-2 text-xs text-white/80">
                 <input
                   type="checkbox"
+                  className="shrink-0"
                   checked={selectedSharedReferenceDocumentIds.includes(doc._id)}
                   onChange={() => toggleSharedDocument(doc._id)}
                 />
-                <span>{doc.name}</span>
-                <span className="text-white/50">({doc.documentType})</span>
+                <span className="min-w-0 truncate" title={doc.name}>{doc.name}</span>
+                <span className="shrink-0 text-white/50">({doc.documentType})</span>
               </label>
             ))}
           </div>
@@ -1893,10 +1895,10 @@ export default function Checklists() {
                         </div>
                       </div>
                     </button>
-                    <div className="text-xs text-white/60 print:text-black/70 flex items-center gap-1.5">
+                    <div className="text-xs text-white/60 print:text-black/70 flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
                       <span>{item.section}</span>
                       {item.sourceType ? <span>· {item.sourceType}</span> : null}
-                      {item.sourceDocumentName ? <span>· {item.sourceDocumentName}</span> : null}
+                      {item.sourceDocumentName ? <span className="min-w-0 break-all">· {item.sourceDocumentName}</span> : null}
                       {item.sourceDocumentId ? (
                         <button
                           type="button"
@@ -2472,7 +2474,7 @@ export default function Checklists() {
                   <div>
                     <p className="text-xs font-semibold text-white/50 uppercase tracking-wide mb-2">Compliance Trend (closed cycles)</p>
                     <div className="space-y-1.5">
-                      {closedOccs.map((o: any, i: number) => (
+                      {closedOccs.map((o: any) => (
                         <div key={o._id} className="flex items-center gap-3">
                           <span className="text-xs text-white/50 w-16 shrink-0">Cycle {o.occurrenceIndex}</span>
                           <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">

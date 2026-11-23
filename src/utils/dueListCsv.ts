@@ -1,3 +1,4 @@
+import { downloadBlob } from './downloadBlob';
 import { dueInText, type DueForecastItem } from './dueForecast';
 
 /**
@@ -50,13 +51,5 @@ export function dueListToCsv(items: DueForecastItem[]): string {
 
 export function downloadCsv(filename: string, csv: string): void {
   // UTF-8 BOM so Excel opens the file with the right encoding.
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), filename);
 }

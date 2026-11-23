@@ -15,7 +15,7 @@ import {
 } from '../hooks/useConvexData';
 import { buildAuditorCoverageSummary, orderAuditorCoverageByPriority, type CoverageSourceDocument } from '../services/auditorDocumentCoverage';
 import { resolveDocumentType, type KnownReferenceDocType, type UploadCategory } from '../services/documentTypeResolver';
-import { AUDITOR_DOCUMENT_REQUIREMENTS, DOC_TYPE_LABELS, type AuditorCoverageAgentId } from '../config/auditorDocumentRequirements';
+import { DOC_TYPE_LABELS, type AuditorCoverageAgentId } from '../config/auditorDocumentRequirements';
 import { getAcquisitionGuidance } from '../config/documentAcquisitionGuidance';
 import { AUDIT_AGENTS } from '../data/auditAgentDefinitions';
 import { AGENT_TYPES } from '../config/adminAgentTypes';
@@ -25,6 +25,7 @@ function asConvexArray<T = any>(v: T[] | undefined | null | unknown): T[] {
 }
 
 const PINNED_AUDITOR_IDS: AuditorCoverageAgentId[] = ['faa-inspector', 'general-manager', 'as9100-auditor'];
+const NO_COVERAGE_OVERRIDES: Record<string, KnownReferenceDocType> = {};
 
 interface Props {
   adminScopeCompanyId: string | undefined;
@@ -50,7 +51,6 @@ export default function AdminAuditorDocsTab({ adminScopeCompanyId, onRouteUpload
   const referenceByProject = useDocuments(activeProjectId || undefined, 'reference');
   const uploadedByProject = useDocuments(activeProjectId || undefined, 'uploaded');
 
-  const [coverageOverrides, setCoverageOverrides] = useState<Record<string, KnownReferenceDocType>>({});
   const [expandedGuidanceDocType, setExpandedGuidanceDocType] = useState<KnownReferenceDocType | null>(null);
 
   const libraryTargetProjectId = useMemo(() => {
@@ -92,8 +92,8 @@ export default function AdminAuditorDocsTab({ adminScopeCompanyId, onRouteUpload
   );
 
   const coverageSummary = useMemo(
-    () => buildAuditorCoverageSummary(auditorCoverageIds, coverageDocuments, coverageOverrides),
-    [auditorCoverageIds, coverageDocuments, coverageOverrides]
+    () => buildAuditorCoverageSummary(auditorCoverageIds, coverageDocuments, NO_COVERAGE_OVERRIDES),
+    [auditorCoverageIds, coverageDocuments]
   );
 
   const orderedCoverage = useMemo(

@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  FiPlus, FiTrash2, FiAlertTriangle, FiChevronDown, FiChevronUp,
+  FiPlus, FiTrash2, FiAlertTriangle,
   FiCpu, FiX, FiCheckCircle, FiClock, FiLoader, FiDownload,
 } from 'react-icons/fi';
 import { toast } from 'sonner';
@@ -89,7 +89,7 @@ function CARDrawer({ issue, onClose, model }: CARDrawerProps) {
   const [preventiveAction, setPreventiveAction] = useState(issue.preventiveAction ?? '');
   const [evidenceOfClosure, setEvidenceOfClosure] = useState(issue.evidenceOfClosure ?? '');
   const [verifiedBy, setVerifiedBy] = useState(issue.verifiedBy ?? '');
-  const [externalId, setExternalId] = useState(issue.externalId ?? '');
+  const [externalId] = useState(issue.externalId ?? '');
   const [aiAnalysis, setAiAnalysis] = useState(issue.aiRootCauseAnalysis ?? '');
   const [aiStreaming, setAiStreaming] = useState(false);
   const [saving, setSaving] = useState(false);

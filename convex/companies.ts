@@ -1,6 +1,7 @@
 import { internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import {
+  checkIsAerogapPrivileged,
   requireAdmin,
   requireAerogapEmployee,
   requireAuth,
@@ -105,12 +106,7 @@ export const listForCurrentUser = query({
   args: {},
   handler: async (ctx) => {
     const userId = await requireAuth(ctx);
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-      .first();
-
-    if (user?.role === "admin" || user?.role === "aerogap_employee") {
+    if (await checkIsAerogapPrivileged(ctx, userId)) {
       return await ctx.db.query("companies").collect();
     }
 

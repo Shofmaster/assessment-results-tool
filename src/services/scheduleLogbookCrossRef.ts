@@ -1,5 +1,9 @@
-import type { InspectionScheduleItem } from '../types/inspectionSchedule';
-import { computeNextDue, getDueStatus, type DueStatus } from '../types/inspectionSchedule';
+import {
+  computeNextDue,
+  getDueStatus,
+  type DueStatus,
+  type InspectionScheduleItem,
+} from '../types/inspectionSchedule';
 import type { LogbookEntry } from '../types/logbook';
 
 export type CrossRefStatus = 'overdue' | 'due_soon' | 'current' | 'never';

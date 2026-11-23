@@ -11,8 +11,8 @@ import { isEasaAuthority } from "../authorityUtils";
 type Props = { companyId: string };
 
 export default function EasaScopeMatrix({ companyId }: Props) {
-  const rows = (useClassRatingsByCompany(companyId) as any[]) ?? [];
-  const easaRows = useMemo(() => rows.filter((r) => isEasaAuthority(r.authority)), [rows]);
+  const rows = useClassRatingsByCompany(companyId) as any[] | undefined;
+  const easaRows = useMemo(() => (rows ?? []).filter((r) => isEasaAuthority(r.authority)), [rows]);
   const upsert = useUpsertClassRating();
   const remove = useRemoveClassRating();
   const [limDraft, setLimDraft] = useState<Record<string, string>>({});

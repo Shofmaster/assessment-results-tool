@@ -1172,7 +1172,7 @@ export const deleteEvidenceFile = mutation({
   handler: async (ctx, args) => {
     const evidence = await ctx.db.get(args.evidenceId);
     if (!evidence) throw new Error("Evidence not found");
-    const userId = await requireProjectOwner(ctx, evidence.projectId);
+    await requireProjectOwner(ctx, evidence.projectId);
     await ctx.storage.delete(evidence.storageId);
     await ctx.db.delete(args.evidenceId);
     await ctx.db.patch(evidence.projectId, { updatedAt: new Date().toISOString() });

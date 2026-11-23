@@ -81,8 +81,6 @@ export default function AnalyticsDashboard() {
   const isDarkMode = theme === 'dark';
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const ct = useChartTheme();
-  const headingClass = isDarkMode ? 'from-white to-sky-lighter' : 'from-slate-900 to-sky-700';
-  const subheadingClass = isDarkMode ? 'text-white/60' : 'text-slate-600';
   const kpiBaseClass = isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-slate-200 shadow-sm shadow-slate-300/20';
   const loadingTextClass = isDarkMode ? 'text-white/50' : 'text-slate-500';
   const spinnerRingClass = isDarkMode ? 'border-white/10' : 'border-slate-300';

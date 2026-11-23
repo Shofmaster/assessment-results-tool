@@ -40,6 +40,41 @@ function addCalendarMonths(isoDate: string, months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+const INSPECTION_LABELS: Record<string, string> = {
+  annual: 'Annual Inspection',
+  '100_hour': '100-Hour Inspection',
+  progressive: 'Progressive Inspection',
+  condition: 'Condition Inspection',
+  phase: 'Phase Inspection',
+  ica: 'ICA Inspection',
+  conformity: 'Conformity Inspection',
+  pre_purchase: 'Pre-Purchase Inspection',
+};
+
+/** Default FAA recurrence intervals (months) for known regulatory checks. */
+const DEFAULT_REG_CHECK_MONTHS: Record<string, number> = { '91.413': 24, '91.411': 24, '91.207': 12 };
+
+interface DueTarget {
+  dueDate?: string;
+  dueAtHours?: number;
+}
+
+/** True when `entry` is dated later than `existing` (or there is no existing entry). */
+function isLaterEntry(entry: LogbookEntry, existing: LogbookEntry | undefined): boolean {
+  return !existing || (entry.entryDate ?? '') > (existing.entryDate ?? '');
+}
+
+/** Project the next due date / hours from a recurrence interval counted from `entry`. */
+function dueFromRecurrence(entry: LogbookEntry, interval: number, unit: string): DueTarget {
+  if (unit === 'calendar_months' && entry.entryDate) {
+    return { dueDate: addCalendarMonths(entry.entryDate, interval) };
+  }
+  if (unit === 'hours' && entry.totalTimeAtEntry !== undefined) {
+    return { dueAtHours: entry.totalTimeAtEntry + interval };
+  }
+  return {};
+}
+
 function computeDueStatus(item: Omit<DueItem, 'status'>, today: string, currentTT: number): DueStatus {
   let hoursBased = false;
   let dateBased = false;
@@ -64,185 +99,143 @@ function buildDueItems(entries: LogbookEntry[], components: AircraftComponent[],
   const today = new Date().toISOString().slice(0, 10);
   const items: DueItem[] = [];
 
+  const pushItem = (partial: Omit<DueItem, 'status'>) => {
+    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+  };
+  const timingFields = ({ dueDate, dueAtHours }: DueTarget) => ({
+    dueDate,
+    dueAtHours,
+    hoursRemaining: dueAtHours !== undefined ? dueAtHours - currentTT : undefined,
+    daysRemaining: dueDate ? daysBetween(today, dueDate) : undefined,
+  });
+
   // ── 1. Inspection entries: deduplicate by inspectionType, use latest ──────
   const latestByInspectionType = new Map<string, LogbookEntry>();
   for (const e of entries) {
-    if (e.inspectionType) {
-      const existing = latestByInspectionType.get(e.inspectionType);
-      if (!existing || (e.entryDate ?? '') > (existing.entryDate ?? '')) {
-        latestByInspectionType.set(e.inspectionType, e);
-      }
+    if (e.inspectionType && isLaterEntry(e, latestByInspectionType.get(e.inspectionType))) {
+      latestByInspectionType.set(e.inspectionType, e);
     }
   }
   for (const [type, entry] of latestByInspectionType) {
-    let dueDate: string | undefined;
-    let dueAtHours: number | undefined;
-    const label =
-      type === 'annual' ? 'Annual Inspection'
-      : type === '100_hour' ? '100-Hour Inspection'
-      : type === 'progressive' ? 'Progressive Inspection'
-      : type === 'condition' ? 'Condition Inspection'
-      : type === 'phase' ? 'Phase Inspection'
-      : type === 'ica' ? 'ICA Inspection'
-      : type === 'conformity' ? 'Conformity Inspection'
-      : type === 'pre_purchase' ? 'Pre-Purchase Inspection'
-      : 'Inspection';
-
+    let target: DueTarget = {};
     if (entry.nextDueDate) {
-      dueDate = entry.nextDueDate;
+      target = { dueDate: entry.nextDueDate };
     } else if (entry.recurrenceInterval && entry.recurrenceUnit && entry.entryDate) {
-      if (entry.recurrenceUnit === 'calendar_months') {
-        dueDate = addCalendarMonths(entry.entryDate, entry.recurrenceInterval);
-      } else if (entry.recurrenceUnit === 'hours' && entry.totalTimeAtEntry !== undefined) {
-        dueAtHours = entry.totalTimeAtEntry + entry.recurrenceInterval;
-      }
+      target = dueFromRecurrence(entry, entry.recurrenceInterval, entry.recurrenceUnit);
     } else if (type === 'annual' && entry.entryDate) {
-      dueDate = addCalendarMonths(entry.entryDate, 12);
+      target = { dueDate: addCalendarMonths(entry.entryDate, 12) };
     } else if (type === '100_hour' && entry.totalTimeAtEntry !== undefined) {
-      dueAtHours = entry.totalTimeAtEntry + 100;
+      target = { dueAtHours: entry.totalTimeAtEntry + 100 };
     } else if (type === 'condition' && entry.entryDate) {
-      dueDate = addCalendarMonths(entry.entryDate, 12);
+      target = { dueDate: addCalendarMonths(entry.entryDate, 12) };
     }
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `insp-${type}`,
-      title: label,
+      title: INSPECTION_LABELS[type] ?? 'Inspection',
       category: 'Inspection',
       lastPerformedDate: entry.entryDate,
       lastPerformedTT: entry.totalTimeAtEntry,
-      dueDate,
-      dueAtHours,
-      hoursRemaining: dueAtHours !== undefined ? dueAtHours - currentTT : undefined,
-      daysRemaining: dueDate ? daysBetween(today, dueDate) : undefined,
+      ...timingFields(target),
       sourceEntryId: entry._id,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   // ── 2. Regulatory checks: deduplicate by regulatoryBasis ────────────────
   const latestByRegBasis = new Map<string, LogbookEntry>();
   for (const e of entries) {
-    if (e.entryType === 'regulatory_check' && e.regulatoryBasis) {
-      const existing = latestByRegBasis.get(e.regulatoryBasis);
-      if (!existing || (e.entryDate ?? '') > (existing.entryDate ?? '')) {
-        latestByRegBasis.set(e.regulatoryBasis, e);
-      }
+    if (
+      e.entryType === 'regulatory_check' &&
+      e.regulatoryBasis &&
+      isLaterEntry(e, latestByRegBasis.get(e.regulatoryBasis))
+    ) {
+      latestByRegBasis.set(e.regulatoryBasis, e);
     }
   }
   for (const [basis, entry] of latestByRegBasis) {
-    let dueDate: string | undefined;
-    let dueAtHours: number | undefined;
+    let target: DueTarget = {};
     if (entry.nextDueDate) {
-      dueDate = entry.nextDueDate;
+      target = { dueDate: entry.nextDueDate };
     } else if (entry.recurrenceInterval && entry.recurrenceUnit && entry.entryDate) {
-      if (entry.recurrenceUnit === 'calendar_months') {
-        dueDate = addCalendarMonths(entry.entryDate, entry.recurrenceInterval);
-      } else if (entry.recurrenceUnit === 'hours' && entry.totalTimeAtEntry !== undefined) {
-        dueAtHours = entry.totalTimeAtEntry + entry.recurrenceInterval;
-      }
+      target = dueFromRecurrence(entry, entry.recurrenceInterval, entry.recurrenceUnit);
     } else if (entry.entryDate) {
-      // Default FAA recurrence intervals for known checks
-      const defaultMonths: Record<string, number> = { '91.413': 24, '91.411': 24, '91.207': 12 };
-      const months = defaultMonths[basis];
-      if (months) dueDate = addCalendarMonths(entry.entryDate, months);
+      const months = DEFAULT_REG_CHECK_MONTHS[basis];
+      if (months) target = { dueDate: addCalendarMonths(entry.entryDate, months) };
     }
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `regcheck-${basis}`,
       title: `${basis} Check`,
       category: 'Regulatory Check',
       referenceNumber: `14 CFR §${basis}`,
       lastPerformedDate: entry.entryDate,
       lastPerformedTT: entry.totalTimeAtEntry,
-      dueDate,
-      dueAtHours,
-      hoursRemaining: dueAtHours !== undefined ? dueAtHours - currentTT : undefined,
-      daysRemaining: dueDate ? daysBetween(today, dueDate) : undefined,
+      ...timingFields(target),
       sourceEntryId: entry._id,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   // ── 3. Recurring AD compliance: deduplicate by adNumber ─────────────────
-  const latestAdEntry = new Map<string, { entry: LogbookEntry; detail: typeof entries[0]['adComplianceDetails'] extends (infer T)[] | undefined ? T : never }>();
+  type AdDetail = NonNullable<LogbookEntry['adComplianceDetails']>[number];
+  const latestAdEntry = new Map<string, { entry: LogbookEntry; detail: AdDetail }>();
   for (const e of entries) {
     for (const ad of e.adComplianceDetails ?? []) {
       if (ad.complianceMethod !== 'recurring') continue;
-      const existing = latestAdEntry.get(ad.adNumber);
-      if (!existing || (e.entryDate ?? '') > (existing.entry.entryDate ?? '')) {
+      if (isLaterEntry(e, latestAdEntry.get(ad.adNumber)?.entry)) {
         latestAdEntry.set(ad.adNumber, { entry: e, detail: ad });
       }
     }
   }
   for (const [adNumber, { entry, detail }] of latestAdEntry) {
-    let dueDate: string | undefined;
-    let dueAtHours: number | undefined;
-    if (detail.nextDueHint) {
-      // nextDueHint is free text — use as notes; also try to parse as a date
-      const parsedDate = detail.nextDueHint.match(/\d{4}-\d{2}-\d{2}/)?.[0];
-      if (parsedDate) dueDate = parsedDate;
-    }
-    if (!dueDate && !dueAtHours && detail.recurrenceInterval && detail.recurrenceUnit) {
-      if (detail.recurrenceUnit === 'calendar_months' && entry.entryDate) {
-        dueDate = addCalendarMonths(entry.entryDate, detail.recurrenceInterval);
-      } else if (detail.recurrenceUnit === 'hours' && entry.totalTimeAtEntry !== undefined) {
-        dueAtHours = entry.totalTimeAtEntry + detail.recurrenceInterval;
-      }
+    // nextDueHint is free text — use as notes; also try to parse as a date
+    const hintDate = detail.nextDueHint?.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    let target: DueTarget = {};
+    if (hintDate) {
+      target = { dueDate: hintDate };
+    } else if (detail.recurrenceInterval && detail.recurrenceUnit) {
+      target = dueFromRecurrence(entry, detail.recurrenceInterval, detail.recurrenceUnit);
     }
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `ad-${adNumber}`,
       title: `AD ${adNumber}`,
       category: 'AD',
       referenceNumber: adNumber,
       lastPerformedDate: entry.entryDate,
       lastPerformedTT: entry.totalTimeAtEntry,
-      dueDate,
-      dueAtHours,
-      hoursRemaining: dueAtHours !== undefined ? dueAtHours - currentTT : undefined,
-      daysRemaining: dueDate ? daysBetween(today, dueDate) : undefined,
+      ...timingFields(target),
       sourceEntryId: entry._id,
       notes: detail.nextDueHint,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   // ── 4. Recurring SB compliance: deduplicate by sbNumber ─────────────────
-  const latestSbEntry = new Map<string, { entry: LogbookEntry; detail: typeof entries[0]['sbComplianceDetails'] extends (infer T)[] | undefined ? T : never }>();
+  type SbDetail = NonNullable<LogbookEntry['sbComplianceDetails']>[number];
+  const latestSbEntry = new Map<string, { entry: LogbookEntry; detail: SbDetail }>();
   for (const e of entries) {
     for (const sb of e.sbComplianceDetails ?? []) {
       if (!sb.recurrenceInterval) continue;
-      const existing = latestSbEntry.get(sb.sbNumber);
-      if (!existing || (e.entryDate ?? '') > (existing.entry.entryDate ?? '')) {
+      if (isLaterEntry(e, latestSbEntry.get(sb.sbNumber)?.entry)) {
         latestSbEntry.set(sb.sbNumber, { entry: e, detail: sb });
       }
     }
   }
   for (const [sbNumber, { entry, detail }] of latestSbEntry) {
-    let dueDate: string | undefined;
-    let dueAtHours: number | undefined;
-    if (detail.recurrenceInterval && detail.recurrenceUnit) {
-      if (detail.recurrenceUnit === 'calendar_months' && entry.entryDate) {
-        dueDate = addCalendarMonths(entry.entryDate, detail.recurrenceInterval);
-      } else if (detail.recurrenceUnit === 'hours' && entry.totalTimeAtEntry !== undefined) {
-        dueAtHours = entry.totalTimeAtEntry + detail.recurrenceInterval;
-      }
-    }
+    const target =
+      detail.recurrenceInterval && detail.recurrenceUnit
+        ? dueFromRecurrence(entry, detail.recurrenceInterval, detail.recurrenceUnit)
+        : {};
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `sb-${sbNumber}`,
       title: `SB ${sbNumber}`,
       category: 'SB',
       referenceNumber: sbNumber,
       lastPerformedDate: entry.entryDate,
       lastPerformedTT: entry.totalTimeAtEntry,
-      dueDate,
-      dueAtHours,
-      hoursRemaining: dueAtHours !== undefined ? dueAtHours - currentTT : undefined,
-      daysRemaining: dueDate ? daysBetween(today, dueDate) : undefined,
+      ...timingFields(target),
       sourceEntryId: entry._id,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   // ── 5. Top-level nextDueDate on entries (not already captured above) ─────
@@ -251,7 +244,7 @@ function buildDueItems(entries: LogbookEntry[], components: AircraftComponent[],
     if (e.inspectionType || e.entryType === 'regulatory_check') continue; // already handled
     if ((e.adComplianceDetails?.length ?? 0) > 0 || (e.sbComplianceDetails?.length ?? 0) > 0) continue;
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `entry-due-${e._id}`,
       title: e.workPerformed?.slice(0, 60) ?? getLogbookEntryTypeLabel(e.entryType),
       category: e.entryType === 'ad_compliance' ? 'AD' : e.entryType === 'sb_compliance' ? 'SB' : 'Other',
@@ -260,8 +253,7 @@ function buildDueItems(entries: LogbookEntry[], components: AircraftComponent[],
       dueDate: e.nextDueDate,
       daysRemaining: daysBetween(today, e.nextDueDate),
       sourceEntryId: e._id,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   // ── 6. Life-limited components ───────────────────────────────────────────
@@ -289,7 +281,7 @@ function buildDueItems(entries: LogbookEntry[], components: AircraftComponent[],
     const hoursRemaining = comp.lifeLimit - currentTSN;
     const dueAtHours = currentTT + hoursRemaining;
 
-    const partial: Omit<DueItem, 'status'> = {
+    pushItem({
       id: `comp-${comp._id}`,
       title: comp.description,
       category: 'Component Life',
@@ -300,8 +292,7 @@ function buildDueItems(entries: LogbookEntry[], components: AircraftComponent[],
       hoursRemaining,
       sourceComponentId: comp._id,
       notes: `Life limit: ${comp.lifeLimit} hrs · Current TSN: ${currentTSN.toFixed(1)} hrs`,
-    };
-    items.push({ ...partial, status: computeDueStatus(partial, today, currentTT) });
+    });
   }
 
   return items;

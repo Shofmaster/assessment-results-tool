@@ -1,6 +1,12 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { requireAuth, requireAerogapEmployee, requireProjectAccess, checkIsAerogapPrivileged } from "./_helpers";
+import {
+  requireAuth,
+  requireAerogapEmployee,
+  requireProjectAccess,
+  checkIsAerogapPrivileged,
+  requireOwnerOrAerogapPrivileged,
+} from "./_helpers";
 import { peopleForSubjects } from "./lib/resolvePersonLabel";
 
 function normalizeRevisionToken(value?: string | null): string | null {
@@ -34,11 +40,7 @@ export const listByProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, { projectId }) => {
     const userId = await requireAuth(ctx);
-    const project = await ctx.db.get(projectId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!project || (!privileged && project.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(projectId));
     return await ctx.db
       .query("manuals")
       .withIndex("by_projectId", (q: any) => q.eq("projectId", projectId))
@@ -121,11 +123,7 @@ export const listRevisions = query({
   args: { manualId: v.id("manuals") },
   handler: async (ctx, { manualId }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     return await ctx.db
       .query("manualRevisions")
       .withIndex("by_manualId", (q: any) => q.eq("manualId", manualId))
@@ -148,11 +146,7 @@ export const listRevisionLinksByManual = query({
   args: { manualId: v.id("manuals") },
   handler: async (ctx, { manualId }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     return await ctx.db
       .query("manualRevisionLinks")
       .withIndex("by_manualId", (q: any) => q.eq("manualId", manualId))
@@ -217,11 +211,7 @@ export const update = mutation({
   },
   handler: async (ctx, { manualId, ...fields }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
     if (fields.title !== undefined) patch.title = fields.title;
     if (fields.status !== undefined) patch.status = fields.status;
@@ -241,11 +231,7 @@ export const remove = mutation({
   args: { manualId: v.id("manuals") },
   handler: async (ctx, { manualId }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     // Delete all change logs
     const logs = await ctx.db
       .query("manualChangeLogs")
@@ -273,11 +259,7 @@ export const createRevision = mutation({
   },
   handler: async (ctx, { manualId, revisionNumber, revisionTitle, sourceDocumentId, notes }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    const { row: manual } = await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     const normalizedRevision = revisionNumber.trim();
     if (!normalizedRevision) throw new Error("Revision number is required");
     const existingRevisions = await ctx.db
@@ -350,11 +332,7 @@ export const resolveRevision = mutation({
   },
   handler: async (ctx, { revisionId, manualId, resolution, notes }) => {
     const userId = await requireAuth(ctx);
-    const manual = await ctx.db.get(manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     const now = new Date().toISOString();
     await ctx.db.patch(revisionId, {
       status: resolution,
@@ -392,11 +370,11 @@ export const updateRevision = mutation({
     const userId = await requireAuth(ctx);
     const revision = await ctx.db.get(revisionId);
     if (!revision) throw new Error("Revision not found");
-    const manual = await ctx.db.get(revision.manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    const { row: manual } = await requireOwnerOrAerogapPrivileged(
+      ctx,
+      userId,
+      await ctx.db.get(revision.manualId),
+    );
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
     if (revisionNumber !== undefined) {
       const normalizedRevision = revisionNumber.trim();
@@ -443,11 +421,11 @@ export const removeRevision = mutation({
     const userId = await requireAuth(ctx);
     const revision = await ctx.db.get(revisionId);
     if (!revision) throw new Error("Revision not found");
-    const manual = await ctx.db.get(revision.manualId);
-    const privileged = await checkIsAerogapPrivileged(ctx, userId);
-    if (!manual || (!privileged && manual.userId !== userId)) {
-      throw new Error("Not authorized");
-    }
+    const { row: manual, privileged } = await requireOwnerOrAerogapPrivileged(
+      ctx,
+      userId,
+      await ctx.db.get(revision.manualId),
+    );
     if (!privileged && (revision.status === "submitted" || revision.status === "customer_reviewing")) {
       throw new Error("Only AeroGap staff can remove revisions in review");
     }

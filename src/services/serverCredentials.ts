@@ -4,60 +4,21 @@
  * Only the non-secret base URL + auth type live server-side (the `documentSources` table).
  */
 
-const IDB_NAME = 'aviation-server-credentials';
-const IDB_STORE = 'secrets';
+import { idbDelete, idbGet, idbPut, type KeyValueStore } from './keyValueIdb';
 
-function openIdb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-        req.result.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+const SECRETS_STORE: KeyValueStore = {
+  dbName: 'aviation-server-credentials',
+  storeName: 'secrets',
+};
+
+export function getServerCredential(sourceId: string): Promise<string | undefined> {
+  return idbGet<string>(SECRETS_STORE, sourceId);
 }
 
-export async function getServerCredential(sourceId: string): Promise<string | undefined> {
-  const db = await openIdb();
-  try {
-    return await new Promise<string | undefined>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(sourceId);
-      req.onsuccess = () => resolve(req.result as string | undefined);
-      req.onerror = () => reject(req.error);
-    });
-  } finally {
-    db.close();
-  }
+export function setServerCredential(sourceId: string, secret: string): Promise<void> {
+  return idbPut(SECRETS_STORE, sourceId, secret);
 }
 
-export async function setServerCredential(sourceId: string, secret: string): Promise<void> {
-  const db = await openIdb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(secret, sourceId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
-export async function deleteServerCredential(sourceId: string): Promise<void> {
-  const db = await openIdb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(sourceId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
+export function deleteServerCredential(sourceId: string): Promise<void> {
+  return idbDelete(SECRETS_STORE, sourceId);
 }

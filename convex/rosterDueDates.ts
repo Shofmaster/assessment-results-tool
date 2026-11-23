@@ -185,7 +185,6 @@ export function computeAssignmentDueDate(input: ComputeDueDateInput): {
 } {
   const warnings: string[] = [];
   const strategy = inferStrategyFromRequirement(input.requirement);
-  const base = pickBaselineDate(input) ?? input.todayIso;
 
   if (strategy === "ia_march_odd_year") {
     const ref = pickBaselineDate(input) ?? input.todayIso;

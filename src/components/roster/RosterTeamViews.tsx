@@ -54,7 +54,6 @@ function PersonCard({
   editingPerson,
   departmentOptions,
   managementLevelOptions,
-  managerOptions,
   allPersonnel,
   cardColor,
   onCardColorChange,

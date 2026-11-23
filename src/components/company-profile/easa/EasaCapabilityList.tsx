@@ -14,8 +14,8 @@ const inputCls =
 type Props = { companyId: string };
 
 export default function EasaCapabilityList({ companyId }: Props) {
-  const caps = (useCapabilityListByCompany(companyId) as any[]) ?? [];
-  const easaCaps = useMemo(() => caps.filter((c) => isEasaAuthority(c.authority)), [caps]);
+  const caps = useCapabilityListByCompany(companyId) as any[] | undefined;
+  const easaCaps = useMemo(() => (caps ?? []).filter((c) => isEasaAuthority(c.authority)), [caps]);
   const add = useAddCapabilityItem();
   const remove = useRemoveCapabilityItem();
   const [draft, setDraft] = useState({

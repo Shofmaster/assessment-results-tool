@@ -101,7 +101,10 @@ export default function CompanyAdminPanel({ className, mode = "platform" }: Prop
       ? { companyId: selectedCompanyId as any, includePlatformStaff: true }
       : "skip",
   );
-  const users = (mode === "platform" ? (directoryUsers ?? []) : []) as any[];
+  const users = useMemo(
+    () => (mode === "platform" ? (directoryUsers ?? []) : []) as any[],
+    [mode, directoryUsers],
+  );
 
   const [memberUserId, setMemberUserId] = useState<string>("");
   const [memberRole, setMemberRole] = useState<(typeof COMPANY_ROLES)[number]>("company_user");

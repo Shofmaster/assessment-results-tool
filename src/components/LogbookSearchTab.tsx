@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import {
   useLogbookEntries,
   useComplianceFindings,
@@ -193,6 +193,8 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
   const runNlSearch = useCallback(async () => {
     if (!search.trim() || entries.length === 0) return;
     const q = search.trim();
+    saveSearchToHistory(aircraftId, search);
+    setSearchHistory(loadSearchHistory(aircraftId));
     if (/last\s+100|100\s*[- ]?hour|last\s+inspection/i.test(q)) {
       setTypeFilter('inspection');
       setBookVolumeFilter('');
@@ -202,12 +204,8 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
         const only100 = entries.filter((e) => e.inspectionType === '100_hour');
         if (only100.length) setNlMatchedIds(new Set(only100.map((e) => e._id)));
       }
-      saveSearchToHistory(aircraftId, search);
-      setSearchHistory(loadSearchHistory(aircraftId));
       return;
     }
-    saveSearchToHistory(aircraftId, search);
-    setSearchHistory(loadSearchHistory(aircraftId));
     setShowHistory(false);
     setNlLoading(true);
     setNlMatchedIds(null);
@@ -277,54 +275,47 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
       result = result.filter((e) => nlMatchedIds.has(e._id));
     } else if (search) {
       const lower = search.toLowerCase();
+      const matches = (value: string | undefined) => !!value && value.toLowerCase().includes(lower);
+      const anyMatches = (values: string[] | undefined) => !!values?.some(matches);
       result = result.filter((e) => {
         switch (searchMode) {
           case 'ad':
             return (
-              (e.adReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.adSbReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.adComplianceDetails?.some((d) => d.adNumber.toLowerCase().includes(lower))) ||
-              e.rawText.toLowerCase().includes(lower)
+              anyMatches(e.adReferences) ||
+              anyMatches(e.adSbReferences) ||
+              !!e.adComplianceDetails?.some((d) => matches(d.adNumber)) ||
+              matches(e.rawText)
             );
           case 'sb':
             return (
-              (e.sbReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.adSbReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.sbComplianceDetails?.some((d) => d.sbNumber.toLowerCase().includes(lower))) ||
-              e.rawText.toLowerCase().includes(lower)
+              anyMatches(e.sbReferences) ||
+              anyMatches(e.adSbReferences) ||
+              !!e.sbComplianceDetails?.some((d) => matches(d.sbNumber)) ||
+              matches(e.rawText)
             );
           case 'part':
             return (
-              (e.componentMentions?.some((c) =>
-                (c.partNumber && c.partNumber.toLowerCase().includes(lower)) ||
-                (c.serialNumber && c.serialNumber.toLowerCase().includes(lower)) ||
-                (c.description && c.description.toLowerCase().includes(lower))
-              )) ||
-              e.rawText.toLowerCase().includes(lower)
+              !!e.componentMentions?.some(
+                (c) => matches(c.partNumber) || matches(c.serialNumber) || matches(c.description),
+              ) || matches(e.rawText)
             );
           case 'cert':
-            return (
-              (e.signerCertNumber && e.signerCertNumber.toLowerCase().includes(lower)) ||
-              (e.signerName && e.signerName.toLowerCase().includes(lower))
-            );
+            return matches(e.signerCertNumber) || matches(e.signerName);
           case 'ata':
-            return (e.ataChapter && e.ataChapter.toLowerCase().includes(lower));
+            return matches(e.ataChapter);
           default:
             return (
-              e.rawText.toLowerCase().includes(lower) ||
-              (e.workPerformed && e.workPerformed.toLowerCase().includes(lower)) ||
-              (e.signerName && e.signerName.toLowerCase().includes(lower)) ||
-              (e.signerCertNumber && e.signerCertNumber.toLowerCase().includes(lower)) ||
-              (e.ataChapter && e.ataChapter.toLowerCase().includes(lower)) ||
-              (e.adReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.sbReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.adSbReferences?.some((r) => r.toLowerCase().includes(lower))) ||
-              (e.adComplianceDetails?.some((d) => d.adNumber.toLowerCase().includes(lower))) ||
-              (e.sbComplianceDetails?.some((d) => d.sbNumber.toLowerCase().includes(lower))) ||
-              (e.componentMentions?.some((c) =>
-                (c.partNumber && c.partNumber.toLowerCase().includes(lower)) ||
-                (c.serialNumber && c.serialNumber.toLowerCase().includes(lower))
-              ))
+              matches(e.rawText) ||
+              matches(e.workPerformed) ||
+              matches(e.signerName) ||
+              matches(e.signerCertNumber) ||
+              matches(e.ataChapter) ||
+              anyMatches(e.adReferences) ||
+              anyMatches(e.sbReferences) ||
+              anyMatches(e.adSbReferences) ||
+              !!e.adComplianceDetails?.some((d) => matches(d.adNumber)) ||
+              !!e.sbComplianceDetails?.some((d) => matches(d.sbNumber)) ||
+              !!e.componentMentions?.some((c) => matches(c.partNumber) || matches(c.serialNumber))
             );
         }
       });
@@ -777,6 +768,12 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
   );
 }
 
+function confidenceTextClass(confidence: number): string {
+  if (confidence >= 0.8) return 'text-green-700';
+  if (confidence >= 0.5) return 'text-amber-700';
+  return 'text-red-700';
+}
+
 /* ─── LogbookEntryCard ───────────────────────────────────────────────── */
 
 function LogbookEntryCard({
@@ -798,7 +795,7 @@ function LogbookEntryCard({
   searchQuery?: string;
   isNlMatch?: boolean;
 }) {
-  const confidenceColor = (entry.confidence ?? 0) >= 0.8 ? 'text-green-700' : (entry.confidence ?? 0) >= 0.5 ? 'text-amber-700' : 'text-red-700';
+  const confidenceColor = confidenceTextClass(entry.confidence ?? 0);
   const [editingRefs, setEditingRefs] = useState(false);
   const [savingRefs, setSavingRefs] = useState(false);
   const [showMissingExplanation, setShowMissingExplanation] = useState(false);

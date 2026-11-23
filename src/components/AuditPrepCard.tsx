@@ -143,7 +143,7 @@ export default function AuditPrepCard({ isDarkMode }: { isDarkMode: boolean }) {
       </div>
 
       {steps.length > 0 ? (
-        <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ol className="mt-4 grid grid-cols-1 gap-2">
           {steps.map((step, i) => {
             const Icon = step.icon;
             const tone = stepTone(step.path);
@@ -152,14 +152,14 @@ export default function AuditPrepCard({ isDarkMode }: { isDarkMode: boolean }) {
                 <button
                   type="button"
                   onClick={() => navigate(step.path)}
-                  className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  className={`group flex h-full w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                     isDarkMode
                       ? 'border-white/10 bg-white/[0.03] hover:border-sky-light/30 hover:bg-sky/10'
                       : 'border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50'
                   }`}
                 >
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                       isDarkMode ? 'bg-sky/25 text-sky-100' : 'bg-sky-600 text-white'
                     }`}
                   >
@@ -172,15 +172,15 @@ export default function AuditPrepCard({ isDarkMode }: { isDarkMode: boolean }) {
                       }`}
                     >
                       <Icon className="shrink-0 text-[13px] opacity-70" />
-                      <span className="truncate">{step.label}</span>
+                      <span className="min-w-0 break-words">{step.label}</span>
                     </span>
-                    <span className={`block truncate text-xs ${isDarkMode ? 'text-white/50' : 'text-slate-500'}`}>
+                    <span className={`mt-0.5 block text-xs leading-snug ${isDarkMode ? 'text-white/50' : 'text-slate-500'}`}>
                       {step.detail}
                     </span>
                   </span>
                   {tone ? (
                     <span
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusPillClass(
+                      className={`mt-0.5 shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusPillClass(
                         tone,
                         isDarkMode,
                       )}`}
@@ -189,7 +189,7 @@ export default function AuditPrepCard({ isDarkMode }: { isDarkMode: boolean }) {
                     </span>
                   ) : null}
                   <FiChevronRight
-                    className={`shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                    className={`mt-1 shrink-0 transition-transform group-hover:translate-x-0.5 ${
                       isDarkMode ? 'text-white/40' : 'text-slate-400'
                     }`}
                   />

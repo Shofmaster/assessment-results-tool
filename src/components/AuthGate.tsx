@@ -41,6 +41,7 @@ import {
 import { api } from '../../convex/_generated/api';
 import { resolveGoogleConfig } from '../utils/googleConfig';
 import { getSharedDriveService } from '../services/googleDrive';
+import { APP_VERSION } from '../utils/appVersion';
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
@@ -437,7 +438,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           )}
-          <p className="text-center text-xs text-white/45 mt-4">v2.0.0 · Assistive models; human approval on every output</p>
+          <p className="text-center text-xs text-white/45 mt-4">v{APP_VERSION} · Assistive models; human approval on every output</p>
           <div className="mt-3 flex items-center justify-center gap-3 text-xs text-white/40">
             <Link to="/privacy" className="hover:text-white/70 transition-colors">Privacy</Link>
             <span aria-hidden="true">·</span>

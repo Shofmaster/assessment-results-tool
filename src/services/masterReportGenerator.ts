@@ -82,6 +82,43 @@ function severityColor(severity: string) {
   return GRAY;
 }
 
+/** Shared traffic-light classification so the PDF and DOCX outputs color the same things the same way. */
+type Tone = 'bad' | 'warn' | 'good' | 'neutral';
+
+const PDF_TONE = { bad: RED, warn: AMBER, good: GREEN, neutral: GRAY };
+const DOCX_TONE: Record<Tone, string> = { bad: 'CC3333', warn: 'D97706', good: '15803D', neutral: '555555' };
+
+function scoreTone(score: number): Tone {
+  if (score >= 80) return 'good';
+  if (score >= 60) return 'warn';
+  return 'bad';
+}
+
+function findingStatusTone(status: string): Tone {
+  if (status === 'mismatch') return 'bad';
+  if (status === 'gap') return 'warn';
+  return 'neutral';
+}
+
+function priorityTone(priority: string | undefined): Tone {
+  if (priority === 'high') return 'bad';
+  if (priority === 'medium') return 'warn';
+  return 'neutral';
+}
+
+function issueSeverityTone(severity: string | undefined): Tone {
+  if (severity === 'critical') return 'bad';
+  if (severity === 'major') return 'warn';
+  return 'neutral';
+}
+
+function dctStatusTone(status: string): Tone {
+  if (status === 'green') return 'good';
+  if (status === 'red') return 'bad';
+  if (status === 'yellow') return 'warn';
+  return 'neutral';
+}
+
 function statusColor(status: string) {
   if (status === 'open') return RED;
   if (status === 'in_progress') return AMBER;
@@ -256,7 +293,7 @@ export class MasterReportGenerator {
         for (const [cat, score] of categories) {
           checkSpace(20);
           const barW = USABLE_W * ((score as number) / 100);
-          const barColor = (score as number) >= 80 ? GREEN : (score as number) >= 60 ? AMBER : RED;
+          const barColor = PDF_TONE[scoreTone(score as number)];
           page.drawRectangle({ x: L_MARGIN, y: y - 10, width: USABLE_W, height: 12, color: LIGHT_GRAY });
           page.drawRectangle({ x: L_MARGIN, y: y - 10, width: barW, height: 12, color: barColor, opacity: 0.7 });
           text(cat, L_MARGIN, y + 4, 9, times, DARK_TEXT);
@@ -440,7 +477,7 @@ export class MasterReportGenerator {
         y -= 16;
         for (const f of d.openFindings.slice(0, 12)) {
           checkSpace(28);
-          const sev = f.status === 'mismatch' ? RED : f.status === 'gap' ? AMBER : GRAY;
+          const sev = PDF_TONE[findingStatusTone(f.status)];
           text(`  [${String(f.status).toUpperCase()}] ${f.dctFileName ?? 'DCT'}`, L_MARGIN + 5, y, 8, helveticaBold, sev);
           y -= 12;
           y = wrap((f.questionPreview ?? '').slice(0, 220), L_MARGIN + 10, y, USABLE_W - 20, 8, times, DARK_TEXT);
@@ -461,7 +498,7 @@ export class MasterReportGenerator {
       const others = data.latestAnalysis.recommendations.filter((r: any) => r.priority !== 'high');
       for (const rec of [...highPrio, ...others]) {
         checkSpace(60);
-        const pColor = rec.priority === 'high' ? RED : rec.priority === 'medium' ? AMBER : GRAY;
+        const pColor = PDF_TONE[priorityTone(rec.priority)];
         text(`[${(rec.priority ?? '').toUpperCase()}] ${rec.area}`, L_MARGIN, y, 10, helveticaBold, pColor);
         y -= 14;
         y = wrap(rec.recommendation ?? '', L_MARGIN + 5, y, USABLE_W - 10, 9, times);
@@ -569,7 +606,7 @@ export class MasterReportGenerator {
       const { byCategory } = data.latestAnalysis.compliance;
       push(heading('Compliance Scorecard'));
       for (const [cat, score] of Object.entries(byCategory ?? {})) {
-        push(body(`${cat}: ${score}%`, false, (score as number) >= 80 ? '15803D' : (score as number) >= 60 ? 'D97706' : 'CC3333'));
+        push(body(`${cat}: ${score}%`, false, DOCX_TONE[scoreTone(score as number)]));
       }
       push(divider());
     }
@@ -583,7 +620,7 @@ export class MasterReportGenerator {
       push(heading('Open Findings & Observations'));
       for (const issue of openIssues) {
         const sev = issue.severity?.toUpperCase() ?? '';
-        const sevColor = issue.severity === 'critical' ? 'CC3333' : issue.severity === 'major' ? 'D97706' : '555555';
+        const sevColor = DOCX_TONE[issueSeverityTone(issue.severity)];
         push(
           new Paragraph({ spacing: { before: 160, after: 40 }, children: [
             new TextRun({ text: `${issue.carNumber ?? ''} `, bold: true, color: '0B7EC3', font: 'Calibri', size: 20 }),
@@ -626,7 +663,7 @@ export class MasterReportGenerator {
         body(
           `Status: ${String(d.status).toUpperCase()}${d.overdue ? ' (scheduled check overdue)' : ''}`,
           true,
-          d.status === 'green' ? '15803D' : d.status === 'red' ? 'CC3333' : d.status === 'yellow' ? 'D97706' : '555555',
+          DOCX_TONE[dctStatusTone(d.status)],
         ),
       );
       push(
@@ -654,7 +691,7 @@ export class MasterReportGenerator {
       }
       if (d.openFindings?.length) {
         for (const f of d.openFindings.slice(0, 20)) {
-          const c = f.status === 'mismatch' ? 'CC3333' : f.status === 'gap' ? 'D97706' : '555555';
+          const c = DOCX_TONE[findingStatusTone(f.status)];
           push(
             new Paragraph({
               spacing: { before: 100, after: 40 },
@@ -681,7 +718,7 @@ export class MasterReportGenerator {
         return (order[a.priority as keyof typeof order] ?? 3) - (order[b.priority as keyof typeof order] ?? 3);
       });
       for (const rec of sorted) {
-        const pColor = rec.priority === 'high' ? 'CC3333' : rec.priority === 'medium' ? 'D97706' : '555555';
+        const pColor = DOCX_TONE[priorityTone(rec.priority)];
         push(
           new Paragraph({ spacing: { before: 120, after: 40 }, children: [
             new TextRun({ text: `[${(rec.priority ?? '').toUpperCase()}] `, bold: true, color: pColor, font: 'Calibri', size: 20 }),

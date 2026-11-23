@@ -2,6 +2,7 @@ import {
   ClaudeRateLimitError,
   ClaudeRequestCancelledError,
   createClaudeMessage,
+  sleepWithAbort,
 } from './claudeProxy';
 import { getDctTraceabilitySystemPrompt } from './auditAgents';
 
@@ -47,19 +48,32 @@ const DEFAULT_BATCH = 6;
 /** Delay between consecutive batches to stay under Anthropic's tokens-per-minute quota. */
 const DEFAULT_INTER_BATCH_MS = 4_000;
 
-function buildCorpus(docs: TraceabilityCompanyDoc[]): string {
+function categoryPriority(category: string | undefined): number {
+  switch (category) {
+    case 'entity':
+      return 0;
+    case 'regulatory':
+      return 1;
+    case 'sms':
+      return 2;
+    default:
+      return 3;
+  }
+}
+
+/**
+ * Concatenate company documents (entity, then regulatory, then SMS, then the rest)
+ * into one prompt corpus, truncating once `maxChars` is reached.
+ */
+export function buildDocumentCorpus(docs: TraceabilityCompanyDoc[], maxChars: number): string {
   const parts: string[] = [];
   let used = 0;
-  const sorted = [...docs].sort((a, b) => {
-    const pri = (c: string | undefined) =>
-      c === 'entity' ? 0 : c === 'regulatory' ? 1 : c === 'sms' ? 2 : 3;
-    return pri(a.category) - pri(b.category);
-  });
+  const sorted = [...docs].sort((a, b) => categoryPriority(a.category) - categoryPriority(b.category));
   for (const d of sorted) {
     const header = `\n\n=== DOCUMENT id=${d.id} name=${d.name} category=${d.category ?? 'unknown'} ===\n`;
     const chunk = header + d.text;
-    if (used + chunk.length > MAX_CORPUS_CHARS) {
-      const remain = MAX_CORPUS_CHARS - used - header.length;
+    if (used + chunk.length > maxChars) {
+      const remain = maxChars - used - header.length;
       if (remain < 500) break;
       parts.push(header + d.text.slice(0, remain) + '\n[…truncated…]');
       break;
@@ -70,7 +84,7 @@ function buildCorpus(docs: TraceabilityCompanyDoc[]): string {
   return parts.join('');
 }
 
-function extractJsonArray(text: string): unknown[] | null {
+export function extractJsonArray(text: string): unknown[] | null {
   // Try the most-specific opener first ([{), then fall back to any array ([)
   // so we also handle empty arrays ([]) and arrays with whitespace ([ {).
   for (const opener of ['[{', '[']) {
@@ -87,6 +101,25 @@ function extractJsonArray(text: string): unknown[] | null {
   return null;
 }
 
+/** One prompt line block per DCT question, shared by traceability and document-check batches. */
+export function formatQuestionBlock(questions: TraceabilityQuestionRow[]): string {
+  return questions
+    .map(
+      (q) =>
+        `- comparisonId: ${q.comparisonId}\n  dct: ${q.dctFileName ?? '—'}\n  question: ${q.questionText.replace(/\s+/g, ' ').trim()}\n  refs: ${(q.questionReferences ?? []).join('; ') || '—'}`,
+    )
+    .join('\n');
+}
+
+/** Concatenated text blocks of a Claude response. */
+export function responseText(res: { content?: Array<{ type: string }> }): string {
+  return (
+    res.content
+      ?.map((b) => (b.type === 'text' && 'text' in b ? (b as { text?: string }).text : ''))
+      .join('\n') ?? ''
+  );
+}
+
 function batchErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
@@ -94,25 +127,8 @@ function batchErrorMessage(err: unknown): string {
 
 async function interBatchDelay(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return;
-  if (!signal) {
-    await new Promise((r) => setTimeout(r, ms));
-    return;
-  }
-  if (signal.aborted) throw new ClaudeRequestCancelledError();
-  return new Promise((resolve, reject) => {
-    // eslint-disable-next-line prefer-const -- read by onAbort closure below before assignment, so it cannot be merged into a const
-    let timer: ReturnType<typeof setTimeout>;
-    const onAbort = () => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', onAbort);
-      reject(new ClaudeRequestCancelledError());
-    };
-    timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal.addEventListener('abort', onAbort);
-  });
+  if (signal?.aborted) throw new ClaudeRequestCancelledError();
+  await sleepWithAbort(ms, signal);
 }
 
 /**
@@ -146,7 +162,7 @@ export async function runDctTraceabilityBatch(
   const batchSize = options?.batchSize ?? DEFAULT_BATCH;
   const system =
     options?.systemPrompt ?? getDctTraceabilitySystemPrompt('faa-dct-traceability');
-  const corpus = buildCorpus(companyDocs);
+  const corpus = buildDocumentCorpus(companyDocs, MAX_CORPUS_CHARS);
   const idSet = new Set(companyDocs.map((d) => d.id));
   const out: TraceabilityBatchResult[] = [];
   const signal = options?.signal;
@@ -168,12 +184,7 @@ export async function runDctTraceabilityBatch(
       }
     }
     const slice = questions.slice(i, i + batchSize);
-    const qBlock = slice
-      .map(
-        (q) =>
-          `- comparisonId: ${q.comparisonId}\n  dct: ${q.dctFileName ?? '—'}\n  question: ${q.questionText.replace(/\s+/g, ' ').trim()}\n  refs: ${(q.questionReferences ?? []).join('; ') || '—'}`,
-      )
-      .join('\n');
+    const qBlock = formatQuestionBlock(slice);
 
     let res;
     try {
@@ -204,7 +215,6 @@ export async function runDctTraceabilityBatch(
             if (status === 429 || status === 529) {
               options?.onRateLimit?.({ batchIndex, waitMs });
             }
-            // eslint-disable-next-line no-console
             console.info(
               `[dct-traceability] retrying batch ${batchIndex + 1} (attempt ${attempt}) after ${Math.round(waitMs / 1000)}s — status ${status ?? 'network'}`,
             );
@@ -218,7 +228,6 @@ export async function runDctTraceabilityBatch(
       // Rate-limit exhaustion or other failure on this batch. Keep going so we
       // don't lose the entire run; the caller's `bulkApplyTraceabilityResults`
       // simply won't patch the rows from this batch and the user can re-run.
-      // eslint-disable-next-line no-console
       console.error(`[dct-traceability] batch ${batchIndex + 1} failed`, err);
       const msg = batchErrorMessage(err);
       options?.onBatchError?.({
@@ -241,11 +250,7 @@ export async function runDctTraceabilityBatch(
       continue;
     }
 
-    const text =
-      res.content
-        ?.map((b) => (b.type === 'text' && 'text' in b ? (b as { text?: string }).text : ''))
-        .join('\n') ?? '';
-    const arr = extractJsonArray(text);
+    const arr = extractJsonArray(responseText(res));
     options?.onBatchProgress?.(
       Math.min(i + slice.length, questions.length),
       questions.length,

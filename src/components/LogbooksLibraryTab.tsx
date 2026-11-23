@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { retainValid, retainValidKeys } from '../utils/retainValid';
 import { useUser } from '../auth';
 import { useAction, useConvex } from 'convex/react';
@@ -85,6 +85,41 @@ const WORKFLOW_PHASE_LABEL: Record<LogbookDocWorkflowPhase, string> = {
 
 function newClientId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Staged entries below this confidence are flagged for review. */
+const NEEDS_REVIEW_THRESHOLD = 0.75;
+
+function needsReview(entry: { confidence?: number }): boolean {
+  return (entry.confidence ?? 1) < NEEDS_REVIEW_THRESHOLD;
+}
+
+function confidenceBarClass(conf: number): string {
+  if (conf >= 0.8) return 'bg-green-500';
+  if (conf >= 0.6) return 'bg-amber-400';
+  return 'bg-red-500';
+}
+
+function confidenceTextClass(conf: number): string {
+  if (conf >= 0.8) return 'text-green-700';
+  if (conf >= 0.6) return 'text-amber-700';
+  return 'text-red-700';
+}
+
+const DRAFT_FIELD_LABELS: Record<string, string> = {
+  entryDate: 'Date', workPerformed: 'Work Performed', ataChapter: 'ATA Chapter',
+  signerName: 'Signer Name', signerCertNumber: 'Cert #', signerCertType: 'Cert Type',
+  totalTimeAtEntry: 'Total Time', totalCyclesAtEntry: 'Cycles', totalLandingsAtEntry: 'Landings',
+  returnToServiceStatement: 'RTS Statement', hasReturnToService: 'RTS', entryType: 'Entry Type',
+  regulatoryBasis: 'Reg. Basis', inspectionType: 'Inspection Type',
+};
+
+/** Copy of `set` with `id` added (include) or removed. */
+function withMembership(set: Set<string>, id: string, include: boolean): Set<string> {
+  const next = new Set(set);
+  if (include) next.add(id);
+  else next.delete(id);
+  return next;
 }
 
 /* ─── Logbooks Library Tab ───────────────────────────────────────────── */
@@ -183,8 +218,8 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
       });
     }
     return copy.sort((a, b) => {
-      const ar = (a.confidence ?? 1) < 0.75 ? 0 : 1;
-      const br = (b.confidence ?? 1) < 0.75 ? 0 : 1;
+      const ar = needsReview(a) ? 0 : 1;
+      const br = needsReview(b) ? 0 : 1;
       if (ar !== br) return ar - br;
       return byDate(a, b);
     });
@@ -235,6 +270,21 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
     setPendingUploadRows((rows) => rows.filter((r) => r.clientId !== clientId));
   }, []);
 
+  /** Upload a file's bytes to Convex storage and return the new storage id. */
+  const uploadToStorage = useCallback(
+    async (file: File): Promise<string> => {
+      const uploadUrl = await generateUploadUrl();
+      const uploadResult = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file,
+      });
+      const uploadJson = await uploadResult.json();
+      return uploadJson.storageId;
+    },
+    [generateUploadUrl],
+  );
+
   const processSingleUploadFile = useCallback(
     async (file: File, clientId: string) => {
       const extractor = new DocumentExtractor();
@@ -242,14 +292,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
       let storageId: string | undefined;
       let storageFailedMsg: string | undefined;
       try {
-        const uploadUrl = await generateUploadUrl();
-        const uploadResult = await fetch(uploadUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        });
-        const uploadJson = await uploadResult.json();
-        storageId = uploadJson.storageId;
+        storageId = await uploadToStorage(file);
       } catch (storageErr: unknown) {
         storageFailedMsg = userFacingExtractionError(storageErr);
         toast.warning(`Stored copy upload failed for ${file.name}`, {
@@ -314,7 +357,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
         return false;
       }
     },
-    [addDocument, generateUploadUrl, model, projectId, removePendingRow, showExtractionNotices, updatePendingRow],
+    [addDocument, uploadToStorage, model, projectId, removePendingRow, showExtractionNotices, updatePendingRow],
   );
 
   const handleUpload = useCallback(() => {
@@ -385,16 +428,10 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
       }
       setDocPhase(doc._id, 'uploading_storage');
       try {
-        const uploadUrl = await generateUploadUrl();
-        const uploadResult = await fetch(uploadUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        });
-        const uploadJson = await uploadResult.json();
+        const storageId = await uploadToStorage(file);
         await updateDocumentBinaryStorage({
           documentId: doc._id as any,
-          storageId: uploadJson.storageId,
+          storageId,
         } as any);
         setDocWorkflow((prev) => {
           const cur = prev[doc._id];
@@ -410,7 +447,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
         toast.error(`Storage upload failed for ${doc.name}`, { description: msg });
       }
     },
-    [generateUploadUrl, setDocPhase, updateDocumentBinaryStorage],
+    [uploadToStorage, setDocPhase, updateDocumentBinaryStorage],
   );
 
   const fetchFileBuffer = useCallback(async (url: string): Promise<ArrayBuffer> => {
@@ -665,7 +702,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
 
   const jumpToNextNeedsReview = useCallback(() => {
     const pool = draftEntries
-      .filter((d) => (d.confidence ?? 1) < 0.75)
+      .filter(needsReview)
       .sort((a, b) => {
         const ad = a.entryDate ?? '';
         const bd = b.entryDate ?? '';
@@ -759,11 +796,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
         aircraftId: aircraftId as any,
         draftIds: [draftId as any],
       });
-      setSelectedDraftIds((prev) => {
-        const next = new Set(prev);
-        next.delete(draftId);
-        return next;
-      });
+      setSelectedDraftIds((prev) => withMembership(prev, draftId, false));
       toast.success('Staged entry deleted');
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete entry');
@@ -790,11 +823,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
         delete next[doc._id];
         return next;
       });
-      setSelectedDocumentIds((prev) => {
-        const next = new Set(prev);
-        next.delete(doc._id);
-        return next;
-      });
+      setSelectedDocumentIds((prev) => withMembership(prev, doc._id, false));
       toast.success('Logbook file removed');
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete logbook file');
@@ -1076,11 +1105,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
               const avgConfidence = draftCount > 0
                 ? docDrafts.reduce((sum, d) => sum + (d.confidence ?? 0), 0) / draftCount
                 : undefined;
-              const lowCount = docDrafts.filter((d) => (d.confidence ?? 1) < 0.75).length;
-              const confColor = avgConfidence === undefined ? 'bg-stone-300'
-                : avgConfidence >= 0.8 ? 'bg-green-500'
-                : avgConfidence >= 0.6 ? 'bg-amber-400'
-                : 'bg-red-500';
+              const lowCount = docDrafts.filter(needsReview).length;
               return (
                 <div key={doc._id} className="rounded-lg border border-amber-200 px-3 py-2 space-y-1.5">
                   <div className="flex items-center gap-3">
@@ -1088,12 +1113,9 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                       type="checkbox"
                       checked={selected}
                       onChange={(e) =>
-                        setSelectedDocumentIds((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) next.add(doc._id);
-                          else next.delete(doc._id);
-                          return next;
-                        })
+                        setSelectedDocumentIds((prev) =>
+                          withMembership(prev, doc._id, e.target.checked)
+                        )
                       }
                       className="rounded border-amber-300"
                     />
@@ -1124,9 +1146,9 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                         <div className="text-[10px] text-stone-500 mb-0.5">Doc quality</div>
                         <div className="flex items-center gap-1.5">
                           <div className="w-16 h-1.5 rounded-full bg-stone-200 overflow-hidden">
-                            <div className={`h-full rounded-full ${confColor}`} style={{ width: `${Math.round(avgConfidence * 100)}%` }} />
+                            <div className={`h-full rounded-full ${confidenceBarClass(avgConfidence)}`} style={{ width: `${Math.round(avgConfidence * 100)}%` }} />
                           </div>
-                          <span className={`text-[11px] font-bold tabular-nums ${avgConfidence >= 0.8 ? 'text-green-700' : avgConfidence >= 0.6 ? 'text-amber-700' : 'text-red-700'}`}>
+                          <span className={`text-[11px] font-bold tabular-nums ${confidenceTextClass(avgConfidence)}`}>
                             {Math.round(avgConfidence * 100)}%
                           </span>
                         </div>
@@ -1260,7 +1282,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                 Collapse all
               </button>
               {(() => {
-                const needsReviewCount = draftEntries.filter((d) => (d.confidence ?? 1) < 0.75).length;
+                const needsReviewCount = draftEntries.filter(needsReview).length;
                 return needsReviewCount > 0 ? (
                   <>
                     <button
@@ -1291,7 +1313,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                 onClick={() => {
                   const visible =
                     reviewFilter === 'needs_review'
-                      ? draftEntries.filter((d) => (d.confidence ?? 1) < 0.75)
+                      ? draftEntries.filter(needsReview)
                       : draftEntries;
                   setSelectedDraftIds(new Set(visible.map((d) => d._id)));
                 }}
@@ -1335,7 +1357,7 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
             {groupedDraftsByDocument.map(({ doc, drafts }) => {
               const visibleDrafts =
                 reviewFilter === 'needs_review'
-                  ? drafts.filter((d) => (d.confidence ?? 1) < 0.75)
+                  ? drafts.filter(needsReview)
                   : drafts;
               if (visibleDrafts.length === 0) return null;
               const allSelected = visibleDrafts.every((d) => selectedDraftIds.has(d._id));
@@ -1382,23 +1404,8 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                       const selected = selectedDraftIds.has(entry._id);
                       const conf = entry.confidence ?? undefined;
                       const confPct = conf !== undefined ? Math.round(conf * 100) : undefined;
-                      const confColor = conf === undefined ? 'text-stone-400'
-                        : conf >= 0.8 ? 'text-green-700'
-                        : conf >= 0.6 ? 'text-amber-700'
-                        : 'text-red-700';
-                      const confBarColor = conf === undefined ? 'bg-stone-300'
-                        : conf >= 0.8 ? 'bg-green-500'
-                        : conf >= 0.6 ? 'bg-amber-400'
-                        : 'bg-red-500';
                       const isExpanded = expandedDraftId === entry._id;
                       const fieldConf = entry.fieldConfidence as Record<string, number> | undefined;
-                      const FIELD_LABELS: Record<string, string> = {
-                        entryDate: 'Date', workPerformed: 'Work Performed', ataChapter: 'ATA Chapter',
-                        signerName: 'Signer Name', signerCertNumber: 'Cert #', signerCertType: 'Cert Type',
-                        totalTimeAtEntry: 'Total Time', totalCyclesAtEntry: 'Cycles', totalLandingsAtEntry: 'Landings',
-                        returnToServiceStatement: 'RTS Statement', hasReturnToService: 'RTS', entryType: 'Entry Type',
-                        regulatoryBasis: 'Reg. Basis', inspectionType: 'Inspection Type',
-                      };
                       return (
                         <div
                           key={entry._id}
@@ -1412,12 +1419,9 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                               type="checkbox"
                               checked={selected}
                               onChange={(e) =>
-                                setSelectedDraftIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (e.target.checked) next.add(entry._id);
-                                  else next.delete(entry._id);
-                                  return next;
-                                })
+                                setSelectedDraftIds((prev) =>
+                                  withMembership(prev, entry._id, e.target.checked)
+                                )
                               }
                               className="mt-1 rounded border-amber-300 flex-shrink-0"
                             />
@@ -1442,9 +1446,9 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                                     }`}
                                   >
                                     <div className="w-8 h-1 rounded-full bg-stone-200 overflow-hidden">
-                                      <div className={`h-full rounded-full ${confBarColor}`} style={{ width: `${confPct}%` }} />
+                                      <div className={`h-full rounded-full ${confidenceBarClass(conf!)}`} style={{ width: `${confPct}%` }} />
                                     </div>
-                                    <span className={`font-mono font-bold ${confColor}`}>{confPct}%</span>
+                                    <span className={`font-mono font-bold ${confidenceTextClass(conf!)}`}>{confPct}%</span>
                                     {isExpanded ? <FiChevronDown className="text-[9px]" /> : <FiChevronRight className="text-[9px]" />}
                                   </button>
                                 )}
@@ -1463,12 +1467,9 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                                 className="mt-0.5 text-[10px] font-semibold text-sky-800 hover:underline"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setExpandedSnippetIds((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(entry._id)) next.delete(entry._id);
-                                    else next.add(entry._id);
-                                    return next;
-                                  });
+                                  setExpandedSnippetIds((prev) =>
+                                    withMembership(prev, entry._id, !prev.has(entry._id)),
+                                  );
                                 }}
                               >
                                 {expandedSnippetIds.has(entry._id) ? 'Show less' : 'Show full text'}
@@ -1481,17 +1482,15 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
                                     .sort(([, a], [, b]) => a - b)
                                     .map(([field, fc]) => {
                                       const pct = Math.round(fc * 100);
-                                      const barColor = fc >= 0.8 ? 'bg-green-500' : fc >= 0.6 ? 'bg-amber-400' : 'bg-red-500';
-                                      const textColor = fc >= 0.8 ? 'text-green-700' : fc >= 0.6 ? 'text-amber-700' : 'text-red-700';
                                       return (
                                         <div key={field} className="flex items-center gap-2">
                                           <span className="text-[10px] text-stone-500 w-28 flex-shrink-0 truncate">
-                                            {FIELD_LABELS[field] ?? field}
+                                            {DRAFT_FIELD_LABELS[field] ?? field}
                                           </span>
                                           <div className="flex-1 h-1.5 rounded-full bg-stone-200 overflow-hidden">
-                                            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                                            <div className={`h-full rounded-full ${confidenceBarClass(fc)}`} style={{ width: `${pct}%` }} />
                                           </div>
-                                          <span className={`text-[10px] font-mono font-bold w-8 text-right tabular-nums ${textColor}`}>{pct}%</span>
+                                          <span className={`text-[10px] font-mono font-bold w-8 text-right tabular-nums ${confidenceTextClass(fc)}`}>{pct}%</span>
                                         </div>
                                       );
                                     })}

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { FiArrowLeft, FiCalendar, FiBook, FiPrinter, FiDownload } from 'react-icons/fi';
 import { useConvex } from 'convex/react';
-import { api } from '../../convex/_generated/api';
 import {
   useTechnicalPublication,
   usePublicationSections,
@@ -28,7 +27,6 @@ import { useFocusViewHeading } from '../hooks/useFocusViewHeading';
 function approximateChapterText(fullText: string, startPage: number, endPage: number): string {
   const t = fullText.trim();
   if (!t) return '';
-  const span = Math.max(1, endPage - startPage + 1);
   const guessTotal = Math.max(endPage + 50, Math.floor(t.length / 800));
   const startRatio = Math.max(0, (startPage - 1) / guessTotal);
   const endRatio = Math.min(1, endPage / guessTotal);
@@ -72,13 +70,11 @@ export default function TechnicalPublicationViewer() {
     if (!isLocalRefDoc || fileUrl) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLocalPdfUrl(null);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLocalPdfError(null);
       return;
     }
     let cancelled = false;
     let objectUrl: string | null = null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLocalPdfError(null);
     (async () => {
       try {

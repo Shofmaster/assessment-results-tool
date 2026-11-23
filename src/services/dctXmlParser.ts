@@ -54,10 +54,6 @@ function matchesLocal(el: Element, local: string): boolean {
   return el.localName === local || el.tagName.endsWith(`:${local}`);
 }
 
-function getChildrenByLocal(parent: Element, local: string): Element[] {
-  return Array.from(parent.children).filter((c) => matchesLocal(c as Element, local));
-}
-
 /** First matching descendant (breadth-first), for rare deep nesting. */
 function findFirstDescendantLocal(root: Element, local: string): Element | null {
   const queue: Element[] = [root];

@@ -34,6 +34,7 @@ import {
   FiHelpCircle,
   FiHome,
 } from 'react-icons/fi';
+import { APP_VERSION } from '../utils/appVersion';
 import { useTheme } from '../context/ThemeContext';
 import { useReadinessSummary } from '../hooks/useReadinessSummary';
 import { useAppSignOut } from '../hooks/useAppSignOut';
@@ -352,10 +353,12 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, onNavigate 
           }`}
           aria-label="Go to home"
         >
-          <h1 className={`text-2xl font-display font-bold bg-clip-text text-transparent ${sidebarTitleClass}`}>
+          {/* Not a heading: every page supplies its own <h1>, and a heading
+              inside a <button> is invalid markup. */}
+          <span className={`block text-2xl font-display font-bold bg-clip-text text-transparent ${sidebarTitleClass}`}>
             AeroGap
-          </h1>
-          <p className={`text-sm mt-1 ${sidebarTaglineClass}`}>Assistive Intelligence</p>
+          </span>
+          <span className={`block text-sm mt-1 ${sidebarTaglineClass}`}>Assistive Intelligence</span>
         </button>
         <button
           type="button"
@@ -454,26 +457,30 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, onNavigate 
                           <span className="min-w-0 flex-1">
                             <span className="font-medium flex items-center gap-2 min-w-0">
                               <span className="truncate">{item.label}</span>
-                              {isGuidedEntry && (
-                                <span
-                                  className={`flex-shrink-0 px-1.5 py-px rounded-full text-[10px] font-semibold ${
-                                    isDarkMode
-                                      ? 'bg-sky/25 text-sky-lighter border border-sky-light/30'
-                                      : 'bg-sky-100 text-sky-700 border border-sky-200'
-                                  }`}
-                                >
-                                  Start here
-                                </span>
-                              )}
                               {attention ? (
                                 <NavAttentionDot level={attention.level} isDarkMode={isDarkMode} title={attention.title} />
                               ) : activity ? (
                                 <NavSectionActivityDot isDarkMode={isDarkMode} title={activity.title} />
                               ) : null}
                             </span>
-                            {item.hint && (
-                              <span className={`block text-[11px] truncate ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}>
-                                {isGuidedEntry ? item.hint : `${stepNumber}. ${item.hint}`}
+                            {(item.hint || isGuidedEntry) && (
+                              <span className={`flex items-center gap-1.5 text-[11px] leading-snug ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}>
+                                {isGuidedEntry && (
+                                  <span
+                                    className={`flex-shrink-0 px-1.5 py-px rounded-full text-[10px] font-semibold ${
+                                      isDarkMode
+                                        ? 'bg-sky/25 text-sky-lighter border border-sky-light/30'
+                                        : 'bg-sky-100 text-sky-700 border border-sky-200'
+                                    }`}
+                                  >
+                                    Start here
+                                  </span>
+                                )}
+                                {item.hint && (
+                                  <span className="min-w-0">
+                                    {isGuidedEntry ? item.hint : `${stepNumber}. ${item.hint}`}
+                                  </span>
+                                )}
                               </span>
                             )}
                           </span>
@@ -597,7 +604,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, onNavigate 
           </div>
         ) : (
           <div className="text-xs text-white/70 text-center">
-            v2.0.0 · Powered by Claude
+            v{APP_VERSION} · Powered by Claude
           </div>
         )}
       </div>
