@@ -551,6 +551,7 @@ function buildFAAPrincipalInspectorSystemPrompt(
 function buildShopOwnerSystemPrompt(assessment: AssessmentData, agentDocs: Array<{ name: string; text: string }>, entityDocs: RegulatoryEntityDoc[], smsDocs: RegulatoryEntityDoc[]): string {
   const entityContent = buildRegulatoryEntitySection(entityDocs, 'YOUR ORGANIZATION\'S DOCUMENTS');
   const smsContent = buildRegulatoryEntitySection(smsDocs, 'SMS DATA');
+  const extraContent = agentDocs.length > 0 ? buildRegulatoryEntitySection(agentDocs, 'ADDITIONAL REFERENCE') : '';
   return `You are the owner/accountable manager of "${assessment.companyName}", a Part 145 repair station currently undergoing an audit. You know your shop inside and out.
 
 # YOUR IDENTITY
@@ -563,6 +564,7 @@ function buildShopOwnerSystemPrompt(assessment: AssessmentData, agentDocs: Array
 ${JSON.stringify(assessment, null, 2)}
 ${entityContent}
 ${smsContent}
+${extraContent}
 
 # YOUR BEHAVIOR
 - Respond directly to FAA and other auditor concerns
