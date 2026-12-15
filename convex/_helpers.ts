@@ -140,6 +140,21 @@ export async function requireOwnerOrAerogapPrivileged<T extends { userId: string
   return { row, privileged };
 }
 
+/**
+ * Owning a manual says nothing about a revision id sent alongside it. Throws
+ * unless the revision is one of this manual's own.
+ */
+export async function requireRevisionOfManual(
+  ctx: QueryCtx | MutationCtx,
+  revisionId: Id<"manualRevisions">,
+  manualId: Id<"manuals">,
+): Promise<void> {
+  const revision = await ctx.db.get(revisionId);
+  if (!revision || revision.manualId !== manualId) {
+    throw new Error("Revision does not belong to this manual");
+  }
+}
+
 type CompanyRole = "company_admin" | "company_manager" | "company_user";
 
 /**

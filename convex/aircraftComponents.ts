@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 export const listByAircraft = query({
   args: {
@@ -11,18 +12,19 @@ export const listByAircraft = query({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     await requireProjectAccess(ctx, args.projectId);
-    if (args.statusFilter) {
-      return ctx.db
-        .query("aircraftComponents")
-        .withIndex("by_aircraftId_status", (q) =>
-          q.eq("aircraftId", args.aircraftId).eq("status", args.statusFilter!)
-        )
-        .collect();
-    }
-    return ctx.db
-      .query("aircraftComponents")
-      .withIndex("by_aircraftId", (q) => q.eq("aircraftId", args.aircraftId))
-      .collect();
+    const rows = args.statusFilter
+      ? await ctx.db
+          .query("aircraftComponents")
+          .withIndex("by_aircraftId_status", (q) =>
+            q.eq("aircraftId", args.aircraftId).eq("status", args.statusFilter!)
+          )
+          .collect()
+      : await ctx.db
+          .query("aircraftComponents")
+          .withIndex("by_aircraftId", (q) => q.eq("aircraftId", args.aircraftId))
+          .collect();
+    // The aircraft id is client-supplied: only ever return this project's rows.
+    return rows.filter((r) => r.projectId === args.projectId);
   },
 });
 
@@ -60,6 +62,8 @@ export const add = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const userId = await requireProjectAccess(ctx, args.projectId);
+    await assertInProject(ctx, args.projectId, args.aircraftId, "Aircraft");
+    await assertInProject(ctx, args.projectId, args.installLogbookEntryId, "Logbook entry");
     const now = new Date().toISOString();
     return ctx.db.insert("aircraftComponents", {
       ...args,
@@ -97,6 +101,7 @@ export const update = mutation({
     const comp = await ctx.db.get(args.componentId);
     if (!comp) throw new Error("Component not found");
     await requireProjectAccess(ctx, comp.projectId);
+    await assertInProject(ctx, comp.projectId, args.removeLogbookEntryId, "Logbook entry");
     const { componentId, ...updates } = args;
     const patch: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(updates)) {

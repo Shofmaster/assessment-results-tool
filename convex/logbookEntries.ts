@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 const entryValidator = v.object({
   aircraftId: v.id("aircraftAssets"),
@@ -36,10 +37,12 @@ export const listByAircraft = query({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     await requireProjectAccess(ctx, args.projectId);
-    return ctx.db
+    // The aircraft id is client-supplied: only ever return this project's rows.
+    const entries = await ctx.db
       .query("logbookEntries")
       .withIndex("by_aircraftId_entryDate", (q) => q.eq("aircraftId", args.aircraftId))
       .collect();
+    return entries.filter((e) => e.projectId === args.projectId);
   },
 });
 
@@ -89,6 +92,8 @@ export const search = query({
           .query("logbookEntries")
           .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
           .collect();
+    // The aircraft id is client-supplied: only ever return this project's rows.
+    entries = entries.filter((e) => e.projectId === args.projectId);
 
     if (args.entryType) {
       entries = entries.filter((e) => e.entryType === args.entryType);
@@ -126,6 +131,9 @@ export const addBatch = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const userId = await requireProjectAccess(ctx, args.projectId);
+    for (const aircraftId of new Set(args.entries.map((e) => e.aircraftId))) {
+      await assertInProject(ctx, args.projectId, aircraftId, "Aircraft");
+    }
     const now = new Date().toISOString();
     const ids: string[] = [];
     for (const entry of args.entries) {

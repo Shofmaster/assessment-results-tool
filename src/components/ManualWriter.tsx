@@ -199,7 +199,7 @@ export default function ManualWriter() {
 
   // Saved sections for current project
   const savedSections = (useManualSections(activeProjectId || undefined, manualTypeId) || []) as any[];
-  const approvedPrior = (useApprovedSectionsByType(manualTypeId, sectionNumber) || []) as any[];
+  const approvedPrior = (useApprovedSectionsByType(activeProjectId || undefined, manualTypeId, sectionNumber) || []) as any[];
 
   // Unified section list merging templates + saved sections
   interface UnifiedSectionItem {

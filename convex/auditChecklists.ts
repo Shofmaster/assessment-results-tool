@@ -3,6 +3,7 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireProjectOwner, requireAuth, requireProjectAccess } from "./_helpers";
 import { sharedDocVisibleForCompany } from "./sharedDocVisibility";
+import { assertInProject, assertStorageUsableByTenant } from "./lib/tenantScope";
 import { PROFILE_FEATURE_KEYS, resolveProfileContext } from "./lib/profileEngine";
 import { buildObligationRuleId } from "./lib/obligationRuleId";
 import {
@@ -1146,6 +1147,7 @@ export const saveEvidenceFile = mutation({
     const item = await ctx.db.get(args.checklistItemId);
     if (!item) throw new Error("Checklist item not found");
     const userId = await requireProjectOwner(ctx, item.projectId);
+    await assertStorageUsableByTenant(ctx, { projectId: item.projectId }, args.storageId);
     const authorName = await resolveAuthorName(ctx, userId);
     const now = new Date().toISOString();
     const evidenceId = await ctx.db.insert("checklistItemEvidence", {
@@ -1285,6 +1287,7 @@ export const setItemCondition = mutation({
     const item = await ctx.db.get(args.checklistItemId);
     if (!item) throw new Error("Item not found");
     await requireProjectOwner(ctx, item.projectId);
+    await assertInProject(ctx, item.projectId, args.conditionItemId, "Condition item");
     await ctx.db.patch(args.checklistItemId, {
       conditionItemId: args.conditionItemId,
       conditionValue: args.conditionValue,

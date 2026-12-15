@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAdmin, requireProjectAccess } from "./_helpers";
+import { requireAdmin, requireAuth, requireProjectAccess } from "./_helpers";
 import { resolveActiveCertificateProfile, resolveObligationSetVersionForProfile } from "./lib/profileEngine";
 import { DEFAULT_OBLIGATION_PACKS } from "./lib/profileObligationPacks";
 
@@ -48,7 +48,8 @@ export const resolveForProject = query({
 export const listObligationDefinitionsByProfile = query({
   args: { profileCode: v.string() },
   handler: async (ctx, args) => {
-    // Read-only endpoint; caller access is enforced by using a profileCode already scoped from project APIs.
+    // Definitions are platform-wide reference data, so any signed-in user may read them.
+    await requireAuth(ctx);
     const rows = await ctx.db
       .query("obligationSetDefinitions")
       .withIndex("by_profileCode", (q) => q.eq("profileCode", args.profileCode))

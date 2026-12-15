@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 export const listByAircraft = query({
   args: {
@@ -11,18 +12,19 @@ export const listByAircraft = query({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     await requireProjectAccess(ctx, args.projectId);
-    if (args.statusFilter) {
-      return ctx.db
-        .query("complianceFindings")
-        .withIndex("by_aircraftId_status", (q) =>
-          q.eq("aircraftId", args.aircraftId).eq("status", args.statusFilter!)
-        )
-        .collect();
-    }
-    return ctx.db
-      .query("complianceFindings")
-      .withIndex("by_aircraftId", (q) => q.eq("aircraftId", args.aircraftId))
-      .collect();
+    const rows = args.statusFilter
+      ? await ctx.db
+          .query("complianceFindings")
+          .withIndex("by_aircraftId_status", (q) =>
+            q.eq("aircraftId", args.aircraftId).eq("status", args.statusFilter!)
+          )
+          .collect()
+      : await ctx.db
+          .query("complianceFindings")
+          .withIndex("by_aircraftId", (q) => q.eq("aircraftId", args.aircraftId))
+          .collect();
+    // The aircraft id is client-supplied: only ever return this project's rows.
+    return rows.filter((r) => r.projectId === args.projectId);
   },
 });
 
@@ -76,6 +78,12 @@ export const addBatch = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const userId = await requireProjectAccess(ctx, args.projectId);
+    for (const aircraftId of new Set(args.findings.map((f) => f.aircraftId))) {
+      await assertInProject(ctx, args.projectId, aircraftId, "Aircraft");
+    }
+    for (const finding of args.findings) {
+      await assertInProject(ctx, args.projectId, finding.logbookEntryId, "Logbook entry");
+    }
     const now = new Date().toISOString();
     const ids: string[] = [];
     for (const finding of args.findings) {
@@ -131,6 +139,7 @@ export const convertToIssue = mutation({
     const finding = await ctx.db.get(args.findingId);
     if (!finding) throw new Error("Finding not found");
     await requireProjectAccess(ctx, finding.projectId);
+    await assertInProject(ctx, finding.projectId, args.issueId, "Issue");
     await ctx.db.patch(args.findingId, {
       convertedToIssueId: args.issueId,
       updatedAt: new Date().toISOString(),

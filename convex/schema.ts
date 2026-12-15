@@ -332,6 +332,9 @@ export default defineSchema({
     .index("by_projectId_contentHash", ["projectId", "contentHash"])
     /** Local folder refs: path is stable across mtime jitter; hash alone was not. */
     .index("by_projectId_source_path", ["projectId", "source", "path"])
+    /** Who references a blob, across tenants (lib/tenantScope). */
+    .index("by_storageId", ["storageId"])
+    .index("by_extractedTextStorageId", ["extractedTextStorageId"])
     .searchIndex("by_name", {
       searchField: "name",
       filterFields: ["projectId", "category"],
@@ -469,7 +472,9 @@ export default defineSchema({
     storageId: v.optional(v.id("_storage")),
     extractedAt: v.string(),
     region: v.optional(v.string()), // "us" | "easa" | "icao" | "all" — geographic applicability
-  }).index("by_projectId_agentId", ["projectId", "agentId"]),
+  })
+    .index("by_projectId_agentId", ["projectId", "agentId"])
+    .index("by_storageId", ["storageId"]),
 
   sharedAgentDocuments: defineTable({
     agentId: v.string(),
@@ -486,7 +491,8 @@ export default defineSchema({
     companyId: v.optional(v.id("companies")),
   })
     .index("by_agentId", ["agentId"])
-    .index("by_companyId", ["companyId"]),
+    .index("by_companyId", ["companyId"])
+    .index("by_storageId", ["storageId"]),
 
   userSettings: defineTable({
     userId: v.string(),
@@ -623,7 +629,8 @@ export default defineSchema({
   })
     .index("by_documentType", ["documentType"])
     .index("by_companyId", ["companyId"])
-    .index("by_companyId_documentType", ["companyId", "documentType"]),
+    .index("by_companyId_documentType", ["companyId", "documentType"])
+    .index("by_storageId", ["storageId"]),
 
   /** Background job: chunked bulk-delete of DCT XML shared refs + parsed library cache (avoids Convex read limits). */
   dctBulkDeleteJobs: defineTable({
@@ -1413,7 +1420,8 @@ export default defineSchema({
     createdAt: v.string(),
   })
     .index("by_checklistRunId", ["checklistRunId"])
-    .index("by_checklistItemId", ["checklistItemId"]),
+    .index("by_checklistItemId", ["checklistItemId"])
+    .index("by_storageId", ["storageId"]),
 
   /** Timestamped comments and auto-activity entries on individual checklist items. */
   checklistItemComments: defineTable({

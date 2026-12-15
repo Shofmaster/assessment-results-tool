@@ -1,3 +1,5 @@
+import { rowBelongsToProjectTenant } from "./tenantScope";
+
 type DbCtx = {
   db: {
     get: (id: any) => Promise<any>;
@@ -68,10 +70,15 @@ export async function resolveActiveCertificateProfile(
   legacyEntityProfileId?: any,
 ): Promise<any | null> {
   if (legacyEntityProfileId) {
-    const byLegacy = await ctx.db
+    const linked = await ctx.db
       .query("certificateProfiles")
       .withIndex("by_entityProfileId", (q) => q.eq("entityProfileId", legacyEntityProfileId))
       .collect();
+    // The legacy id is client-supplied: ignore profiles of another tenant.
+    const byLegacy: typeof linked = [];
+    for (const row of linked) {
+      if (await rowBelongsToProjectTenant(ctx as any, projectId, row)) byLegacy.push(row);
+    }
     if (byLegacy.length > 0) {
       return byLegacy.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
     }

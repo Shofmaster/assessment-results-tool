@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 export const listByProject = query({
   args: { projectId: v.id("projects") },
@@ -35,6 +36,7 @@ export const add = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireProjectAccess(ctx, args.projectId);
+    await assertInProject(ctx, args.projectId, args.aircraftId, "Aircraft");
     const now = new Date().toISOString();
     return await ctx.db.insert("form337Records", {
       projectId: args.projectId,
@@ -67,6 +69,9 @@ export const update = mutation({
     const record = await ctx.db.get(args.recordId);
     if (!record) throw new Error("Form 337 record not found");
     await requireProjectAccess(ctx, record.projectId);
+    if (args.aircraftId !== record.aircraftId) {
+      await assertInProject(ctx, record.projectId, args.aircraftId, "Aircraft");
+    }
 
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
     if (args.aircraftId !== undefined) patch.aircraftId = args.aircraftId;

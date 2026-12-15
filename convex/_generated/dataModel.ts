@@ -1180,6 +1180,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_checklistItemId: ["checklistItemId", "_creationTime"];
       by_checklistRunId: ["checklistRunId", "_creationTime"];
+      by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
@@ -2387,6 +2388,7 @@ export type DataModel = {
     indexes: {
       by_id: ["_id"];
       by_creation_time: ["_creationTime"];
+      by_extractedTextStorageId: ["extractedTextStorageId", "_creationTime"];
       by_projectId: ["projectId", "_creationTime"];
       by_projectId_category: ["projectId", "category", "_creationTime"];
       by_projectId_contentHash: ["projectId", "contentHash", "_creationTime"];
@@ -2397,6 +2399,7 @@ export type DataModel = {
         "path",
         "_creationTime",
       ];
+      by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {
       by_name: {
@@ -3722,6 +3725,7 @@ export type DataModel = {
       by_id: ["_id"];
       by_creation_time: ["_creationTime"];
       by_projectId_agentId: ["projectId", "agentId", "_creationTime"];
+      by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
@@ -4195,6 +4199,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_agentId: ["agentId", "_creationTime"];
       by_companyId: ["companyId", "_creationTime"];
+      by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
@@ -4247,6 +4252,7 @@ export type DataModel = {
       by_companyId: ["companyId", "_creationTime"];
       by_companyId_documentType: ["companyId", "documentType", "_creationTime"];
       by_documentType: ["documentType", "_creationTime"];
+      by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
