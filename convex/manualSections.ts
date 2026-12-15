@@ -28,18 +28,40 @@ export const listByProjectAndType = query({
 
 export const listApprovedByTypeAndSection = query({
   args: {
+    /** Optional only so a client from before this argument existed gets an empty list, not an error. */
+    projectId: v.optional(v.id("projects")),
     manualType: v.string(),
     sectionNumber: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAuth(ctx);
-    let rows = await ctx.db
-      .query("manualSections")
-      .withIndex("by_manualType_status", (q) =>
-        q.eq("manualType", args.manualType).eq("status", "approved")
+    const { projectId } = args;
+    if (!projectId) {
+      await requireAuth(ctx);
+      return [];
+    }
+    await requireProjectAccess(ctx, projectId);
+    // Approved text is one customer's manual: reuse stays inside the company.
+    const companyId = (await ctx.db.get(projectId))?.companyId;
+    const projectIds = companyId
+      ? (
+          await ctx.db
+            .query("projects")
+            .withIndex("by_companyId", (q) => q.eq("companyId", companyId))
+            .collect()
+        ).map((p) => p._id)
+      : [projectId];
+    const perProject = await Promise.all(
+      projectIds.map((id) =>
+        ctx.db
+          .query("manualSections")
+          .withIndex("by_projectId_manualType", (q) =>
+            q.eq("projectId", id).eq("manualType", args.manualType)
+          )
+          .collect()
       )
-      .collect();
+    );
+    let rows = perProject.flat().filter((r) => r.status === "approved");
 
     if (args.sectionNumber) {
       rows = rows.filter((r) => r.sectionNumber === args.sectionNumber);

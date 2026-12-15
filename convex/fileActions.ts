@@ -6,6 +6,7 @@ import {
   requireProjectAccess,
   requireCompanyOrDelegatedSupportAccess,
 } from "./_helpers";
+import { isStorageReferenced } from "./lib/tenantScope";
 
 export const generateUploadUrl = mutation({
   args: {},
@@ -17,7 +18,7 @@ export const generateUploadUrl = mutation({
 
 /**
  * Delete an orphaned storage blob after a failed project upload.
- * Requires project access and refuses if any document in that project still
+ * Requires project access and refuses if any row in ANY workspace still
  * references the blob — closes the prior auth-only IDOR on raw storage ids.
  * Raw getFileUrl(storageId) was removed; use document-scoped URL queries instead.
  */
@@ -28,26 +29,8 @@ export const deleteStorage = mutation({
   },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    const sid = String(args.storageId);
-
-    const documents = await ctx.db
-      .query("documents")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .collect();
-    for (const doc of documents) {
-      if (String(doc.storageId) === sid || String(doc.extractedTextStorageId) === sid) {
-        throw new Error("Not authorized: storage blob is still referenced");
-      }
-    }
-
-    const projectAgentDocs = await ctx.db
-      .query("projectAgentDocuments")
-      .withIndex("by_projectId_agentId", (q) => q.eq("projectId", args.projectId))
-      .collect();
-    for (const doc of projectAgentDocs) {
-      if (String(doc.storageId) === sid) {
-        throw new Error("Not authorized: storage blob is still referenced");
-      }
+    if (await isStorageReferenced(ctx, args.storageId)) {
+      throw new Error("Not authorized: storage blob is still referenced");
     }
 
     await ctx.storage.delete(args.storageId);

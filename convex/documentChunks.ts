@@ -7,6 +7,7 @@ import { normalizeText } from "./_textUtils";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectAccess } from "./_helpers";
 import { EMBEDDING_DIMENSIONS } from "./lib/embeddingConfig";
 import { resolveAiKeyInAction } from "./aiCredentials";
+import { projectsShareTenant } from "./lib/tenantScope";
 import { reciprocalRankFusion, chunkFusionKey } from "./lib/hybridSearchFusion";
 
 /**
@@ -482,6 +483,31 @@ export const assertSearchAccess = internalQuery({
       return;
     }
     throw new Error("projectId or companyId is required for document search.");
+  },
+});
+
+/**
+ * Keep only the document ids inside the searched scope. Access to the project or
+ * company is checked separately; the ids themselves are client-supplied, and the
+ * focused vector search filters on nothing but them.
+ */
+export const filterDocumentIdsInScope = internalQuery({
+  args: {
+    companyId: v.optional(v.id("companies")),
+    projectId: v.optional(v.id("projects")),
+    documentIds: v.array(v.id("documents")),
+  },
+  handler: async (ctx, args) => {
+    const inScope: Id<"documents">[] = [];
+    for (const documentId of args.documentIds) {
+      const doc = await ctx.db.get(documentId);
+      if (!doc) continue;
+      const ok = args.companyId
+        ? (await ctx.db.get(doc.projectId))?.companyId === args.companyId
+        : args.projectId !== undefined && (await projectsShareTenant(ctx, args.projectId, doc.projectId));
+      if (ok) inScope.push(documentId);
+    }
+    return inScope;
   },
 });
 
@@ -1105,6 +1131,19 @@ export const search = action({
     const trimmed = args.query.trim();
     if (!trimmed) return { chunks: [] as any[], documents: [] as any[] };
 
+    const requestedDocumentIds = (args.documentIds || []) as Id<"documents">[];
+    const focusedDocumentIds: Id<"documents">[] =
+      requestedDocumentIds.length > 0
+        ? await ctx.runQuery(internal.documentChunks.filterDocumentIdsInScope, {
+            companyId: companyScope ? args.companyId : undefined,
+            projectId: companyScope ? undefined : args.projectId,
+            documentIds: requestedDocumentIds,
+          })
+        : [];
+    if (requestedDocumentIds.length > 0 && focusedDocumentIds.length === 0) {
+      return { chunks: [] as any[], documents: [] as any[] };
+    }
+
     const embeddingKey = await resolveEmbeddingKey(
       ctx,
       await scopeCompanyId(ctx, { companyId: args.companyId, projectId: args.projectId }),
@@ -1113,8 +1152,7 @@ export const search = action({
     const limit = Math.max(1, Math.min(args.topK ?? DEFAULT_TOP_K, MAX_TOP_K));
     const poolLimit = Math.max(limit, Math.min(HYBRID_POOL_TOP_K, MAX_TOP_K));
     const categories = new Set((args.categories || []).filter(Boolean));
-    const docIds = new Set((args.documentIds || []).map((id) => String(id)));
-    const focusedDocumentIds = (args.documentIds || []) as Id<"documents">[];
+    const docIds = new Set(focusedDocumentIds.map((id) => String(id)));
     const useKeyword = args.hybridKeyword !== false;
 
     let retrievalPath: "focused" | "vector" | "brute_force" | "hybrid";

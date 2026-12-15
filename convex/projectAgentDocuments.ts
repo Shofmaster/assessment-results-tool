@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
+import { assertStorageUsableByTenant } from "./lib/tenantScope";
 
 export const listByProjectAndAgent = query({
   args: {
@@ -44,6 +45,7 @@ export const add = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireProjectOwner(ctx, args.projectId);
+    await assertStorageUsableByTenant(ctx, { projectId: args.projectId }, args.storageId);
     return await ctx.db.insert("projectAgentDocuments", {
       projectId: args.projectId,
       userId,

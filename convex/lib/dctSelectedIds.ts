@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { rowBelongsToProjectTenant } from "./tenantScope";
 
 export type DctSettingsSelections = Pick<
   Doc<"dctProjectSettings">,
@@ -10,15 +11,22 @@ export async function filterValidSelectedIds(
   ctx: { db: any },
   ratingIds: Id<"entityClassRatings">[],
   capabilityIds: Id<"entityCapabilityList">[],
+  /** When given, ids of another tenant's rows are pruned like missing ones. */
+  projectId?: Id<"projects">,
 ): Promise<{
   validRatingIds: Id<"entityClassRatings">[];
   validCapabilityIds: Id<"entityCapabilityList">[];
   prunedRatingIds: Id<"entityClassRatings">[];
   prunedCapabilityIds: Id<"entityCapabilityList">[];
 }> {
+  const load = async (id: Id<"entityClassRatings"> | Id<"entityCapabilityList">) => {
+    const row = await ctx.db.get(id);
+    if (!row || !projectId) return row;
+    return (await rowBelongsToProjectTenant(ctx as any, projectId, row)) ? row : null;
+  };
   const [ratingRows, capabilityRows] = await Promise.all([
-    Promise.all(ratingIds.map((id) => ctx.db.get(id))),
-    Promise.all(capabilityIds.map((id) => ctx.db.get(id))),
+    Promise.all(ratingIds.map(load)),
+    Promise.all(capabilityIds.map(load)),
   ]);
   const validRatingIds = ratingIds.filter((_, i) => ratingRows[i] != null);
   const validCapabilityIds = capabilityIds.filter((_, i) => capabilityRows[i] != null);

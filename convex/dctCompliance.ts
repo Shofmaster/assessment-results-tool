@@ -856,7 +856,7 @@ export const upsertSettings = mutation({
       args.selectedCapabilityIds != null ? args.selectedCapabilityIds.length : undefined;
 
     if (args.selectedClassRatingIds != null) {
-      const filtered = await filterValidSelectedIds(ctx, args.selectedClassRatingIds, []);
+      const filtered = await filterValidSelectedIds(ctx, args.selectedClassRatingIds, [], args.projectId);
       patch.selectedClassRatingIds = filtered.validRatingIds;
       prunedRatingIds = filtered.prunedRatingIds;
       if (prunedRatingIds.length > 0) {
@@ -864,7 +864,7 @@ export const upsertSettings = mutation({
       }
     }
     if (args.selectedCapabilityIds != null) {
-      const filtered = await filterValidSelectedIds(ctx, [], args.selectedCapabilityIds);
+      const filtered = await filterValidSelectedIds(ctx, [], args.selectedCapabilityIds, args.projectId);
       patch.selectedCapabilityIds = filtered.validCapabilityIds;
       prunedCapabilityIds = filtered.prunedCapabilityIds;
       if (prunedCapabilityIds.length > 0) {

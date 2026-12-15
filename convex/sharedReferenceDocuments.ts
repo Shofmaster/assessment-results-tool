@@ -11,6 +11,7 @@ import {
   requireProjectAccess,
 } from "./_helpers";
 import { sharedDocVisibleForCompany } from "./sharedDocVisibility";
+import { assertStorageUsableByTenant } from "./lib/tenantScope";
 import { dctParsedToolDocumentInValidator } from "./lib/dctValidators";
 
 /** Delete blob if present; never block row removal on storage failures. */
@@ -184,6 +185,8 @@ export const add = mutation({
       tenantId === undefined
         ? await requirePlatformStaff(ctx)
         : await requireCompanyRole(ctx, tenantId, ["company_admin", "company_manager"]);
+    // Platform-wide rows (no tenant) are staff-only, and staff can reach every blob.
+    if (tenantId) await assertStorageUsableByTenant(ctx, { companyId: tenantId }, args.storageId);
     const row = {
       ...rest,
       companyId: tenantId,
@@ -217,6 +220,7 @@ export const addDctXmlFromProject = mutation({
       throw new Error("Project has no company; attach the project to a company to store DCT library files.");
     }
     const companyId = project.companyId as Id<"companies">;
+    await assertStorageUsableByTenant(ctx, { companyId }, args.storageId);
     const sharedRefId = await ctx.db.insert("sharedReferenceDocuments", {
       documentType: "faa_sas_dct",
       canonicalDocType: "faa_sas_dct",

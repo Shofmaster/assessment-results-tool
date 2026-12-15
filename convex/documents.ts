@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requireLogbookEnabled, requireProjectAccess, requireCompanyOrDelegatedSupportAccess, isLocalReferenceCategory, isStandardsReferenceCategory } from "./_helpers";
 import { normalizeText } from "./_textUtils";
 import { decideLocalFolderRefAction } from "./lib/localFolderRefDedupe";
+import { assertStorageUsableByTenant } from "./lib/tenantScope";
 
 function isLogbookDisabledError(error: unknown): boolean {
   return error instanceof Error && error.message === "Logbook module disabled";
@@ -429,6 +430,9 @@ export const add = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireProjectAccess(ctx, args.projectId);
+    // Checked before anything below attaches or deletes these blobs.
+    await assertStorageUsableByTenant(ctx, { projectId: args.projectId }, args.storageId);
+    await assertStorageUsableByTenant(ctx, { projectId: args.projectId }, args.extractedTextStorageId);
     if (args.category === "logbook") {
       await requireLogbookEnabled(ctx);
     }
@@ -823,6 +827,7 @@ export const updateExtractedText = mutation({
     if (doc.category === "logbook") {
       await requireLogbookEnabled(ctx);
     }
+    await assertStorageUsableByTenant(ctx, { projectId: doc.projectId }, args.extractedTextStorageId);
     const prevOverflow = doc.extractedTextStorageId;
     const patch: Record<string, unknown> = {
       extractedText: args.extractedText,
@@ -859,6 +864,7 @@ export const updateBinaryStorage = mutation({
     const doc = await ctx.db.get(args.documentId);
     if (!doc) throw new Error("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
+    await assertStorageUsableByTenant(ctx, { projectId: doc.projectId }, args.storageId);
     if (isLocalReferenceCategory(doc.category)) {
       await ctx.storage.delete(args.storageId);
       throw new Error("Cannot store binary for manufacturer-reference documents (referenced from source).");

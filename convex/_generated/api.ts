@@ -3413,7 +3413,12 @@ export const api: {
     listApprovedByTypeAndSection: FunctionReference<
       "query",
       "public",
-      { limit?: number; manualType: string; sectionNumber?: string },
+      {
+        limit?: number;
+        manualType: string;
+        projectId?: Id<"projects">;
+        sectionNumber?: string;
+      },
       any
     >;
     listByProject: FunctionReference<
@@ -5005,13 +5010,16 @@ export const internal: {
     _loadComparisonsForTrace: FunctionReference<
       "query",
       "internal",
-      { comparisonIds: Array<Id<"dctComparisons">> },
+      {
+        comparisonIds: Array<Id<"dctComparisons">>;
+        projectId: Id<"projects">;
+      },
       any
     >;
     _loadDocumentsForTrace: FunctionReference<
       "query",
       "internal",
-      { docIds: Array<Id<"documents">> },
+      { docIds: Array<Id<"documents">>; projectId: Id<"projects"> },
       any
     >;
     processTraceabilityBatch: FunctionReference<
@@ -5086,6 +5094,16 @@ export const internal: {
       "mutation",
       "internal",
       { documentId: Id<"documents"> },
+      any
+    >;
+    filterDocumentIdsInScope: FunctionReference<
+      "query",
+      "internal",
+      {
+        companyId?: Id<"companies">;
+        documentIds: Array<Id<"documents">>;
+        projectId?: Id<"projects">;
+      },
       any
     >;
     getChunksByIds: FunctionReference<

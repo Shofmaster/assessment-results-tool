@@ -8,6 +8,7 @@ import {
   requireCompanyOrDelegatedSupportAccess,
 } from "./_helpers";
 import { sharedDocVisibleForCompany } from "./sharedDocVisibility";
+import { assertStorageUsableByTenant } from "./lib/tenantScope";
 
 /** Delete blob if present; never block DB row removal on storage failures (orphaned/missing blobs). */
 async function deleteSharedAgentStorageBestEffort(
@@ -109,6 +110,8 @@ export const add = mutation({
       tenantId === undefined
         ? await requirePlatformStaff(ctx)
         : await requireCompanyRole(ctx, tenantId, ["company_admin", "company_manager"]);
+    // Platform-wide rows (no tenant) are staff-only, and staff can reach every blob.
+    if (tenantId) await assertStorageUsableByTenant(ctx, { companyId: tenantId }, args.storageId);
     return await ctx.db.insert("sharedAgentDocuments", {
       agentId: rest.agentId,
       name: rest.name,

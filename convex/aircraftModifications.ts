@@ -2,6 +2,7 @@ import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 const modTypeValidator = v.union(
   v.literal("stc"),
@@ -255,6 +256,9 @@ export const update = mutation({
       if (!target || target.aircraftId !== mod.aircraftId) {
         throw new Error("Superseding modification must belong to the same aircraft");
       }
+    }
+    if (args.form337RecordId !== mod.form337RecordId) {
+      await assertInProject(ctx, mod.projectId, args.form337RecordId, "Form 337 record");
     }
     const { modId, ...updates } = args;
     const patch: Record<string, unknown> = {};

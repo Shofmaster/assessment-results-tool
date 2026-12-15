@@ -32,6 +32,7 @@ import {
   sliceCustomId,
   type ParsedPersistRow,
 } from "./lib/traceabilityBatch";
+import { projectsShareTenant } from "./lib/tenantScope";
 
 const MAX_CORPUS_CHARS = 60_000;
 const DEFAULT_INTER_BATCH_MS = 800;
@@ -360,7 +361,7 @@ async function submitTraceabilityBatch(
     );
     const compRows = (await ctx.runQuery(
       internal.dctTraceabilityRunner._loadComparisonsForTrace,
-      { comparisonIds: sliceIds },
+      { projectId: run.projectId, comparisonIds: sliceIds },
     )) as CompRow[];
     // Slices whose comparisons were deleted mid-run get no request; the drain
     // counts the missing result as a parse failure and advances past it.
@@ -761,7 +762,7 @@ export const processTraceabilityBatch = internalAction({
 
       const compRows = (await ctx.runQuery(
         internal.dctTraceabilityRunner._loadComparisonsForTrace,
-        { comparisonIds: sliceIds },
+        { projectId: run.projectId, comparisonIds: sliceIds },
       )) as CompRow[];
 
       const docIdSet = new Set(payload.docIds.map((id: Id<"documents">) => String(id)));
@@ -937,6 +938,8 @@ export const startTraceabilityRun = action({
       throw new Error("Not authenticated.");
     }
     const userId = identity.subject;
+    // Before anything else: the key resolved below is paid for by this project's company.
+    await ctx.runQuery(internal.documentChunks.assertSearchAccess, { projectId: args.projectId });
 
     // Resolve once here and PIN the company on the run row below: every later
     // step (poll, cancel) must use this same account or batch retrieval 404s.
@@ -956,7 +959,7 @@ export const startTraceabilityRun = action({
 
     const rawDocs = (await ctx.runQuery(
       internal.dctTraceabilityRunner._loadDocumentsForTrace,
-      { docIds: args.docIds },
+      { projectId: args.projectId, docIds: args.docIds },
     )) as Array<Doc<"documents"> | null>;
     const validDocs = rawDocs.filter((d): d is Doc<"documents"> => !!d);
 
@@ -1024,23 +1027,25 @@ export const startTraceabilityRun = action({
 });
 
 export const _loadDocumentsForTrace = internalQuery({
-  args: { docIds: v.array(v.id("documents")) },
-  handler: async (ctx, { docIds }) => {
+  args: { projectId: v.id("projects"), docIds: v.array(v.id("documents")) },
+  handler: async (ctx, { projectId, docIds }) => {
     const out: Array<Doc<"documents"> | null> = [];
     for (const id of docIds) {
-      out.push(await ctx.db.get(id));
+      const doc = await ctx.db.get(id);
+      const inScope = doc && (await projectsShareTenant(ctx, projectId, doc.projectId));
+      out.push(inScope ? doc : null);
     }
     return out;
   },
 });
 
 export const _loadComparisonsForTrace = internalQuery({
-  args: { comparisonIds: v.array(v.id("dctComparisons")) },
-  handler: async (ctx, { comparisonIds }) => {
+  args: { projectId: v.id("projects"), comparisonIds: v.array(v.id("dctComparisons")) },
+  handler: async (ctx, { projectId, comparisonIds }) => {
     const out: CompRow[] = [];
     for (const id of comparisonIds) {
       const c = await ctx.db.get(id);
-      if (!c) continue;
+      if (!c || c.projectId !== projectId) continue;
       const q = await ctx.db.get(c.questionId);
       if (!q) continue;
       const d = await ctx.db.get(q.dctDocumentId);

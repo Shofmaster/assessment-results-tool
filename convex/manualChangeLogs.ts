@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { requireAuth, requireOwnerOrAerogapPrivileged } from "./_helpers";
+import { requireAuth, requireOwnerOrAerogapPrivileged, requireRevisionOfManual } from "./_helpers";
 import { peopleForSubjects } from "./lib/resolvePersonLabel";
 
 // List all change log entries for a revision
@@ -36,6 +36,7 @@ export const add = mutation({
   handler: async (ctx, args) => {
     const userId = await requireAuth(ctx);
     await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(args.manualId));
+    await requireRevisionOfManual(ctx, args.revisionId, args.manualId);
     return await ctx.db.insert("manualChangeLogs", {
       manualId: args.manualId,
       revisionId: args.revisionId,

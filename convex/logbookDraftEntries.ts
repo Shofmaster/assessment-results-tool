@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { assertInProject } from "./lib/tenantScope";
 
 const draftEntryValidator = v.object({
   sourcePage: v.optional(v.number()),
@@ -71,6 +72,7 @@ export const addBatch = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const userId = await requireProjectAccess(ctx, args.projectId);
+    await assertInProject(ctx, args.projectId, args.aircraftId, "Aircraft");
     const now = new Date().toISOString();
     const ids: string[] = [];
     for (const entry of args.entries) {

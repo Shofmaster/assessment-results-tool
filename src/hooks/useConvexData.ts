@@ -935,10 +935,16 @@ export function useManualSections(projectId: string | undefined, manualType?: st
   return manualType ? byType : byProject;
 }
 
-export function useApprovedSectionsByType(manualType: string | undefined, sectionNumber?: string) {
+export function useApprovedSectionsByType(
+  projectId: string | undefined,
+  manualType: string | undefined,
+  sectionNumber?: string,
+) {
   return useQuery(
     api.manualSections.listApprovedByTypeAndSection,
-    manualType ? { manualType, sectionNumber, limit: 5 } : 'skip'
+    projectId && manualType
+      ? { projectId: projectId as Id<"projects">, manualType, sectionNumber, limit: 5 }
+      : 'skip'
   );
 }
 

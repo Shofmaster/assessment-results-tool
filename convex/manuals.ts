@@ -6,6 +6,7 @@ import {
   requireProjectAccess,
   checkIsAerogapPrivileged,
   requireOwnerOrAerogapPrivileged,
+  requireRevisionOfManual,
 } from "./_helpers";
 import { peopleForSubjects } from "./lib/resolvePersonLabel";
 
@@ -166,7 +167,7 @@ export const create = mutation({
     formatConfig: v.optional(v.object({ font: v.string(), margins: v.string() })),
   },
   handler: async (ctx, args) => {
-    const userId = await requireAuth(ctx);
+    const userId = await requireProjectAccess(ctx, args.projectId);
     const now = new Date().toISOString();
     const manualId = await ctx.db.insert("manuals", {
       projectId: args.projectId,
@@ -301,6 +302,7 @@ export const submitRevision = mutation({
   },
   handler: async (ctx, { revisionId, manualId }) => {
     const userId = await requireAerogapEmployee(ctx);
+    await requireRevisionOfManual(ctx, revisionId, manualId);
     const now = new Date().toISOString();
     await ctx.db.patch(revisionId, {
       status: "submitted",
@@ -333,6 +335,7 @@ export const resolveRevision = mutation({
   handler: async (ctx, { revisionId, manualId, resolution, notes }) => {
     const userId = await requireAuth(ctx);
     await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
+    await requireRevisionOfManual(ctx, revisionId, manualId);
     const now = new Date().toISOString();
     await ctx.db.patch(revisionId, {
       status: resolution,
