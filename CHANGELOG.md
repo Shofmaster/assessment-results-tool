@@ -16,7 +16,7 @@ git reset --hard <commit-hash>
 
 ---
 
-## 2026-12-15 — Desktop and self-host 0.6.11: security fixes
+## 2026-12-16 — Desktop and self-host 0.6.11: security fixes, Ask with Camera
 
 **Branch:** `release/0.6.11`
 
@@ -33,6 +33,9 @@ server shared by more than one company. The hosted app already has these fixes.
   only.
 - **Bug fixes from the 0.6.10 sweep**, listed in the next entry, ship in this
   version.
+- **Ask with Camera** (`/scan`, PR #36). Point a camera at a screen or document:
+  it reads the tail or serial, confirms the aircraft, and answers from that
+  aircraft's manuals. A photo can be uploaded instead. Needs an AI key.
 - **Self-host packages**: `convex` 1.51.2, plus `undici`, `ws`, `proxy-addr`,
   `body-parser`, `qs` and `source-map-js` within their ranges. `npm audit` in
   `selfhost/` reports no advisories.
@@ -43,6 +46,11 @@ server shared by more than one company. The hosted app already has these fixes.
 
 ### Known limits
 
+- The side window browser extension from PR #36 connects only to the hosted
+  site. A self-hosted address has to be added to its `manifest.json` and
+  `config.js` first (see `extension/README.md`).
+- Ask with Camera has not been tried with a real phone camera or live AI
+  answers.
 - The desktop window still runs Electron 33, which has open advisories. That
   upgrade is separate work.
 
