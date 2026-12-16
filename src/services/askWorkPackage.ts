@@ -212,6 +212,7 @@ function formatSourcesBlock(sources: AskSource[]): string {
       if (s.kind === 'document') {
         return `[${s.tag}] document "${s.docName}" (full document, category=${s.category})`;
       }
+      if (s.kind === 'page') return `[${s.tag}] open page "${s.docName}"\n${s.text}`;
       return `[${s.tag}] record ${s.label}`;
     })
     .join('\n\n---\n\n');

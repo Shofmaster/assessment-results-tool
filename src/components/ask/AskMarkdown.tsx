@@ -34,6 +34,8 @@ export function categoryLabel(category: unknown): string {
       return 'uploaded file';
     case 'logbook':
       return 'logbook entry';
+    case 'open_page':
+      return 'open page';
     default:
       return typeof category === 'string' && category ? category : 'document';
   }
@@ -92,7 +94,7 @@ export function renderInlineMarkdown(text: string, cite?: CiteContext): Array<st
                 onClick={() => cite.onOpen(source)}
                 aria-label={`Source ${match[7]}: ${sourceName}`}
                 title={sourceName}
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-sky/25 px-1 text-[10px] font-bold text-sky-200 transition-colors hover:bg-sky/45 hover:text-white"
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-sky/25 px-1 text-[10px] font-bold text-sky-200 [.theme-light_&]:text-sky-900 transition-colors hover:bg-sky/45 hover:text-white [.theme-light_&]:hover:text-sky-900"
               >
                 {match[7]}
               </button>
@@ -223,7 +225,7 @@ export function AskSourcesPanel({
 
   if (cited.length === 0) {
     return (
-      <p className="mt-2 rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-[11px] font-medium text-amber-100/95">
+      <p className="mt-2 rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-[11px] font-medium text-amber-100/95 [.theme-light_&]:text-amber-900">
         This answer does not cite your documents — treat every claim as unverified until you check the manuals yourself.
       </p>
     );
@@ -240,11 +242,11 @@ export function AskSourcesPanel({
               onClick={() => onOpenSource(source)}
               className="group flex w-full items-baseline gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-white/5"
             >
-              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-sky/25 px-1 text-[10px] font-bold text-sky-200">
+              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-sky/25 px-1 text-[10px] font-bold text-sky-200 [.theme-light_&]:text-sky-900">
                 {source.tag.slice(1)}
               </span>
               <span className="min-w-0">
-                <span className="text-[11px] font-medium text-sky-200 group-hover:underline">
+                <span className="text-[11px] font-medium text-sky-200 [.theme-light_&]:text-sky-800 group-hover:underline">
                   {source.kind === 'record' ? source.label : source.docName}
                 </span>
                 <span className="ml-1.5 text-[10px] uppercase tracking-wide text-white/35">

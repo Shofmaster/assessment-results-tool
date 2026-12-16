@@ -53,7 +53,17 @@ export interface AskRecordSource {
   route: string;
 }
 
-export type AskSource = AskChunkSource | AskDocumentSource | AskRecordSource;
+/** The maintenance-software page open beside the mechanic when they asked. */
+export interface AskPageSource {
+  tag: string;
+  kind: 'page';
+  docName: string;
+  category: 'open_page';
+  /** Everything that was read from it. */
+  text: string;
+}
+
+export type AskSource = AskChunkSource | AskDocumentSource | AskRecordSource | AskPageSource;
 
 export const ASK_SOURCE_EXCERPT_CHARS = 200;
 

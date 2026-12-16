@@ -13,7 +13,9 @@ async function remember(patch) {
 
 chrome.action.onClicked.addListener(async (tab) => {
   // Clicking the button is what lets us read this tab, and only this tab.
-  if (/^https?:/.test(tab.url ?? '')) await remember({ cmpTabId: tab.id });
+  // AeroGap's own tab is not a maintenance page, so it never takes the place of one.
+  const url = tab.url ?? '';
+  if (/^https?:/.test(url) && new URL(url).origin !== (await appOrigin())) await remember({ cmpTabId: tab.id });
   const { windowId } = await session();
   if (windowId !== undefined) {
     try {
@@ -149,6 +151,7 @@ async function handle(message, sender) {
             f.result.fields.map((field) => ({ ...field, ref: `${f.frameId}:${field.ref}` }))
           )
           .slice(0, 80),
+        details: frames.flatMap((f) => f.result.details).slice(0, 80),
       },
     };
   }
