@@ -65,7 +65,14 @@ type DueRow = {
  * life-limited components, and imported tracker rows — reconciled against each
  * other. Display-only by design (no auto-CARs in v1).
  */
-export default function ComingDueCard({ projectId }: { projectId: string }) {
+export default function ComingDueCard({
+  projectId,
+  compact = false,
+}: {
+  projectId: string;
+  /** Home screen: just what is due, without export, feed and reconciliation tools. */
+  compact?: boolean;
+}) {
   const navigate = useNavigate();
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -250,7 +257,7 @@ export default function ComingDueCard({ projectId }: { projectId: string }) {
           <FiClock className={isDarkMode ? 'text-amber-300' : 'text-amber-700'} />
           <span className={`text-sm font-semibold ${heading}`}>Coming due</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className={compact ? 'hidden' : 'flex flex-wrap items-center gap-1.5'}>
           <button
             type="button"
             onClick={() =>
@@ -361,7 +368,7 @@ export default function ComingDueCard({ projectId }: { projectId: string }) {
         <p className={`mt-3 text-xs ${subhead}`}>Nothing due in the next 90 days.</p>
       )}
 
-      {reconcile && (mismatchPairs.length > 0 || onlyExternalCount > 0 || onlyAerogapCount > 0) ? (
+      {!compact && reconcile && (mismatchPairs.length > 0 || onlyExternalCount > 0 || onlyAerogapCount > 0) ? (
         <div className="mt-2">
           <button
             type="button"

@@ -48,6 +48,7 @@ const CompanyBrowser = lazy(() => import('./components/CompanyBrowser'));
 const TenantCompanyAdmin = lazy(() => import('./components/TenantCompanyAdmin'));
 const Checklists = lazy(() => import('./components/Checklists'));
 const HelpCenter = lazy(() => import('./components/HelpCenter'));
+const ShopHome = lazy(() => import('./components/home/ShopHome'));
 const SplashPage = lazy(() => import('./components/SplashPage'));
 const Roster = lazy(() => import('./components/Roster'));
 const ComplianceDashboard = lazy(() => import('./components/ComplianceDashboard'));
@@ -319,7 +320,8 @@ function App() {
             >
               <Routes>
                 <Route path="/" element={<Navigate to="/splash" replace />} />
-                <Route path="/splash" element={<ErrorBoundary><SplashPage /></ErrorBoundary>} />
+                <Route path="/splash" element={<ErrorBoundary><ShopHome /></ErrorBoundary>} />
+                <Route path="/ask" element={<ErrorBoundary><SplashPage /></ErrorBoundary>} />
                 <Route path="/library" element={<ErrorBoundary><CompanyLibrary /></ErrorBoundary>} />
                 <Route
                   path="/library/publication/:publicationId"

@@ -4203,6 +4203,46 @@ export const api: {
       any
     >;
   };
+  shopApps: {
+    add: FunctionReference<
+      "mutation",
+      "public",
+      { beside: boolean; name: string; projectId: Id<"projects">; url: string },
+      any
+    >;
+    list: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+    remove: FunctionReference<
+      "mutation",
+      "public",
+      { appId: Id<"shopApps">; projectId: Id<"projects"> },
+      any
+    >;
+    update: FunctionReference<
+      "mutation",
+      "public",
+      {
+        appId: Id<"shopApps">;
+        beside: boolean;
+        name: string;
+        projectId: Id<"projects">;
+        url: string;
+      },
+      any
+    >;
+  };
+  shopHome: {
+    today: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+  };
   simulationResults: {
     add: FunctionReference<
       "mutation",

@@ -4257,6 +4257,39 @@ export type DataModel = {
     searchIndexes: {};
     vectorIndexes: {};
   };
+  shopApps: {
+    document: {
+      addedBy: string;
+      beside: boolean;
+      companyId?: Id<"companies">;
+      createdAt: string;
+      name: string;
+      projectId?: Id<"projects">;
+      updatedAt: string;
+      url: string;
+      _id: Id<"shopApps">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "addedBy"
+      | "beside"
+      | "companyId"
+      | "createdAt"
+      | "name"
+      | "projectId"
+      | "updatedAt"
+      | "url";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_companyId: ["companyId", "_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
   simulationResults: {
     document: {
       agentIds: Array<string>;

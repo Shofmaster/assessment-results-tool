@@ -91,7 +91,7 @@ export function GlassModal({ open, title, children, footer, sizeClassName = 'max
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`w-full ${sizeClassName} rounded-2xl border border-white/15 bg-[#0c1420]/95 shadow-2xl shadow-black/40 overflow-hidden focus:outline-none`}
+        className={`w-full ${sizeClassName} rounded-2xl border border-white/15 bg-[#0c1420]/95 [.theme-light_&]:bg-white shadow-2xl shadow-black/40 overflow-hidden focus:outline-none`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="border-b border-white/10 px-4 py-3">
@@ -99,7 +99,7 @@ export function GlassModal({ open, title, children, footer, sizeClassName = 'max
             {title}
           </h2>
         </div>
-        <div className="px-4 py-3 text-white/85 text-sm max-h-[min(70vh,520px)] overflow-y-auto scrollbar-thin">
+        <div className="px-4 py-3 text-white/80 text-sm max-h-[min(70vh,520px)] overflow-y-auto scrollbar-thin">
           {children}
         </div>
         {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 px-4 py-3">{footer}</div> : null}
