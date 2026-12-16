@@ -12,16 +12,20 @@ export interface CmpField {
 }
 
 export interface CmpPage {
+  /** Empty unless read for filling. */
   snapshotId: string;
   title: string;
   host: string;
   /** The open record's aircraft, when the page labels one. */
   aircraft: { tail: string; serial: string } | null;
-  /** Only what the mechanic highlighted. The rest of the page is never sent. */
+  /** What the mechanic highlighted. */
   selection: string;
   fields: CmpField[];
   /** Short values that may be read but not filled. Absent from older extensions. */
   details?: Array<{ label: string; value: string }>;
+  /** List rows that bear on the question asked, closest first, out of `rowsTotal`. */
+  rows?: string[];
+  rowsTotal?: number;
 }
 
 export interface FillItem {
@@ -83,17 +87,31 @@ function send<T>(message: unknown): Promise<T | Failure> {
   });
 }
 
-/** What AI may see of the page: highlighted text and the form, nothing else. */
+/** What AI may see of the page: highlighted text, the form, and list rows picked for the question. */
 export function pageText(page: CmpPage): string {
   const filled = page.fields
     .filter((f) => f.value.trim())
     .map((f) => `${f.label}: ${f.options?.find((o) => o.value === f.value)?.label ?? f.value}`);
   const details = (page.details ?? []).map((d) => `${d.label}: ${d.value}`);
-  return [page.selection, ...details, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+  const form = [page.selection, ...details, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+  if (!page.rows?.length) return form;
+  const lists = [
+    `Rows from lists on the page (${page.rows.length} of ${page.rowsTotal ?? page.rows.length}, closest to the question first):`,
+    ...page.rows,
+  ].join('\n');
+  return [form, lists].filter(Boolean).join('\n\n');
 }
 
-export function readCmpPage(): Promise<ReadReply> {
-  return send<ReadReply>({ type: 'read' });
+export function readCmpPage(
+  options: {
+    /** Also return the list rows that bear on this question. */
+    question?: string;
+    earlier?: string;
+    /** Remember the fields for `fillCmpPage`, replacing any earlier draft's. */
+    forFilling?: boolean;
+  } = {}
+): Promise<ReadReply> {
+  return send<ReadReply>({ type: 'read', forFilling: false, ...options });
 }
 
 export function fillCmpPage(args: {

@@ -1,5 +1,5 @@
 import { appOrigin } from './config.js';
-import { aircraftOnPage, fillFields, readPage, syncExtFields } from './page.js';
+import { aircraftOnPage, fillFields, findRows, readPage, syncExtFields } from './page.js';
 
 const MIN_WIDTH = 380;
 
@@ -15,7 +15,8 @@ chrome.action.onClicked.addListener(async (tab) => {
   // Clicking the button is what lets us read this tab, and only this tab.
   // AeroGap's own tab is not a maintenance page, so it never takes the place of one.
   const url = tab.url ?? '';
-  if (/^https?:/.test(url) && new URL(url).origin !== (await appOrigin())) await remember({ cmpTabId: tab.id });
+  if (/^https?:/.test(url) && new URL(url).origin !== (await appOrigin()))
+    await remember({ cmpTabId: tab.id });
   const { windowId } = await session();
   if (windowId !== undefined) {
     try {
@@ -132,9 +133,17 @@ async function handle(message, sender) {
   }
 
   if (message?.type === 'read') {
-    const snapshotId = crypto.randomUUID();
+    // Older versions of the site do not say, and expect to be able to fill.
+    const snapshotId = message.forFilling !== false ? crypto.randomUUID() : '';
     const frames = (await inPage(readPage, [snapshotId])).filter((f) => f.result);
     const tab = await chrome.tabs.get(cmpTabId);
+    // Lists are read only to answer a question, and only the rows that bear on it.
+    const question = String(message.question ?? '').slice(0, 2000);
+    const lists = question
+      ? (await inPage(findRows, [question, String(message.earlier ?? '').slice(0, 2000)]))
+          .map((f) => f.result)
+          .filter(Boolean)
+      : [];
     return {
       ok: true,
       page: {
@@ -152,6 +161,8 @@ async function handle(message, sender) {
           )
           .slice(0, 80),
         details: frames.flatMap((f) => f.result.details).slice(0, 80),
+        rows: lists.flatMap((l) => l.rows).slice(0, 60),
+        rowsTotal: lists.reduce((n, l) => n + l.total, 0),
       },
     };
   }
