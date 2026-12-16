@@ -209,6 +209,7 @@ export const remove = mutation({
       "rosterRequirementTypes",
       "rosterPersonnel",
       "rosterAssignments",
+      "shopApps",
     ] as const;
 
     for (const table of tables) {

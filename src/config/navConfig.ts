@@ -25,6 +25,7 @@ import {
   FiEdit3,
   FiTool,
   FiSend,
+  FiMessageSquare,
 } from 'react-icons/fi';
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from './featureKeys';
 
@@ -50,7 +51,8 @@ export type NavIconKey =
   | 'camera'
   | 'edit'
   | 'tool'
-  | 'send';
+  | 'send'
+  | 'message';
 
 const NAV_ICONS: Record<NavIconKey, IconType> = {
   home: FiHome,
@@ -73,6 +75,7 @@ const NAV_ICONS: Record<NavIconKey, IconType> = {
   edit: FiEdit3,
   tool: FiTool,
   send: FiSend,
+  message: FiMessageSquare,
 };
 
 export function resolveNavIcon(key: NavIconKey): IconType {
@@ -141,17 +144,17 @@ export type NavFlags = {
 };
 
 export const NAV_GROUPS: NavGroupDef[] = [
-  { id: 'audit', label: 'Audit', icon: 'clipboard', showWorkflowHints: true },
-  { id: 'documents', label: 'Documents', icon: 'folder' },
   { id: 'operations', label: 'Operations', icon: 'calendar' },
+  { id: 'documents', label: 'Documents', icon: 'folder' },
+  { id: 'audit', label: 'Audit', icon: 'clipboard', showWorkflowHints: true },
   { id: 'tools', label: 'Tools', icon: 'tool' },
 ];
 
-/** First visit: Audit open; Tools stay collapsed. */
+/** First visit: Operations open; the rest stay collapsed until needed. */
 export const DEFAULT_OPEN_GROUPS: Record<NavGroupId, boolean> = {
-  audit: true,
+  audit: false,
   documents: false,
-  operations: false,
+  operations: true,
   tools: false,
 };
 
@@ -162,9 +165,20 @@ export const NAV_ITEMS: NavItemDef[] = [
     label: 'Home',
     path: '/splash',
     icon: 'home',
-    keywords: ['dashboard', 'start', 'ask'],
-    description: 'Ask an Expert and get started',
-    showInSidebar: false,
+    keywords: ['dashboard', 'start', 'today', 'software', 'launch'],
+    description: 'Your software, aircraft in work and what is due',
+    primary: true,
+    showInSearch: true,
+    showInSplash: false,
+  },
+  {
+    id: 'ask',
+    label: 'Ask an Expert',
+    path: '/ask',
+    icon: 'message',
+    keywords: ['ask', 'chat', 'question', 'expert'],
+    description: 'Answers from your manuals and records',
+    primary: true,
     showInSearch: true,
     showInSplash: false,
   },

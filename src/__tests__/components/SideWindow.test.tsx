@@ -38,6 +38,7 @@ vi.mock('../../components/ask/AskPanel', () => ({
 vi.mock('../../components/cmp/FillIn', () => ({ default: () => null }));
 vi.mock('../../components/cmp/SquawkList', () => ({ default: () => null }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark' }) }));
+vi.mock('../../hooks/useIdleLogout', () => ({ recordActivity: () => {} }));
 vi.mock('../../hooks/useConvexData', () => ({ useIsFeatureEnabled: () => true }));
 vi.mock('../../store/appStore', () => ({
   useAppStore: (pick: (s: object) => unknown) => pick({ activeProjectId: 'p1' }),

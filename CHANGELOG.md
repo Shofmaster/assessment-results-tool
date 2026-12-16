@@ -16,6 +16,26 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-16 — Shop home screen
+
+### Summary
+
+- **Home** (`/splash`) is now the shop's day: its software, aircraft with open
+  squawks, what is coming due, open issues and a question box. Ask an Expert
+  moved to `/ask`.
+- **Your software** (`shopApps` table) is a list per company of the systems it
+  uses, managed by admins and managers. Addresses only, never sign-ins.
+- **Extension 0.4.0** opens that software with the side window beside it, and
+  keeps AeroGap signed in while someone is working in it. Adds the `idle`
+  permission and a script on AeroGap's own pages.
+- The menu leads with daily work; Audit starts collapsed.
+- **Fixed:** a question sent to Ask from another page was overwritten by the
+  saved draft. Shared dialogs were unreadable in light mode.
+
+**Deploy:** push Convex before the web app (new table and functions).
+
+---
+
 ## 2026-12-16 — Desktop and self-host 0.6.11: security fixes, Ask with Camera
 
 **Branch:** `release/0.6.11`

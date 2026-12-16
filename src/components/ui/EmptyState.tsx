@@ -34,7 +34,7 @@ export function EmptyState({
         </div>
       ) : null}
       <div className="max-w-sm">
-        <p className="text-sm font-medium text-white/85">{title}</p>
+        <p className="text-sm font-medium text-white/80">{title}</p>
         {hint ? <p className="mt-1 text-xs text-white/70">{hint}</p> : null}
       </div>
       {action ? <div className="mt-1">{action}</div> : null}

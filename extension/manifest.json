@@ -1,11 +1,18 @@
 {
   "manifest_version": 3,
   "name": "AeroGap side window",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Opens AeroGap beside your maintenance software. Reads the page and fills in entries you approve. Never saves or signs.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "idle", "scripting", "storage"],
   "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.aerogaptechnologies.com/*", "http://localhost/*"],
+      "js": ["announce.js"],
+      "run_at": "document_start"
+    }
+  ],
   "action": { "default_title": "Open AeroGap beside this page" },
   "options_ui": { "page": "options.html" },
   "externally_connectable": {
