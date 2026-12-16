@@ -19,6 +19,8 @@ import { resolveExtractedTextForConvexDoc, hasExtractedTextContent, makeSourceRe
 import { readSourceFile, SourceUnavailableError } from '../services/documentSourceResolver';
 import { isLocalReferenceCategory } from '../constants/localReference';
 import { getConvexErrorMessage } from '../utils/convexError';
+import { printHtml } from '../utils/printHtml';
+import { buildChapterPrintHtml } from '../utils/publicationPrint';
 import { Button, GlassCard, Badge, Select } from './ui';
 import PublicationScopeEditor from './library/PublicationScopeEditor';
 import { toast } from 'sonner';
@@ -213,40 +215,16 @@ export default function TechnicalPublicationViewer() {
     setIsPreparingChapterOutput(true);
     try {
       const chapterText = await getSelectedChapterText();
-      const printWindow = window.open('', '_blank', 'noopener,noreferrer,width=900,height=1100');
-      if (!printWindow) {
-        throw new Error('Unable to open print window. Please allow pop-ups.');
-      }
-      const escapedText = chapterText
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      const html = `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${pub.title} - ATA ${selected.ataChapter}</title>
-    <style>
-      body { font-family: Arial, sans-serif; margin: 24px; color: #111827; }
-      h1 { font-size: 18px; margin: 0 0 4px; }
-      h2 { font-size: 14px; margin: 0 0 16px; color: #374151; font-weight: 600; }
-      .meta { margin-bottom: 16px; font-size: 12px; color: #4b5563; }
-      pre { white-space: pre-wrap; font-family: Arial, sans-serif; line-height: 1.45; font-size: 12px; }
-      @media print { body { margin: 12mm; } }
-    </style>
-  </head>
-  <body>
-    <h1>${pub.title}</h1>
-    <h2>ATA ${selected.ataChapter}${selected.ataSection ? `.${selected.ataSection}` : ''} - ${selected.title}</h2>
-    <div class="meta">Pages ${selected.startPage}-${selected.endPage}</div>
-    <pre>${escapedText}</pre>
-  </body>
-</html>`;
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-      printWindow.focus();
-      printWindow.print();
+      await printHtml(
+        buildChapterPrintHtml({
+          publicationTitle: pub.title,
+          ata: `${selected.ataChapter}${selected.ataSection ? `.${selected.ataSection}` : ''}`,
+          title: selected.title,
+          startPage: selected.startPage,
+          endPage: selected.endPage,
+          text: chapterText,
+        })
+      );
     } catch (err: unknown) {
       toast.error(getConvexErrorMessage(err));
     } finally {

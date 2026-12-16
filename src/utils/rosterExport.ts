@@ -20,6 +20,7 @@ import {
   type PlacedOrgNode,
 } from "./orgChartLayout";
 import { csvEscape } from "./dueListCsv";
+import { escapeHtml, printHtml } from "./printHtml";
 
 export type RosterReportingLineExport = {
   _id?: string;
@@ -53,14 +54,6 @@ type OrgChartRenderData = {
   personById: Map<string, RosterPersonRow>;
   getPersonCardColor: (person: RosterPersonRow) => string | undefined;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 function rosterExportBasename(projectName: string): string {
   const slug = (projectName || "roster").replace(/[^\w-]+/g, "_").slice(0, 60);
@@ -285,13 +278,8 @@ export async function downloadOrgChartPng(input: OrgChartExportInput): Promise<v
   }
 }
 
-function openPrintWindow(title: string, bodyHtml: string): void {
-  const printWindow = window.open("", "_blank", "noopener,noreferrer,width=1100,height=900");
-  if (!printWindow) {
-    throw new Error("Popup blocked. Allow popups to print.");
-  }
-  printWindow.document.open();
-  printWindow.document.write(`<!DOCTYPE html>
+function printRosterDocument(title: string, bodyHtml: string): Promise<void> {
+  return printHtml(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
@@ -316,9 +304,6 @@ function openPrintWindow(title: string, bodyHtml: string): void {
 ${bodyHtml}
 </body>
 </html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
 }
 
 function rosterTableRows(
@@ -351,7 +336,7 @@ export function printRosterList(params: {
   personnel: RosterPersonRow[];
   reportingLines: RosterReportingLineExport[];
   peopleById: Map<string, RosterPersonRow>;
-}): void {
+}): Promise<void> {
   const { projectName, viewMode, personnel, reportingLines, peopleById } = params;
   const title = `${projectName || "Personnel"} roster`;
   const meta = `Exported ${new Date().toLocaleString()} · ${personnel.length} team member${personnel.length === 1 ? "" : "s"}`;
@@ -368,10 +353,10 @@ export function printRosterList(params: {
     body += `<table>${ROSTER_TABLE_HEAD}<tbody>${rosterTableRows(sorted, reportingLines, peopleById)}</tbody></table>`;
   }
 
-  openPrintWindow(title, body);
+  return printRosterDocument(title, body);
 }
 
-export function printOrgChart(input: OrgChartExportInput): void {
+export function printOrgChart(input: OrgChartExportInput): Promise<void> {
   const svg = buildOrgChartSvg(input);
   const title = `${input.projectName || "Personnel"} org chart`;
   const meta = `Printed ${new Date().toLocaleString()} · ${input.personnel.length} team member${input.personnel.length === 1 ? "" : "s"}`;
@@ -383,5 +368,5 @@ export function printOrgChart(input: OrgChartExportInput): void {
       <span><span class="line"></span> Primary reporting line</span>
       <span><span class="line dashed"></span> Additional supervisor line</span>
     </div>`;
-  openPrintWindow(title, body);
+  return printRosterDocument(title, body);
 }
