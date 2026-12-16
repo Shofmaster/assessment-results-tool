@@ -167,10 +167,10 @@ export default function AircraftDetailPanel({
         >
           <AskPanel
             projectId={projectId}
-            scope={{ tailNumber: aircraft.tailNumber }}
+            scope={{ tailNumber: aircraft.tailNumber, aircraftId: aircraft._id }}
             isDarkMode
             placeholder={`Ask about ${aircraft.tailNumber}… e.g. "when was the last annual?"`}
-            contextLabel={`Scoped to ${aircraft.tailNumber} — answers cite logbook records and company manuals.`}
+            contextLabel={`Scoped to ${aircraft.tailNumber} — answers cite logbook records and company manuals, leaving out manuals linked to other aircraft.`}
             enableRecordTools={isAskRecordToolsEnabled}
           />
         </SettingsCard>

@@ -23,6 +23,12 @@
   ],
   "shortcuts": [
     {
+      "name": "Ask with Camera",
+      "short_name": "Camera",
+      "url": "/scan",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Logbook",
       "url": "/logbook",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]

@@ -6,7 +6,8 @@ import { api } from '../../convex/_generated/api';
 import { useAppStore } from '../store/appStore';
 import { resolveModel } from '../services/llmConfig';
 import { authedJsonHeaders } from '../services/authToken';
-import { searchProjectDocuments, INDEX_META_PAGE_SIZE } from '../services/driveSearchIntegration';
+import { INDEX_META_PAGE_SIZE } from '../services/driveSearchIntegration';
+import { searchForAircraft } from '../services/aircraftDocumentSearch';
 import {
   applyBillingEnforcement,
   intersectEnabledLists,
@@ -1912,20 +1913,6 @@ export function useResearchDiscrepancy() {
       const aircraft = (aircraftList as any[]).find((a) => a._id === discrepancy.aircraftId);
       if (!aircraft) throw new Error('Aircraft not found for discrepancy');
 
-      // Scope manuals to this aircraft (listByAircraft already includes fleet-wide pubs).
-      let scopedDocIds: string[];
-      try {
-        const pubs = (await convex.query(api.technicalPublications.listByAircraft, {
-          projectId: discrepancy.projectId,
-          aircraftId: discrepancy.aircraftId,
-        })) as Array<{ documentId: string }>;
-        scopedDocIds = pubs.map((p) => p.documentId);
-      } catch {
-        // If the project isn't attached to a company, listByAircraft returns []; just
-        // fall back to the project-wide search (no documentIds filter).
-        scopedDocIds = [];
-      }
-
       const searchQuery = [
         discrepancy.description,
         discrepancy.ataChapter,
@@ -1937,11 +1924,19 @@ export function useResearchDiscrepancy() {
         .filter(Boolean)
         .join(' ');
 
-      const searchResult = (await searchProjectDocuments(convex, {
+      // Manuals for this aircraft, including fleet-wide ones. With none on file the
+      // search covers the project minus other aircraft's manuals. If scoping fails,
+      // so does this: a wider search could return another aircraft's data.
+      const pubs = (await convex.query(api.technicalPublications.listByAircraft, {
+        projectId: discrepancy.projectId,
+        aircraftId: discrepancy.aircraftId,
+      })) as Array<{ documentId: string }>;
+      const scopedDocIds = pubs.length > 0 ? pubs.map((p) => p.documentId) : undefined;
+      const searchResult = (await searchForAircraft(convex, String(discrepancy.aircraftId), {
         projectId: String(discrepancy.projectId),
         query: searchQuery,
-        documentIds: scopedDocIds.length > 0 ? (scopedDocIds as string[]) : undefined,
-        driveDocumentIds: scopedDocIds.length > 0 ? (scopedDocIds as string[]) : undefined,
+        documentIds: scopedDocIds,
+        driveDocumentIds: scopedDocIds,
         topK: RESEARCH_SEARCH_TOP_K,
       })) as {
         chunks: Array<{

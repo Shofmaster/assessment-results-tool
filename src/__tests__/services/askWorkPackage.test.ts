@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coerceAskWorkPackage, expandFullAnswerQuery, workPackageToMarkdown } from '../../services/askWorkPackage';
+import { coerceAskWorkPackage, expandFullAnswerQuery, workPackageToMarkdown, workPackageToWriteUp } from '../../services/askWorkPackage';
 import { ASK_STEP_CITATION_RULE } from '../../utils/askSpecGrounding';
 import type { AskChunkSource } from '../../types/askSources';
 
@@ -97,5 +97,28 @@ describe('workPackageToMarkdown', () => {
     expect(md).toContain('## MEL');
     expect(md).toContain('1. Check CB [S1]');
     expect(md).toContain('Work performed');
+  });
+});
+
+describe('workPackageToWriteUp', () => {
+  it('names the manual for each step and never claims work was done', () => {
+    const sources = [chunk('S1', 'check filter', 'G650 AMM (Rev 42)')];
+    const text = workPackageToWriteUp(
+      coerceAskWorkPackage(
+        {
+          troubleshootingSteps: [{ text: 'Check the filter.', refTags: ['S1'] }, { text: 'Look for leaks.', refTags: [] }],
+          exampleLogEntries: {
+            discrepancyWriteUp: 'HYD PRESS LOW',
+            workPerformed: 'Replaced pump',
+            returnToServiceStatement: 'Approved for return to service',
+          },
+        },
+        sources,
+      ),
+      sources,
+    );
+    expect(text).toContain('1. Check the filter. [G650 AMM (Rev 42)]');
+    expect(text).toContain('2. Look for leaks. [no manual reference]');
+    expect(text).not.toMatch(/Replaced pump|return to service/i);
   });
 });
