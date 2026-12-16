@@ -50,6 +50,7 @@ to this version.
 - Existing installs keep their sign-in, linked folder and data.
 - The installed desktop program is about 90 MB larger on disk.
 - No backend functions changed since 0.6.11.
+- Build tooling: `vite` 8.3.8, for an advisory about exposed dev servers.
 
 ### Known limits
 
