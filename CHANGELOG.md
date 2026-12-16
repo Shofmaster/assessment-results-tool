@@ -16,6 +16,38 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-15 — Desktop and self-host 0.6.11: security fixes
+
+**Branch:** `release/0.6.11`
+
+**Update every self-hosted server and desktop install.** It matters most for a
+server shared by more than one company. The hosted app already has these fixes.
+
+### Summary
+
+- **Company separation** (PR #35). The backend now checks that every record id
+  in a request (aircraft, manual revisions, documents, stored files, profiles)
+  belongs to the same project or company as the request. Adds six storage
+  indexes. No data migration is needed.
+- **Manual Writer** suggests previously approved sections from the same company
+  only.
+- **Bug fixes from the 0.6.10 sweep**, listed in the next entry, ship in this
+  version.
+- **Self-host packages**: `convex` 1.51.2, plus `undici`, `ws`, `proxy-addr`,
+  `body-parser`, `qs` and `source-map-js` within their ranges. `npm audit` in
+  `selfhost/` reports no advisories.
+- **Node 22** (22.24.0) replaces Node 20 in the Windows installer and the Docker
+  image. Node 20 no longer gets updates, and the new Convex CLI, which setup
+  runs on every install and upgrade, refuses to start on it.
+- **App packages**: `convex` 1.51.2, `react-router` 8.5.4, `dompurify` 3.5.1.
+
+### Known limits
+
+- The desktop window still runs Electron 33, which has open advisories. That
+  upgrade is separate work.
+
+---
+
 ## 2026-11-09 — Fixes from the 0.6.10 clean-install sweep
 
 ### Summary
