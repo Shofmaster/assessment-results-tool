@@ -25,7 +25,7 @@ git reset --hard <commit-hash>
   moved to `/ask`.
 - **Your software** (`shopApps` table) is a list per company of the systems it
   uses, managed by admins and managers. Addresses only, never sign-ins.
-- **Extension 0.2.0** opens that software with the side window beside it, and
+- **Extension 0.4.0** opens that software with the side window beside it, and
   keeps AeroGap signed in while someone is working in it. Adds the `idle`
   permission and a script on AeroGap's own pages.
 - The menu leads with daily work; Audit starts collapsed.

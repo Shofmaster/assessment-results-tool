@@ -11,7 +11,7 @@
  * (`details`: status, record number, pick lists), and any text the person has highlighted.
  * Never the page as a whole: these systems show manual excerpts that their terms
  * do not allow to be passed on, and what is returned here goes to an AI provider.
- * Remembers the fields for `fillFields`.
+ * Given an id, remembers the fields for `fillFields`.
  */
 export function readPage(snapshotId) {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SELECT', 'TEXTAREA']);
@@ -138,7 +138,8 @@ export function readPage(snapshotId) {
     });
   }
 
-  window.__aerogapSnapshot = { id: snapshotId, href: location.href, elements };
+  // Reading to answer a question must not spoil a draft waiting to be filled in.
+  if (snapshotId) window.__aerogapSnapshot = { id: snapshotId, href: location.href, elements };
   return {
     selection: String(window.getSelection() ?? '')
       .trim()
@@ -146,6 +147,102 @@ export function readPage(snapshotId) {
     fields,
     details,
   };
+}
+
+/**
+ * Rows of the lists on the page (due lists, work orders, squawks) that bear on a
+ * question, closest match first. Only short cells count, so manual text shown in a
+ * table stays on the page, and columns naming who signed or inspected are left out.
+ */
+export function findRows(question, earlier) {
+  const MAX_ROWS = 60;
+  const MAX_CHARS = 9000;
+  const MAX_CELL = 250;
+  const PEOPLE =
+    /\b(sign(ed|ature|-?off)?|initials?|certif\w*|cert|licen[sc]e|inspect(or|ed)|approved|technician|mechanic|performed by|completed by|closed by|entered by|employee|password|ssn)\b/i;
+  const COMMON = new Set(
+    'the and for are was this that what when where which who how does did has have with from any all its due next task item work order squawk show tell about there page list open'.split(
+      ' '
+    )
+  );
+  const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const visible = (el) =>
+    (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })) &&
+    el.getBoundingClientRect().right + window.scrollX >= 0;
+  const words = (s) => [
+    ...new Set(
+      (s || '')
+        .toLowerCase()
+        .split(/[^a-z0-9/-]+/)
+        .map((w) => w.replace(/^[-/]+|[-/]+$/g, ''))
+        .filter((w) => w.length > 2 && !COMMON.has(w))
+        // So "discrepancies" finds "Discrepancy".
+        .map((w) => (/\d/.test(w) ? w : w.replace(/(ies|y|s)$/, '')))
+    ),
+  ];
+  const asked = words(question);
+  const before = words(earlier);
+  // A task, record or part number names one thing; only rows showing it are wanted.
+  const numbers = asked.filter((w) => /\d/.test(w) && w.length >= 4);
+
+  const overdue = /\b(overdue|past due|late|expired)\b/i.test(question);
+  const due = overdue || /\b(due|remain\w*|coming up|expir\w*)\b/i.test(question);
+
+  const found = [];
+  const taken = new Set();
+  for (const tr of document.querySelectorAll('tr')) {
+    if (!visible(tr) || tr.querySelector('textarea, select, input:not([type=checkbox])')) continue;
+    // MyCMP puts a one-row table inside some cells. A cell holding more than that is page layout.
+    if (taken.has(tr.parentElement.closest('tr'))) continue;
+    if ([...tr.children].some((td) => td.querySelectorAll('tr').length > 1)) continue;
+    const grid = tr.closest('.x-grid3, .x-grid, [role=grid]');
+    const table = tr.closest('table');
+    // ExtJS keeps a list's headings and each of its rows in tables of their own.
+    const heads = [
+      ...(grid?.querySelectorAll('.x-grid3-hd-inner, .x-column-header, [role=columnheader]') ?? []),
+    ];
+    if (!heads.length) heads.push(...(table.querySelector('tr:has(> th)')?.children ?? []));
+    if (tr.querySelector('th, .x-grid3-hd-inner')) continue;
+    const all = [...tr.children];
+    const cells = all
+      .map((td, i) => {
+        // The heading only counts when every column has one, or it could label the wrong cell.
+        const head = heads.length === all.length ? clean(heads[i].textContent) : '';
+        return { head, text: visible(td) ? clean(td.textContent) : '' };
+      })
+      .filter(({ head, text }) => text && text.length <= MAX_CELL && !PEOPLE.test(head));
+    const text = cells.map((c) => (c.head ? `${c.head}: ${c.text}` : c.text)).join(' | ');
+    if (cells.length < 2 || !/[a-z]{3}/i.test(text)) continue;
+    taken.add(tr);
+    const title = '.x-panel-header-text, .x-title-text';
+    const name = clean(
+      tr.closest(`.x-panel:has(${title})`)?.querySelector(title)?.textContent ??
+        table.caption?.textContent
+    ).slice(0, 60);
+    const row = name ? `[${name}] ${text}` : text;
+    const low = row.toLowerCase();
+    const left = cells.find((c) => /remain|due/i.test(c.head))?.text;
+    const score =
+      asked.filter((w) => low.includes(w)).length * 10 +
+      before.filter((w) => low.includes(w)).length +
+      // A real list has headings; a calendar or a menu mostly does not.
+      (cells.some((c) => c.head) ? 5 : 0) +
+      (due && left ? 5 : 0) +
+      (overdue && /^-\s*\d/.test(left ?? '') ? 20 : 0);
+    found.push({ row, low, score });
+  }
+
+  const exact = numbers.length ? found.filter((r) => numbers.some((n) => r.low.includes(n))) : [];
+  const wanted = exact.length ? exact : [...found].sort((a, b) => b.score - a.score);
+  const rows = [];
+  let size = 0;
+  for (const { row } of wanted) {
+    if (rows.length >= MAX_ROWS || size + row.length > MAX_CHARS) break;
+    if (rows.includes(row)) continue;
+    rows.push(row);
+    size += row.length;
+  }
+  return { rows, total: found.length };
 }
 
 /**
