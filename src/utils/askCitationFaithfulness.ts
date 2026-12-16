@@ -88,6 +88,7 @@ export type FaithfulnessResult = {
 
 function sourceExcerpt(source: AskSource): string {
   if (source.kind === 'chunk') return source.excerpt || '';
+  if (source.kind === 'page') return source.text;
   if (source.kind === 'document') return `${source.docName} ${source.category}`;
   if (source.kind === 'record') return source.label;
   return '';
@@ -144,7 +145,8 @@ export function applyCitationFaithfulness(
     const tag = `S${match[1]}`;
     const source = byTag.get(tag);
     if (!source) continue;
-    if (source.kind === 'record') continue; // structured — trust the tool row
+    // Structured rows and short forms: overlap scoring says nothing useful about them.
+    if (source.kind === 'record' || source.kind === 'page') continue;
     const listClaim = listItemClaimWindow(answer, match.index);
     const claim = listClaim ?? claimWindowBeforeTag(answer, match.index);
     const excerpt = sourceExcerpt(source);

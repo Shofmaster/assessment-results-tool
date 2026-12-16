@@ -4,7 +4,8 @@ A Chrome or Edge extension that opens AeroGap in a movable window, about a quart
 
 ## What it can do
 
-- Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you tap **Read page** or **Draft entries**.
+- Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you ask a question or tap **Read page** or **Draft entries**.
+- Answer questions about the open work order or squawk. Short values it may not change, such as status, record number and pick lists, are read for this too.
 - Type values you have reviewed into ordinary fields.
 - Open software from AeroGap's home screen with the side window beside it. A second click goes back to the same tab.
 - Tell AeroGap you are still working while the maintenance page is in front and the computer is in use, so you are not signed out after two hours.

@@ -26,6 +26,18 @@ describe('reading the maintenance page', () => {
     expect(labels()).toEqual(['Discrepancy', 'ATA']);
   });
 
+  it('reads status and locked values for questions, but never names, passwords or long locked text', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<label>Closed by <input readonly value="J Smith"></label><label>Task text <textarea readonly>AMM excerpt</textarea></label>`
+    );
+    const { details } = readPage('s1') as { details: Array<{ label: string; value: string }> };
+    expect(details).toEqual([
+      { label: 'Work order status', value: 'Open' },
+      { label: 'Part on hand', value: '1' },
+    ]);
+  });
+
   it('returns page text only when it is highlighted', () => {
     document.body.insertAdjacentHTML('beforeend', '<p id="m">AMM excerpt</p><p id="q">HYD PRESS LOW</p>');
     window.getSelection()?.removeAllRanges();

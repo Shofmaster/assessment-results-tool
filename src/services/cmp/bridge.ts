@@ -20,6 +20,8 @@ export interface CmpPage {
   /** Only what the mechanic highlighted. The rest of the page is never sent. */
   selection: string;
   fields: CmpField[];
+  /** Short values that may be read but not filled. Absent from older extensions. */
+  details?: Array<{ label: string; value: string }>;
 }
 
 export interface FillItem {
@@ -89,7 +91,8 @@ export function pageText(page: CmpPage): string {
   const filled = page.fields
     .filter((f) => f.value.trim())
     .map((f) => `${f.label}: ${f.options?.find((o) => o.value === f.value)?.label ?? f.value}`);
-  return [page.selection, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+  const details = (page.details ?? []).map((d) => `${d.label}: ${d.value}`);
+  return [page.selection, ...details, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
 }
 
 export function readCmpPage(): Promise<ReadReply> {

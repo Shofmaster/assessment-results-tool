@@ -7,7 +7,8 @@
  */
 
 /**
- * The fields that may be filled, plus any text the person has highlighted.
+ * The fields that may be filled, the short form values that may only be read
+ * (`details`: status, record number, pick lists), and any text the person has highlighted.
  * Never the page as a whole: these systems show manual excerpts that their terms
  * do not allow to be passed on, and what is returned here goes to an AI provider.
  * Remembers the fields for `fillFields`.
@@ -16,7 +17,9 @@ export function readPage(snapshotId) {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SELECT', 'TEXTAREA']);
   // Signing, certifying and closing stay with the mechanic, so these are never offered.
   const OFF_LIMITS =
-    /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|status|disposition|technician|c\/w|cw|compl(ied|iance)|social security|ssn|card number|cvv)\b/i;
+    /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|technician|c\/w|cw|compl(ied|iance)|social security|ssn|card number|cvv)\b/i;
+  // Worth knowing, but closing an item is the mechanic's to do.
+  const READ_ONLY = /\b(status|disposition)\b/i;
   // The record's own number. Changing it would detach the entry from its record.
   const RECORD_NUMBER =
     /\b(disc(repancy)?|squawk|w(ork)? ?o(rder)?)\b\.? ?(#|(no|nbr|num|number)\b)/i;
@@ -82,6 +85,7 @@ export function readPage(snapshotId) {
   };
 
   const fields = [];
+  const details = [];
   const elements = new Map();
   for (const el of document.querySelectorAll('input, textarea, select')) {
     const type =
@@ -89,26 +93,40 @@ export function readPage(snapshotId) {
         ? (el.getAttribute('type') || '').toLowerCase()
         : el.tagName.toLowerCase();
     if (el.tagName === 'INPUT' && !FILLABLE_INPUTS.has(type)) continue;
-    if (el.disabled || el.readOnly || !visible(el)) continue;
+    if (!visible(el)) continue;
     const label = labelOf(el);
     const names = [label, el.name, el.id, el.title, el.placeholder, el.autocomplete]
       .join(' ')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/[_.:[\]]+/g, ' ');
-    if (!label || OFF_LIMITS.test(names) || RECORD_NUMBER.test(names)) continue;
+    if (!label || OFF_LIMITS.test(names)) continue;
     // ExtJS pick lists and calendars hold a code behind the text, so typing is not choosing.
     const trigger = el.parentElement?.querySelector(
       ':scope > .x-form-trigger, :scope > span > .x-form-trigger'
     );
-    if (trigger && visible(trigger)) continue;
+    // ExtJS shows its hint text as the value of an empty field.
+    const value = el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000);
+    if (
+      el.disabled ||
+      el.readOnly ||
+      READ_ONLY.test(names) ||
+      RECORD_NUMBER.test(names) ||
+      (trigger && visible(trigger))
+    ) {
+      // Long locked text is often a manual excerpt, which must stay on the page.
+      const shown = clean(type === 'select' ? el.selectedOptions[0]?.text : value);
+      if (type !== 'textarea' && shown && shown.length <= 200 && details.length < 60)
+        details.push({ label, value: shown });
+      continue;
+    }
+    if (fields.length >= 80) continue;
     const ref = String(fields.length);
     elements.set(ref, el);
     fields.push({
       ref,
       label,
       type: type || 'text',
-      // ExtJS shows its hint text as the value of an empty field.
-      value: el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000),
+      value,
       ...(el.maxLength > 0 ? { maxLength: el.maxLength } : {}),
       ...(type === 'select'
         ? {
@@ -118,7 +136,6 @@ export function readPage(snapshotId) {
           }
         : {}),
     });
-    if (fields.length >= 80) break;
   }
 
   window.__aerogapSnapshot = { id: snapshotId, href: location.href, elements };
@@ -127,6 +144,7 @@ export function readPage(snapshotId) {
       .trim()
       .slice(0, 6000),
     fields,
+    details,
   };
 }
 
