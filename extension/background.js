@@ -1,5 +1,5 @@
 import { appOrigin } from './config.js';
-import { aircraftOnPage, fillFields, readPage } from './page.js';
+import { aircraftOnPage, fillFields, readPage, syncExtFields } from './page.js';
 
 const MIN_WIDTH = 380;
 
@@ -112,7 +112,7 @@ async function handle(message, sender) {
     return { ok: false, error: 'refused' };
   if (cmpTabId === undefined) return { ok: false, error: 'no-page' };
 
-  const inPage = (func, args, frameId) =>
+  const inPage = (func, args, frameId, world = 'ISOLATED') =>
     chrome.scripting.executeScript({
       target:
         frameId === undefined
@@ -120,6 +120,7 @@ async function handle(message, sender) {
           : { tabId: cmpTabId, frameIds: [frameId] },
       func,
       args,
+      world,
     });
   try {
     await inPage(() => true, [], 0);
@@ -175,7 +176,18 @@ async function handle(message, sender) {
     const results = [];
     for (const [frameId, list] of byFrame) {
       const [frame] = await inPage(fillFields, [snapshotId, list], frameId);
-      results.push(...(frame.result ?? []).map((r) => ({ ...r, ref: `${frameId}:${r.ref}` })));
+      const filled = frame.result ?? [];
+      const ids = filled.filter((r) => r.ok && r.id).map((r) => r.id);
+      const [synced] = await inPage(syncExtFields, [ids], frameId, 'MAIN');
+      const stale = new Set(synced.result ?? ids);
+      results.push(
+        ...filled.map(({ ref, ok, reason, id }) => ({
+          ref: `${frameId}:${ref}`,
+          ...(ok && stale.has(id)
+            ? { ok: false, reason: 'The page may not save this. Retype it by hand.' }
+            : { ok, reason }),
+        }))
+      );
     }
     return { ok: true, results };
   }

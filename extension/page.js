@@ -17,6 +17,11 @@ export function readPage(snapshotId) {
   // Signing, certifying and closing stay with the mechanic, so these are never offered.
   const OFF_LIMITS =
     /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|status|disposition|technician|c\/w|cw|compl(ied|iance)|social security|ssn|card number|cvv)\b/i;
+  // The record's own number. Changing it would detach the entry from its record.
+  const RECORD_NUMBER =
+    /\b(disc(repancy)?|squawk|w(ork)? ?o(rder)?)\b\.? ?(#|(no|nbr|num|number)\b)/i;
+  // Ids made up by the page's toolkit say nothing about what a field is for.
+  const GENERATED = /^(ext-|x-|ctl\d)/i;
   const FILLABLE_INPUTS = new Set([
     'text',
     'search',
@@ -26,8 +31,10 @@ export function readPage(snapshotId) {
     'time',
     '',
   ]);
+  // Some systems hide other tabs by parking them far off the left edge.
   const visible = (el) =>
-    el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true;
+    (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })) &&
+    el.getBoundingClientRect().right + window.scrollX >= 0;
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
   const textOf = (el) => {
@@ -50,7 +57,15 @@ export function readPage(snapshotId) {
       .split(/\s+/)
       .map((id) => id && document.getElementById(id)?.textContent)
       .join(' ');
-    const labels = [...(el.labels || [])].map((l) => textOf(l)).join(' ');
+    const labels = [...(el.labels || [])]
+      .map((l) => {
+        // "Description (Find Matching Description)": the link is not part of the name.
+        const links = [...l.querySelectorAll('a')].map((a) => clean(a.textContent)).filter(Boolean);
+        return links
+          .reduce((text, link) => text.replace(link, ''), clean(textOf(l)))
+          .replace(/\(\s*\)/g, '');
+      })
+      .join(' ');
     // Older systems lay forms out as tables, with the label in the cell before.
     const beside = el.closest('td, dd')?.previousElementSibling;
     return clean(
@@ -60,9 +75,10 @@ export function readPage(snapshotId) {
         textOf(beside) ||
         el.placeholder ||
         el.title ||
-        el.name ||
-        el.id
-    ).slice(0, 120);
+        [el.name, el.id].find((name) => name && !GENERATED.test(name))
+    )
+      .replace(/\s*:$/, '')
+      .slice(0, 120);
   };
 
   const fields = [];
@@ -79,14 +95,20 @@ export function readPage(snapshotId) {
       .join(' ')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/[_.:[\]]+/g, ' ');
-    if (OFF_LIMITS.test(names)) continue;
+    if (!label || OFF_LIMITS.test(names) || RECORD_NUMBER.test(names)) continue;
+    // ExtJS pick lists and calendars hold a code behind the text, so typing is not choosing.
+    const trigger = el.parentElement?.querySelector(
+      ':scope > .x-form-trigger, :scope > span > .x-form-trigger'
+    );
+    if (trigger && visible(trigger)) continue;
     const ref = String(fields.length);
     elements.set(ref, el);
     fields.push({
       ref,
-      label: label || 'Unnamed field',
+      label,
       type: type || 'text',
-      value: el.value.slice(0, 2000),
+      // ExtJS shows its hint text as the value of an empty field.
+      value: el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000),
       ...(el.maxLength > 0 ? { maxLength: el.maxLength } : {}),
       ...(type === 'select'
         ? {
@@ -110,7 +132,7 @@ export function readPage(snapshotId) {
 
 /**
  * Which aircraft the page is about. `labelled` comes from a "Reg #" or "Tail"
- * label and names the open record; `seen` is every known tail showing anywhere,
+ * label, or a CAMP discrepancy number, and names the open record; `seen` is every known tail showing anywhere,
  * which in some systems is a menu of the whole fleet.
  */
 export function aircraftOnPage(tails) {
@@ -122,6 +144,8 @@ export function aircraftOnPage(tails) {
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA'].includes(node.tagName)) return;
       if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true })) return;
+      const box = node.getBoundingClientRect();
+      if (box.width && box.right + window.scrollX < 0) return; // parked off screen
       // A fleet dropdown lists every aircraft; only the one picked counts.
       if (node.tagName === 'SELECT') parts.push(node.selectedOptions[0]?.text ?? '');
       else if (node.tagName === 'INPUT') {
@@ -138,6 +162,12 @@ export function aircraftOnPage(tails) {
   for (const [, tail, serial = ''] of text.matchAll(LABEL)) {
     // A registration has a digit or a hyphen; "REGISTRATION EXPIRES" does not.
     if (/[\d-]/.test(tail)) labelled.push({ tail, serial });
+  }
+  // CAMP numbers a discrepancy with its tail and date: N123AB-261202-2.
+  const RECORD =
+    /(?:^|\n)([A-Z0-9][A-Z0-9-]{1,9}?)-\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-\d{1,3}(?=\s|$)/g;
+  for (const [, tail] of text.matchAll(RECORD)) {
+    if (/[A-Z]/.test(tail) && /[\d-]/.test(tail)) labelled.push({ tail, serial: '' });
   }
   const seen = tails.filter((tail) => {
     const chars = tail.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -158,15 +188,37 @@ export function fillFields(snapshotId, items) {
       return { ref, ok: false, reason: 'The page changed.' };
     }
     if (el.disabled || el.readOnly) return { ref, ok: false, reason: 'The field is locked.' };
-    if (el.value.slice(0, 2000) !== expect)
-      return { ref, ok: false, reason: 'Someone edited this field.' };
+    const current = el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000);
+    if (current !== expect) return { ref, ok: false, reason: 'Someone edited this field.' };
     // The native setter, so pages built with React and similar notice the change.
     const proto = Object.getPrototypeOf(el);
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     return el.value.replace(/\r\n/g, '\n') === value.replace(/\r\n/g, '\n')
-      ? { ref, ok: true }
+      ? { ref, ok: true, id: el.id }
       : { ref, ok: false, reason: 'The page did not accept this value.' };
+  });
+}
+
+/**
+ * Runs with the page's own scripts. ExtJS fields can keep a saved value apart
+ * from the text on screen, so without this a filled box could save its old text.
+ * Returns the ids of fields that did not take the new text.
+ */
+export function syncExtFields(ids) {
+  const getCmp = window.Ext?.getCmp;
+  if (typeof getCmp !== 'function') return [];
+  return ids.filter((id) => {
+    const field = getCmp.call(window.Ext, id);
+    const el = document.getElementById(id);
+    if (!el || typeof field?.setValue !== 'function') return false;
+    const text = el.value;
+    try {
+      field.setValue(text);
+      return el.value !== text || String(field.getValue() ?? '') !== text;
+    } catch {
+      return true;
+    }
   });
 }

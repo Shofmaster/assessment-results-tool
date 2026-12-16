@@ -23,5 +23,6 @@ It has no standing access to any site. Clicking the button grants that one tab, 
 - The form's contents and highlighted text are sent to the AI provider. The rest of the page never leaves the browser.
 - Do not highlight manual, service bulletin or parts catalogue text. CAMP's terms (Article II, item 10, read December 2026) do not allow excerpts shown in CAMP to be passed to a third party. Use the manuals linked in AeroGap instead.
 - Get your maintenance vendor's agreement before using it on live records.
+- In MyCMP (CAMP), open a record with **Action > Edit Discrepancy** first. ATA, category and other pick lists stay with you.
 - Rich-text editors, checkboxes and frames from another site are not filled.
 - Self-hosted AeroGap addresses must be added to `externally_connectable` in `manifest.json` and to `config.js`.

@@ -87,6 +87,31 @@ describe('finding whose record is open', () => {
   });
 });
 
+describe('a MyCMP discrepancy form', () => {
+  const FORM = `
+    <label for="ext-comp-1">Discrepancy#</label><input id="ext-comp-1" value="N12AB-261202-2">
+    <label for="ext-comp-2"><b>Description</b> (<a href="#">Find Matching Description</a>)</label><textarea id="ext-comp-2"></textarea>
+    <label for="ext-comp-3">Note</label><textarea id="ext-comp-3" class="x-form-empty-field">Type here</textarea>
+    <input id="ext-comp-4">
+    <label for="ext-comp-5">Reporting Source</label><div><input id="ext-comp-5"><span><img class="x-form-trigger x-form-arrow-trigger"></span></div>`;
+
+  it('offers only named text fields, not the record number or pick lists', () => {
+    document.body.innerHTML = FORM;
+    const { fields } = readPage('s1') as { fields: { label: string; value: string }[] };
+    expect(fields.map((f) => [f.label, f.value])).toEqual([
+      ['Description', ''],
+      ['Note', ''],
+    ]);
+  });
+
+  it('knows the aircraft from the discrepancy number', () => {
+    document.body.innerHTML = `<a>N9876</a>${FORM}`;
+    expect(aircraftOnPage([]).labelled).toEqual([{ tail: 'N12AB', serial: '' }]);
+    document.body.innerHTML = '<p>P/N 2-261202-1</p><p>05-20-00-801</p>';
+    expect(aircraftOnPage([]).labelled).toEqual([]);
+  });
+});
+
 describe('filling in', () => {
   it('fills, tells the page, and never submits or clicks', () => {
     const [d] = read().fields;
@@ -94,7 +119,7 @@ describe('filling in', () => {
     for (const type of ['input', 'change', 'click', 'submit', 'keydown'])
       document.addEventListener(type, (e) => events.push(e.type));
     const submit = vi.spyOn(HTMLFormElement.prototype, 'submit');
-    expect(fillFields('s1', [{ ref: d.ref, value: 'Hyd leak', expect: '' }])).toEqual([{ ref: d.ref, ok: true }]);
+    expect(fillFields('s1', [{ ref: d.ref, value: 'Hyd leak', expect: '' }])).toMatchObject([{ ref: d.ref, ok: true }]);
     expect((document.getElementById('d') as HTMLTextAreaElement).value).toBe('Hyd leak');
     expect(events).toEqual(['input', 'change']);
     expect(submit).not.toHaveBeenCalled();
