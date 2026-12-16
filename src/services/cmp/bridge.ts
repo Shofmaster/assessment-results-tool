@@ -1,0 +1,120 @@
+/**
+ * Talks to the AeroGap browser extension, which can read the maintenance page
+ * beside this window and type approved values into it. It cannot click or save.
+ */
+export interface CmpField {
+  ref: string;
+  label: string;
+  type: string;
+  value: string;
+  maxLength?: number;
+  options?: Array<{ value: string; label: string }>;
+}
+
+export interface CmpPage {
+  snapshotId: string;
+  title: string;
+  host: string;
+  /** The open record's aircraft, when the page labels one. */
+  aircraft: { tail: string; serial: string } | null;
+  /** Only what the mechanic highlighted. The rest of the page is never sent. */
+  selection: string;
+  fields: CmpField[];
+}
+
+export interface FillItem {
+  ref: string;
+  value: string;
+  /** What the field held when it was read; the fill is refused if it changed. */
+  expect: string;
+}
+
+export interface FillResult {
+  ref: string;
+  ok: boolean;
+  reason?: string;
+}
+
+type Failure = {
+  ok: false;
+  error:
+    | 'refused'
+    | 'no-page'
+    | 'no-access'
+    | 'tail-missing'
+    | 'other-tails'
+    | 'failed'
+    | 'unknown'
+    | 'no-extension';
+  tails?: string[];
+};
+
+type ReadReply = { ok: true; page: CmpPage } | Failure;
+type FillReply = { ok: true; results: FillResult[] } | Failure;
+
+type ChromeRuntime = {
+  lastError?: unknown;
+  sendMessage: (id: string, message: unknown, reply: (value: unknown) => void) => void;
+};
+
+const STORAGE_KEY = 'aerogap-side-window-ext';
+
+/** The extension passes its id when it opens the window; signing in can drop it from the address. */
+export function extensionId(): string | null {
+  const given = new URLSearchParams(window.location.search).get('ext');
+  if (given && /^[a-p]{32}$/.test(given)) {
+    window.sessionStorage.setItem(STORAGE_KEY, given);
+    return given;
+  }
+  return window.sessionStorage.getItem(STORAGE_KEY);
+}
+
+function send<T>(message: unknown): Promise<T | Failure> {
+  const runtime = (window as { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime;
+  const id = extensionId();
+  if (!runtime?.sendMessage || !id) return Promise.resolve({ ok: false, error: 'no-extension' });
+  return new Promise((resolve) => {
+    runtime.sendMessage(id, message, (value) => {
+      if (runtime.lastError || !value) resolve({ ok: false, error: 'no-extension' });
+      else resolve(value as T);
+    });
+  });
+}
+
+/** What AI may see of the page: highlighted text and the form, nothing else. */
+export function pageText(page: CmpPage): string {
+  const filled = page.fields
+    .filter((f) => f.value.trim())
+    .map((f) => `${f.label}: ${f.options?.find((o) => o.value === f.value)?.label ?? f.value}`);
+  return [page.selection, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+}
+
+export function readCmpPage(): Promise<ReadReply> {
+  return send<ReadReply>({ type: 'read' });
+}
+
+export function fillCmpPage(args: {
+  snapshotId: string;
+  tail: string;
+  /** Every other aircraft in the project, so a page showing two is caught. */
+  otherTails: string[];
+  confirmedOtherTails: boolean;
+  items: FillItem[];
+}): Promise<FillReply> {
+  return send<FillReply>({ type: 'fill', ...args });
+}
+
+export function explainFailure(failure: Failure, tail = 'this aircraft'): string {
+  switch (failure.error) {
+    case 'no-page':
+    case 'no-access':
+      return 'Go to your maintenance software tab and click the AeroGap button there, so AeroGap may read it.';
+    case 'tail-missing':
+      return `That page is not for ${tail}, so nothing was filled in. Open the record for ${tail} first.`;
+    case 'refused':
+    case 'no-extension':
+      return 'This window is not connected. Close it, then click the AeroGap button in your browser toolbar.';
+    default:
+      return 'Your maintenance page did not respond. Try again.';
+  }
+}

@@ -201,6 +201,38 @@ export const listByAircraft = query({
   },
 });
 
+/**
+ * Documents linked only to aircraft other than this one. Ask and squawk research
+ * drop these, so one tail's question is never answered from another's manual.
+ */
+export const listOtherAircraftDocumentIds = query({
+  args: {
+    projectId: v.id("projects"),
+    aircraftId: v.id("aircraftAssets"),
+  },
+  handler: async (ctx, args): Promise<Id<"documents">[]> => {
+    await requireProjectAccess(ctx, args.projectId);
+    const aircraft = await ctx.db.get(args.aircraftId);
+    if (!aircraft || aircraft.projectId !== args.projectId) {
+      throw new Error("Aircraft not found in this project");
+    }
+    const project = await ctx.db.get(args.projectId);
+    if (!project?.companyId) return [];
+
+    const rows = await ctx.db
+      .query("technicalPublications")
+      .withIndex("by_companyId", (q) => q.eq("companyId", project.companyId!))
+      .collect();
+    const applies = new Set<Id<"documents">>();
+    const others = new Set<Id<"documents">>();
+    for (const r of rows) {
+      const here = publicationAppliesToAircraft(r, args.aircraftId, aircraft.aircraftTypeId);
+      (here ? applies : others).add(r.documentId);
+    }
+    return [...others].filter((id) => !applies.has(id));
+  },
+});
+
 export const create = mutation({
   args: {
     companyId: v.id("companies"),

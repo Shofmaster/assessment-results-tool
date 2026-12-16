@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useUser } from '../auth';
 import { useConvex } from 'convex/react';
-import { useNavigate, useLocation } from 'react-router';
+import { Link, useNavigate, useLocation } from 'react-router';
+import { FiCamera } from 'react-icons/fi';
 import { toast } from 'sonner';
 import { AUDIT_AGENTS } from '../services/auditAgents';
 import type { AuditAgent } from '../types/auditSimulation';
@@ -1874,6 +1875,16 @@ export default function SplashPage() {
           <label htmlFor="splash-search" className="sr-only">
             Ask an Expert
           </label>
+          <Link
+            to="/scan"
+            className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold md:hidden ${
+              isDarkMode
+                ? 'border border-sky/40 bg-sky/15 text-sky-100 hover:bg-sky/25'
+                : 'border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'
+            }`}
+          >
+            <FiCamera aria-hidden /> Ask with camera
+          </Link>
           <div className="flex flex-col gap-3 md:flex-row md:items-stretch">
             <textarea
               ref={splashSearchRef}

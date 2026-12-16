@@ -4331,6 +4331,12 @@ export const api: {
       },
       any
     >;
+    listOtherAircraftDocumentIds: FunctionReference<
+      "query",
+      "public",
+      { aircraftId: Id<"aircraftAssets">; projectId: Id<"projects"> },
+      any
+    >;
     pageByCompany: FunctionReference<
       "query",
       "public",
