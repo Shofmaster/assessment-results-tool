@@ -22,7 +22,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1 — install dependencies once, shared by both build stages
 # -----------------------------------------------------------------------------
-FROM node:20-bookworm-slim AS deps
+FROM node:22-bookworm-slim AS deps
 WORKDIR /repo
 
 # Copy manifests only, so `npm ci` is cached and does not re-run on source edits.
@@ -43,7 +43,7 @@ RUN cd selfhost && npm ci --no-audit --no-fund
 # TypeScript; the shipped image must not carry them. Copying the build stage's
 # node_modules into the runtime would put a compiler and a test runner in a
 # customer's image for no reason and widen its CVE surface.
-FROM node:20-bookworm-slim AS runtime-deps
+FROM node:22-bookworm-slim AS runtime-deps
 WORKDIR /repo/selfhost
 COPY selfhost/package.json selfhost/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
@@ -95,7 +95,7 @@ RUN cd selfhost && node scripts/build-server.mjs
 # -----------------------------------------------------------------------------
 # Stage 4 — runtime
 # -----------------------------------------------------------------------------
-FROM node:20-bookworm-slim AS runtime
+FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \

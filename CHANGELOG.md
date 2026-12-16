@@ -16,6 +16,66 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-16 — Desktop and self-host 0.6.11: security fixes, Ask with Camera
+
+**Branch:** `release/0.6.11`
+
+**Update every self-hosted server and desktop install.** It matters most for a
+server shared by more than one company. The hosted app already has these fixes.
+
+### Summary
+
+- **Company separation** (PR #35). The backend now checks that every record id
+  in a request (aircraft, manual revisions, documents, stored files, profiles)
+  belongs to the same project or company as the request. Adds six storage
+  indexes. No data migration is needed.
+- **Manual Writer** suggests previously approved sections from the same company
+  only.
+- **Bug fixes from the 0.6.10 sweep**, listed in the next entry, ship in this
+  version.
+- **Ask with Camera** (`/scan`, PR #36). Point a camera at a screen or document:
+  it reads the tail or serial, confirms the aircraft, and answers from that
+  aircraft's manuals. A photo can be uploaded instead. Needs an AI key.
+- **Self-host packages**: `convex` 1.51.2, plus `undici`, `ws`, `proxy-addr`,
+  `body-parser`, `qs` and `source-map-js` within their ranges. `npm audit` in
+  `selfhost/` reports no advisories.
+- **Node 22** (22.24.0) replaces Node 20 in the Windows installer and the Docker
+  image. Node 20 no longer gets updates, and the new Convex CLI, which setup
+  runs on every install and upgrade, refuses to start on it.
+- **App packages**: `convex` 1.51.2, `react-router` 8.5.4, `dompurify` 3.5.1.
+
+### Known limits
+
+- The side window browser extension from PR #36 connects only to the hosted
+  site. A self-hosted address has to be added to its `manifest.json` and
+  `config.js` first (see `extension/README.md`).
+- Ask with Camera has not been tried with a real phone camera or live AI
+  answers.
+- The desktop window still runs Electron 33, which has open advisories. That
+  upgrade is separate work.
+
+---
+
+## 2026-11-09 — Fixes from the 0.6.10 clean-install sweep
+
+### Summary
+
+- **Manually entered CARs survive project bundle import** — the import skipped
+  CARs whose source was `manual` or `logbook_compliance` although the export
+  carried them, so moving a project between installs (and the hosted → desktop
+  mirror) silently dropped them.
+- **Report "Organization" is the company** — with no analysis yet, Report
+  Builder printed the project name as the organization on the preview, PDF
+  and Word cover. It now uses the project's company.
+- **Settings > About shows the desktop release** — the desktop build stamped the
+  hosted app's version (1.0.0). It now stamps selfhost/package.json, or
+  `-AppVersion` when build-staging.ps1 is given one.
+- **"New Project" in the company/project dropdown works** — it closed the
+  dropdown instead of showing the name field (outside-click check saw a
+  detached element).
+
+---
+
 ## 2026-11-09 — Desktop 0.6.10: users synced between desktop and hosted
 
 **Branch:** `claude/local-cloud-user-sync-67809c` (PR #32)

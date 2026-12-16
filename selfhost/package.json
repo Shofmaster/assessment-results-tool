@@ -1,11 +1,11 @@
 {
   "name": "aerogap-selfhost",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "private": true,
   "type": "module",
   "description": "Self-hosted / VPC deployment of AeroGap. Runs entirely inside a customer network; the only outbound dependency is the AI provider API.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "node scripts/build-server.mjs",
@@ -23,7 +23,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0",
     "@clerk/backend": "^2.31.0",
-    "convex": "1.42.3",
+    "convex": "1.51.2",
     "express": "^5.1.0",
     "openai": "^4.104.0",
     "stripe": "22.1.1",
