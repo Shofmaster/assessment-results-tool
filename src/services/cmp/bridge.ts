@@ -102,6 +102,14 @@ export function pageText(page: CmpPage): string {
   return [form, lists].filter(Boolean).join('\n\n');
 }
 
+/** The site updates itself; an installed extension waits for a reload. Before 0.3.0 it sent no rows. */
+export function isOldExtension(page: CmpPage): boolean {
+  return page.rows === undefined;
+}
+
+export const OLD_EXTENSION =
+  'Chrome is still running an older AeroGap extension that cannot read lists. Close this window, go to chrome://extensions, and click the round arrow on the AeroGap side window card. Then click the AeroGap button again.';
+
 export function readCmpPage(
   options: {
     /** Also return the list rows that bear on this question. */
