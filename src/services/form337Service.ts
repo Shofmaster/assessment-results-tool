@@ -1,6 +1,7 @@
 import { createClaudeMessage, type ClaudeMessageParams } from './claudeProxy';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { downloadBlob } from '../utils/downloadBlob';
+import { escapeHtml } from '../utils/printHtml';
 
 export type Form337Status = 'draft' | 'ready_for_review';
 export type RepairOrAlteration = 'repair' | 'alteration';
@@ -246,15 +247,6 @@ export async function generateForm337Outputs(
     narrativeDraftOutput: parsed.narrativeDraftOutput,
     logbookEntryOutput: parsed.logbookEntryOutput || '',
   };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function pretty(value: unknown): string {

@@ -74,13 +74,13 @@ export function RosterExportActions({
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     try {
       if (viewMode === "org-chart") {
-        printOrgChart(orgChartInput);
+        await printOrgChart(orgChartInput);
         return;
       }
-      printRosterList({
+      await printRosterList({
         projectName,
         viewMode,
         personnel,
