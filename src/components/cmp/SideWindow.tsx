@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
-import { explainFailure, pageText, readCmpPage } from '../../services/cmp/bridge';
+import { recordActivity } from '../../hooks/useIdleLogout';
+import { explainFailure, pageText, readCmpPage, workingInCmp } from '../../services/cmp/bridge';
 import { coerceReading, readPageText } from '../../services/jobScan/screenReader';
 import { FEATURE_KEYS } from '../../config/featureKeys';
 import { useTheme } from '../../context/ThemeContext';
@@ -26,6 +27,15 @@ const plain = (tail: string) => tail.toUpperCase().replace(/[^A-Z0-9]/g, '');
  */
 export default function SideWindow() {
   const projectId = useAppStore((s) => s.activeProjectId);
+  // Someone busy in the maintenance software has not walked away from AeroGap.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void workingInCmp().then((working) => {
+        if (working) recordActivity();
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   if (!projectId) {
     return (
       <p className="p-4 text-white/80">

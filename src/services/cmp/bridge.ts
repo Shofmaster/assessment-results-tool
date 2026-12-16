@@ -41,7 +41,7 @@ export interface FillResult {
   reason?: string;
 }
 
-type Failure = {
+export type Failure = {
   ok: false;
   error:
     | 'refused'
@@ -76,8 +76,11 @@ export function extensionId(): string | null {
 }
 
 function send<T>(message: unknown): Promise<T | Failure> {
+  return sendTo<T>(extensionId(), message);
+}
+
+export function sendTo<T>(id: string | null, message: unknown): Promise<T | Failure> {
   const runtime = (window as { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime;
-  const id = extensionId();
   if (!runtime?.sendMessage || !id) return Promise.resolve({ ok: false, error: 'no-extension' });
   return new Promise((resolve) => {
     runtime.sendMessage(id, message, (value) => {
@@ -112,6 +115,12 @@ export function readCmpPage(
   } = {}
 ): Promise<ReadReply> {
   return send<ReadReply>({ type: 'read', forFilling: false, ...options });
+}
+
+/** Whether someone is at the computer with the maintenance page in front of them. */
+export async function workingInCmp(): Promise<boolean> {
+  const reply = await send<{ ok: true; working: boolean } | Failure>({ type: 'activity' });
+  return reply.ok && reply.working;
 }
 
 export function fillCmpPage(args: {

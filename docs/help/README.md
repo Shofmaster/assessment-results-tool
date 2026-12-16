@@ -25,7 +25,8 @@ This help set explains how each user-facing page works and what the main functio
 | Route | Page | Access rule | Notes |
 |---|---|---|---|
 | `/` | Redirect to `/splash` | Authenticated | Default app entry. |
-| `/splash` | `SplashPage` | Authenticated | Home/start screen after login. |
+| `/splash` | `ShopHome` | Authenticated | Home screen after login: the shop's software, aircraft in work, due items and open issues. |
+| `/ask` | `SplashPage` | Authenticated | Ask an Expert and saved chats. |
 | `/library` | `LibraryManager` | Authenticated | Upload and manage project docs. |
 | `/analysis` | `AnalysisView` | Authenticated | Run analysis and export results. |
 | `/audit` | `AuditSimulation` | Authenticated | Multi-agent simulation workflow. |

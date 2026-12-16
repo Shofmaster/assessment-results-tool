@@ -324,22 +324,6 @@ export default function SplashPage() {
   const createChecklistRunFromSelectedDocs = useCreateChecklistRunFromSelectedDocs();
   const [query, setQuery] = useState('');
   const pendingAutoAskRef = useRef<string | null>(null);
-  // Kept as an effect deliberately: this consumes a one-shot question handed over in
-  // router state and then rewrites history to clear it. The rewrite is a navigation,
-  // which must not happen during render, and the query has to land with it.
-  useEffect(() => {
-    const incomingState = location.state as { askQuery?: string; autoSubmit?: boolean } | null;
-    const incoming = incomingState?.askQuery;
-    if (typeof incoming === 'string' && incoming.trim()) {
-      const trimmed = incoming.trim();
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setQuery(trimmed);
-      if (incomingState?.autoSubmit) {
-        pendingAutoAskRef.current = trimmed;
-      }
-      navigate(location.pathname, { replace: true, state: {} });
-    }
-  }, [location.pathname, location.state, navigate]);
   const [isLoading, setIsLoading] = useState(false);
   /** Pre-token Ask phase for status copy (search vs generate vs rate-limit pause). */
   const [askPhase, setAskPhase] = useState<'searching' | 'answering' | 'pausing' | null>(null);
@@ -624,6 +608,25 @@ export default function SplashPage() {
       setForceCompanyContext(userSettings?.forceCompanyContextDefault === true);
     }
   }
+
+  // Kept as an effect deliberately: this consumes a one-shot question handed over in
+  // router state and then rewrites history to clear it. The rewrite is a navigation,
+  // which must not happen during render, and the query has to land with it.
+  // Waits for the saved draft, whose loading would otherwise overwrite the question.
+  useEffect(() => {
+    if (!splashDraftHydrated) return;
+    const incomingState = location.state as { askQuery?: string; autoSubmit?: boolean } | null;
+    const incoming = incomingState?.askQuery;
+    if (typeof incoming === 'string' && incoming.trim()) {
+      const trimmed = incoming.trim();
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setQuery(trimmed);
+      if (incomingState?.autoSubmit) {
+        pendingAutoAskRef.current = trimmed;
+      }
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.pathname, location.state, navigate, splashDraftHydrated]);
 
   useEffect(() => {
     if (!user?.id || !splashDraftHydrated) return;
