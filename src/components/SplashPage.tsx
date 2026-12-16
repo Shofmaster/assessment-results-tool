@@ -2313,7 +2313,7 @@ export default function SplashPage() {
                   onOpenSource={(source) => {
                     // Record chips deep-link to the owning view; document chips open the text modal.
                     if (source.kind === 'record') navigate(source.route);
-                    else setActiveAskSource(source);
+                    else if (source.kind !== 'page') setActiveAskSource(source);
                   }}
                   onOpenDoc={(doc) => {
                     // Open the actual document text when we know which one it

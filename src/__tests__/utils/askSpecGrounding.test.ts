@@ -123,3 +123,26 @@ describe('applySpecGroundingGuard / buildSpecRefusal', () => {
     expect(refusal.toLowerCase()).toContain('drive');
   });
 });
+
+describe('values shown on the open maintenance page', () => {
+  const page = {
+    tag: 'S1',
+    kind: 'page' as const,
+    docName: 'Edit Discrepancy',
+    category: 'open_page' as const,
+    text: 'Description: HYD PRESS LOW 2,750 PSI\nPart number: 1159SCP200-3\nTorque applied: 45 IN-LB',
+  };
+  const blocked = (answer: string) => answerContainsUncitedSpecClaim(answer, [page]);
+
+  it('may be repeated back', () => {
+    expect(blocked('The page lists P/N 1159SCP200-3.')).toBe(false);
+    expect(blocked('It was torqued to 45 in-lb [S1].')).toBe(false);
+  });
+
+  it('do not vouch for a value that is not there, cited or not', () => {
+    expect(blocked('Torque it to 145 in-lb [S1].')).toBe(true);
+    expect(blocked('Torque applied is 5 in-lb [S1].')).toBe(true);
+    expect(blocked('The part number 1159SCP200 is on the page [S1].')).toBe(true);
+    expect(blocked('Use Aeroshell on it [S1].')).toBe(true);
+  });
+});

@@ -118,13 +118,29 @@ function sourceTextForOverlap(source: AskSource): string {
   return '';
 }
 
+/**
+ * True when the open page itself shows this value. Checked exactly, because the
+ * page is short and a loose match would let an invented limit pass as its own.
+ */
+function shownOnOpenPage(value: string, sources: AskSource[]): boolean {
+  const wanted = value
+    .replace(/^\s*(?:p\/?n|part\s*(?:number|#)|use|apply|recommend(?:ed)?)\s*/i, '')
+    .replace(/[./-]+$/, '');
+  const chars = [...wanted.toLowerCase().replace(/[\s-]+/g, '')];
+  if (chars.length === 0) return false;
+  const exact = new RegExp(
+    `(^|[^a-z0-9.-])${chars.map((c) => c.replace(/[^a-z0-9]/, '\\$&')).join('[\\s-]*')}(?![a-z0-9]|[-./][a-z0-9])`
+  );
+  return sources.some((s) => s.kind === 'page' && exact.test(s.text.toLowerCase()));
+}
+
 function claimOverlapsCitedSource(claim: string, sources: AskSource[], citedTags: string[]): boolean {
   if (citedTags.length === 0) return false;
   const byTag = new Map(sources.map((s) => [s.tag, s]));
   const claimLower = claim.toLowerCase();
   for (const tag of citedTags) {
     const source = byTag.get(tag);
-    if (!source) continue;
+    if (!source || source.kind === 'page') continue;
     const excerpt = sourceTextForOverlap(source).toLowerCase();
     if (!excerpt) continue;
     // Require at least one significant token from the claim to appear in the source.
@@ -169,6 +185,7 @@ export function answerContainsUncitedSpecClaim(
     const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
     let match: RegExpExecArray | null;
     while ((match = re.exec(text)) !== null) {
+      if (shownOnOpenPage(match[0], sources)) continue;
       const start = match.index;
       const end = start + match[0].length;
       // Prefer the sentence/clause before any trailing citation on this claim.
