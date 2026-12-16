@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript shipped to the browser as is
-import { aircraftOnPage, fillFields, readPage } from '../../../extension/page.js';
+import { aircraftOnPage, fillFields, findRows, readPage } from '../../../extension/page.js';
 
 type Field = { ref: string; label: string; value: string };
 const read = (id = 's1') => readPage(id) as { selection: string; fields: Field[] };
@@ -39,7 +39,10 @@ describe('reading the maintenance page', () => {
   });
 
   it('returns page text only when it is highlighted', () => {
-    document.body.insertAdjacentHTML('beforeend', '<p id="m">AMM excerpt</p><p id="q">HYD PRESS LOW</p>');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<p id="m">AMM excerpt</p><p id="q">HYD PRESS LOW</p>'
+    );
     window.getSelection()?.removeAllRanges();
     expect(JSON.stringify(read())).not.toMatch(/secret|hunter2|N650GA|AMM excerpt/);
     window.getSelection()?.selectAllChildren(document.getElementById('q')!);
@@ -47,18 +50,30 @@ describe('reading the maintenance page', () => {
     expect(JSON.stringify(read())).not.toContain('AMM excerpt');
   });
 
-  it.each(['Performed By', 'Sign-off', 'RTS', 'Return to service', 'A&P Cert No.', 'RII Inspected By', 'Initials', 'approvedBy', 'C/W Date', 'Technician', 'Compliance date'])(
-    'treats "%s" as off limits',
+  it.each([
+    'Performed By',
+    'Sign-off',
+    'RTS',
+    'Return to service',
+    'A&P Cert No.',
+    'RII Inspected By',
+    'Initials',
+    'approvedBy',
+    'C/W Date',
+    'Technician',
+    'Compliance date',
+  ])('treats "%s" as off limits', (label) => {
+    document.body.innerHTML = `<label>${label.replace('&', '&amp;')} <input></label>`;
+    expect(labels()).toEqual([]);
+  });
+
+  it.each(['Assigned shop', 'Design data', 'Corrective action', 'Part number', 'Position'])(
+    'still offers "%s"',
     (label) => {
-      document.body.innerHTML = `<label>${label.replace('&', '&amp;')} <input></label>`;
-      expect(labels()).toEqual([]);
+      document.body.innerHTML = `<label>${label} <input></label>`;
+      expect(labels()).toEqual([label]);
     }
   );
-
-  it.each(['Assigned shop', 'Design data', 'Corrective action', 'Part number', 'Position'])('still offers "%s"', (label) => {
-    document.body.innerHTML = `<label>${label} <input></label>`;
-    expect(labels()).toEqual([label]);
-  });
 });
 
 describe('finding the aircraft on the page', () => {
@@ -68,7 +83,8 @@ describe('finding the aircraft on the page', () => {
   });
 
   it('counts only the chosen aircraft in a fleet dropdown', () => {
-    document.body.innerHTML = '<select><option>N1AA</option><option selected>N2BB</option></select>';
+    document.body.innerHTML =
+      '<select><option>N1AA</option><option selected>N2BB</option></select>';
     expect(aircraftOnPage(['N1AA', 'N2BB']).seen).toEqual(['N2BB']);
   });
 });
@@ -81,9 +97,11 @@ describe('finding whose record is open', () => {
 
   it('takes the labelled aircraft, not the fleet menu', () => {
     const menu = '<b>AIRCRAFT</b><a>N1289D</a><a>N9876</a><a>605DEMO</a>';
-    expect(labelled(`${menu}<h4>Aircraft Info</h4><span>Reg #:</span> <span>605DEMO</span><span>Serial:</span><span>N-DEMO6</span>`)).toEqual([
-      { tail: '605DEMO', serial: 'N-DEMO6' },
-    ]);
+    expect(
+      labelled(
+        `${menu}<h4>Aircraft Info</h4><span>Reg #:</span> <span>605DEMO</span><span>Serial:</span><span>N-DEMO6</span>`
+      )
+    ).toEqual([{ tail: '605DEMO', serial: 'N-DEMO6' }]);
   });
 
   it.each([
@@ -95,7 +113,9 @@ describe('finding whose record is open', () => {
   });
 
   it('ignores words that only look like a label', () => {
-    expect(labelled('<p>Registration expires soon</p><p>Regular check</p><p>Tail rotor</p>')).toEqual([]);
+    expect(
+      labelled('<p>Registration expires soon</p><p>Regular check</p><p>Tail rotor</p>')
+    ).toEqual([]);
   });
 });
 
@@ -124,6 +144,74 @@ describe('a MyCMP discrepancy form', () => {
   });
 });
 
+describe('finding list rows for a question', () => {
+  // ExtJS draws the headings and every row as separate tables.
+  const row = (...cells: string[]) =>
+    `<div class="x-grid3-row"><table><tr>${cells.map((c) => `<td><div>${c}</div></td>`).join('')}</tr></table></div>`;
+  const heads = ['', 'ATA Code', 'Description', 'Remains', 'Inspector'];
+  const GRID = `<div class="x-panel"><span class="x-panel-header-text">Due List</span><div class="x-grid3">
+    <table><tr>${heads.map((h) => `<td><div class="x-grid3-hd-inner">${h}</div></td>`).join('')}</tr></table>
+    ${row('', '282651 (P)', 'MAIN FUEL BOOST PUMP (LEFT)', '119.8 HRS', 'J Smith')}
+    ${row('', '282653 (P)', 'ALTERNATE FUEL BOOST PUMP (LEFT)', '119.8 HRS (+50 HRS)', 'J Smith')}
+    ${row('', '237004', 'COCKPIT VOICE RECORDER', '-46d', 'J Smith')}
+    ${row('', '05-20-00', `AMM ${'excerpt '.repeat(60)}`, '46d', 'J Smith')}
+  </div></div><table><tr><td>1</td><td>2</td></tr></table>`;
+  const ask = (q: string, earlier = '') => {
+    document.body.innerHTML = GRID;
+    return findRows(q, earlier) as { rows: string[]; total: number };
+  };
+
+  it('returns just the row for a task number, with its headings', () => {
+    expect(ask('when is task 282653 due')).toEqual({
+      rows: [
+        '[Due List] ATA Code: 282653 (P) | Description: ALTERNATE FUEL BOOST PUMP (LEFT) | Remains: 119.8 HRS (+50 HRS)',
+      ],
+      total: 4,
+    });
+  });
+
+  it('reads the way MyCMP builds its lists, with small tables inside cells', () => {
+    const task = (n: string, what: string, left: string) =>
+      `<tr role="option"><td><input type="checkbox"><label></label></td><td><table><tr><td><div></div></td></tr></table></td><td>${n}</td><td>Airframe</td><td>${what}</td><td><table><tr><td>${left}</td><td>icon</td></tr></table></td></tr>`;
+    document.body.innerHTML = `<table><tr><td><div class="x-panel"><div class="x-title"><div class="x-title-text">Due List</div></div>
+      <table><tr><th></th><th></th><th>ATA Code</th><th>Logbook</th><th>Description</th><th>Remains</th></tr>
+      ${task('282653 (P)', 'FUEL LEAK CHECK', '119.8 HRS (+50 HRS)')}${task('345004', 'VOR CHECK', '-87d')}</table></div></td><td>side</td></tr></table>`;
+    expect(findRows('when is task 282653 due', '').rows).toEqual([
+      expect.stringMatching(
+        /^\[Due List\] ATA Code: 282653 \(P\) \| Logbook: Airframe \| Description: FUEL LEAK CHECK \| Remains: 119\.8 HRS \(\+50 HRS\)/
+      ),
+    ]);
+    expect(findRows('what is overdue', '').total).toBe(2);
+    // Overdue rows come before the rest of the list.
+    expect(findRows('what is overdue', '').rows[0]).toContain('345004');
+  });
+
+  it('puts the closest rows first, and follows on from the last question', () => {
+    expect(ask('is the voice recorder overdue').rows[0]).toContain('237004');
+    expect(ask('how many hours is that', 'when is task 282653 due').rows[0]).toContain('282653');
+    expect(ask('what is overdue').rows).toHaveLength(4);
+  });
+
+  it('puts lists ahead of a calendar, and matches a list by its name', () => {
+    document.body.innerHTML = `<table><tr><td>Sun</td><td>Mon</td></tr></table>
+      <table><caption>Due List</caption><tr><th>Task</th><th>Remains</th></tr><tr><td>VOR CHECK</td><td>3d</td></tr></table>
+      <table><caption>Discrepancy</caption><tr><th>Item</th><th>Category</th></tr><tr><td>UPDATE W&amp;B</td><td>Non-Def</td></tr></table>`;
+    const { rows } = findRows('which discrepancies do we have', '') as { rows: string[] };
+    expect(rows[0]).toContain('UPDATE W&B');
+    expect(rows.at(-1)).toContain('Sun');
+  });
+
+  it('leaves out names and long text', () => {
+    expect(JSON.stringify(ask('what is due'))).not.toMatch(/Smith|excerpt/);
+  });
+
+  it('does not guess headings it cannot line up', () => {
+    document.body.innerHTML =
+      '<table><tr><th>Task</th></tr><tr><td>282653</td><td>FUEL LEAK CHECK</td></tr></table>';
+    expect(findRows('282653', '').rows).toEqual(['282653 | FUEL LEAK CHECK']);
+  });
+});
+
 describe('filling in', () => {
   it('fills, tells the page, and never submits or clicks', () => {
     const [d] = read().fields;
@@ -131,7 +219,9 @@ describe('filling in', () => {
     for (const type of ['input', 'change', 'click', 'submit', 'keydown'])
       document.addEventListener(type, (e) => events.push(e.type));
     const submit = vi.spyOn(HTMLFormElement.prototype, 'submit');
-    expect(fillFields('s1', [{ ref: d.ref, value: 'Hyd leak', expect: '' }])).toMatchObject([{ ref: d.ref, ok: true }]);
+    expect(fillFields('s1', [{ ref: d.ref, value: 'Hyd leak', expect: '' }])).toMatchObject([
+      { ref: d.ref, ok: true },
+    ]);
     expect((document.getElementById('d') as HTMLTextAreaElement).value).toBe('Hyd leak');
     expect(events).toEqual(['input', 'change']);
     expect(submit).not.toHaveBeenCalled();

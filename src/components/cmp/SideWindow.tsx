@@ -12,6 +12,7 @@ import { AircraftSelect, ManualsInUse, PendingAircraft } from '../scan/JobAircra
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
 import FillIn from './FillIn';
+import SquawkList from './SquawkList';
 
 const HIGHLIGHT = 'Highlight the squawk on the page, then click Read page.';
 /** For a page read before its aircraft is known: no manuals, so none can be the wrong ones. */
@@ -40,7 +41,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   const { fleet, aircraft, facts, applyReading, clearFacts } = job;
   const isDarkMode = useTheme().theme === 'dark';
   const enableRecordTools = useIsFeatureEnabled(FEATURE_KEYS.ASK_RECORD_TOOLS);
-  const [tab, setTab] = useState<'ask' | 'fill'>('ask');
+  const [tab, setTab] = useState<'ask' | 'fill' | 'list'>('ask');
   const [pageName, setPageName] = useState('');
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,9 +98,9 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   const onAnswer = useCallback((text: string) => setAnswer(text), []);
 
   // Every question looks at the page again: the mechanic may have moved on or highlighted more.
-  const readOpenPage = async (): Promise<AskOpenPage | null> => {
+  const readOpenPage = async (question: string, earlier: string): Promise<AskOpenPage | null> => {
     if (job.pending) throw new Error('Confirm the aircraft above first, then ask again.');
-    const reply = await readCmpPage();
+    const reply = await readCmpPage({ question, earlier });
     if (!reply.ok) {
       setError(explainFailure(reply));
       return null;
@@ -114,6 +115,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
     return { title, text: pageText(reply.page) };
   };
 
+  const otherTails = (fleet ?? []).filter((a) => a._id !== aircraft?._id).map((a) => a.tailNumber);
   const about = aircraft?.tailNumber;
   const hasManuals = Boolean(job.askScope?.documentIds.length);
   const questions = [
@@ -152,7 +154,8 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           {(
             [
               ['ask', 'Ask'],
-              ['fill', 'Fill in the page'],
+              ['fill', 'Fill in'],
+              ['list', 'Squawk list'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -179,7 +182,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      {/* Both stay mounted, so switching never loses a conversation or a draft. */}
+      {/* All stay mounted, so switching never loses a conversation or a draft. */}
       <div className={`min-h-0 flex-1 ${tab === 'ask' ? '' : 'hidden'}`}>
         {aircraft && !job.askScope ? (
           <p className="p-3 text-sm text-white/70">Getting {about} ready…</p>
@@ -225,21 +228,28 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
         )}
       </div>
 
-      <div className={`min-h-0 flex-1 overflow-y-auto p-3 ${tab === 'fill' ? '' : 'hidden'}`}>
-        {aircraft && !job.pending ? (
-          <FillIn
-            key={aircraft._id}
-            aircraft={aircraft}
-            otherTails={(fleet ?? [])
-              .filter((a) => a._id !== aircraft._id)
-              .map((a) => a.tailNumber)}
-            job={job.observation}
-            answer={answer}
-            onBusyChange={setBusy}
-          />
-        ) : (
+      <div className={`min-h-0 flex-1 overflow-y-auto p-3 ${tab === 'ask' ? 'hidden' : ''}`}>
+        {aircraft && !job.pending ? null : (
           <p className="text-sm text-white/80">Choose the aircraft first.</p>
         )}
+        <div className={job.pending ? 'hidden' : undefined}>
+          {aircraft ? (
+            <div className={tab === 'fill' ? undefined : 'hidden'}>
+              <FillIn
+                key={aircraft._id}
+                aircraft={aircraft}
+                otherTails={otherTails}
+                job={job.observation}
+                answer={answer}
+                onBusyChange={setBusy}
+              />
+            </div>
+          ) : null}
+          {/* Not tied to one aircraft: a pasted list can cover several. */}
+          <div className={tab === 'list' && aircraft ? undefined : 'hidden'}>
+            <SquawkList aircraft={aircraft} otherTails={otherTails} onBusyChange={setBusy} />
+          </div>
+        </div>
       </div>
     </div>
   );
