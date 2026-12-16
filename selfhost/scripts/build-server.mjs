@@ -22,7 +22,7 @@ const result = await build({
   outfile: resolve(selfhostRoot, 'dist/server.js'),
   bundle: true,
   platform: 'node',
-  target: 'node20',
+  target: 'node22',
   format: 'esm',
   // Leave node_modules alone — see the note above about vendor patching.
   packages: 'external',
