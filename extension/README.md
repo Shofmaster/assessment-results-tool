@@ -6,10 +6,12 @@ A Chrome or Edge extension that opens AeroGap in a movable window, about a quart
 
 - Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you tap **Read page** or **Draft entries**.
 - Type values you have reviewed into ordinary fields.
+- Open software from AeroGap's home screen with the side window beside it. A second click goes back to the same tab.
+- Tell AeroGap you are still working while the maintenance page is in front and the computer is in use, so you are not signed out after two hours.
 
 It cannot click, save, submit or sign; `page.js` has no code that does. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page labelled with a different aircraft.
 
-It has no standing access to any site. Clicking the button grants that one tab, until it moves to another site.
+It has no standing access to any site except AeroGap's own pages, where it only announces that it is installed. Clicking the button grants that one tab, until it moves to another site. Opening software from the home screen grants nothing: click the button on the record you want read.
 
 ## Try it
 
@@ -20,6 +22,7 @@ It has no standing access to any site. Clicking the button grants that one tab, 
 
 ## Limits
 
+- Staying signed in needs the side window open. With it closed, AeroGap signs out after two hours without use.
 - The form's contents and highlighted text are sent to the AI provider. The rest of the page never leaves the browser.
 - Do not highlight manual, service bulletin or parts catalogue text. CAMP's terms (Article II, item 10, read December 2026) do not allow excerpts shown in CAMP to be passed to a third party. Use the manuals linked in AeroGap instead.
 - Get your maintenance vendor's agreement before using it on live records.

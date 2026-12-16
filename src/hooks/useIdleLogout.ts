@@ -61,6 +61,11 @@ function writeSharedActivity(ts: number): void {
   }
 }
 
+/** Counts work done elsewhere, such as in the shop's maintenance software, as activity. */
+export function recordActivity(): void {
+  writeSharedActivity(Date.now());
+}
+
 export interface IdleLogoutState {
   /** True while the pre-logout warning should be shown. */
   showWarning: boolean;

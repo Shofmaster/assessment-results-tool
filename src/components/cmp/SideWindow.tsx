@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
-import { explainFailure, pageText, readCmpPage } from '../../services/cmp/bridge';
+import { recordActivity } from '../../hooks/useIdleLogout';
+import { explainFailure, pageText, readCmpPage, workingInCmp } from '../../services/cmp/bridge';
 import { coerceReading, readPageText } from '../../services/jobScan/screenReader';
 import { useAppStore } from '../../store/appStore';
 import JobAircraft from '../scan/JobAircraft';
@@ -17,6 +18,15 @@ const HIGHLIGHT = 'Highlight the squawk on the page, then click Read page.';
  */
 export default function SideWindow() {
   const projectId = useAppStore((s) => s.activeProjectId);
+  // Someone busy in the maintenance software has not walked away from AeroGap.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void workingInCmp().then((working) => {
+        if (working) recordActivity();
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   if (!projectId) {
     return (
       <p className="p-4 text-white/80">

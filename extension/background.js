@@ -14,6 +14,10 @@ async function remember(patch) {
 chrome.action.onClicked.addListener(async (tab) => {
   // Clicking the button is what lets us read this tab, and only this tab.
   if (/^https?:/.test(tab.url ?? '')) await remember({ cmpTabId: tab.id });
+  await showSideWindow(tab.windowId);
+});
+
+async function showSideWindow(cmpWindowId) {
   const { windowId } = await session();
   if (windowId !== undefined) {
     try {
@@ -23,8 +27,42 @@ chrome.action.onClicked.addListener(async (tab) => {
       // It was closed; open a new one.
     }
   }
-  await openSideWindow(tab.windowId);
-});
+  await openSideWindow(cmpWindowId);
+}
+
+/**
+ * A tile on AeroGap's home screen: open that software with the side window
+ * beside it. This grants no access to the page; only the toolbar button does.
+ */
+async function launch(url, windowId) {
+  const { launched = {} } = await chrome.storage.session.get('launched');
+  let tab;
+  // Already open: go back to it, so the record on screen is not lost.
+  // Without an id, tabs.update would act on whatever tab is in front.
+  if (launched[url] !== undefined) {
+    try {
+      tab = await chrome.tabs.update(launched[url], { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    } catch {
+      tab = undefined;
+    }
+  }
+  tab ??= await chrome.tabs.create({ url, windowId });
+  await chrome.storage.session.set({ launched: { ...launched, [url]: tab.id } });
+  await remember({ cmpTabId: tab.id });
+  await showSideWindow(tab.windowId);
+}
+
+/** Whether someone is at the computer with the maintenance page in front of them. */
+async function working(cmpTabId) {
+  if ((await chrome.idle.queryState(60)) !== 'active') return false;
+  try {
+    const tab = await chrome.tabs.get(cmpTabId);
+    return tab.active && (await chrome.windows.get(tab.windowId)).focused;
+  } catch {
+    return false;
+  }
+}
 
 async function openSideWindow(cmpWindowId) {
   const url = `${await appOrigin()}/side-window?ext=${chrome.runtime.id}`;
@@ -106,11 +144,21 @@ async function findAircraft(inPage, tails) {
 }
 
 async function handle(message, sender) {
+  if (message?.type === 'open') {
+    // Any AeroGap page may open the shop's software; it learns nothing back.
+    if (!sender.tab || sender.frameId !== 0 || sender.origin !== (await appOrigin()))
+      return { ok: false, error: 'refused' };
+    if (!/^https?:\/\//.test(message.url)) return { ok: false, error: 'unknown' };
+    await launch(message.url, sender.tab.windowId);
+    return { ok: true };
+  }
+
   const { appTabId, cmpTabId } = await session();
   // Only the window this extension opened, still showing AeroGap, may ask.
   if (sender.tab?.id !== appTabId || sender.origin !== (await appOrigin()))
     return { ok: false, error: 'refused' };
   if (cmpTabId === undefined) return { ok: false, error: 'no-page' };
+  if (message?.type === 'activity') return { ok: true, working: await working(cmpTabId) };
 
   const inPage = (func, args, frameId, world = 'ISOLATED') =>
     chrome.scripting.executeScript({
