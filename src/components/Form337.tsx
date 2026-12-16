@@ -35,6 +35,7 @@ import {
 import { fillOfficialForm337Pdf } from '../services/form337OfficialPdf';
 import { GlassCard, Button } from './ui';
 import { getConvexErrorMessage } from '../utils/convexError';
+import { printHtml } from '../utils/printHtml';
 import { validateForm337ForGenerate } from '../services/form337Validation';
 
 interface Form337RecordDoc {
@@ -274,7 +275,7 @@ export default function Form337() {
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (!fieldMappedOutput || !narrativeDraftOutput) {
       toast.error('Generate outputs before printing');
       return;
@@ -284,15 +285,11 @@ export default function Form337() {
       narrativeDraftOutput,
       logbookEntryOutput,
     });
-    const printWindow = window.open('', '_blank', 'noopener,noreferrer');
-    if (!printWindow) {
-      toast.error('Popup blocked. Allow popups to print.');
-      return;
+    try {
+      await printHtml(html);
+    } catch (err: unknown) {
+      toast.error(getConvexErrorMessage(err));
     }
-    printWindow.document.write(html);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
   };
 
   const handleDownloadOfficial = async () => {
