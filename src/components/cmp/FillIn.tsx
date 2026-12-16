@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 import {
   explainFailure,
@@ -27,14 +27,20 @@ export default function FillIn({
   job,
   answer,
   onBusyChange,
+  preset,
+  onFilled,
 }: {
   aircraft: ScanAircraft;
   otherTails: string[];
   job: string;
   answer: string;
   onBusyChange: (busy: boolean) => void;
+  /** A squawk to enter as a new record: drafted at once, and never over an existing entry. */
+  preset?: string;
+  onFilled?: () => void;
 }) {
-  const [request, setRequest] = useState('');
+  const requestId = useId();
+  const [request, setRequest] = useState(preset ?? '');
   const [review, setReview] = useState<Review | null>(null);
   const [filled, setFilled] = useState<{ snapshotId: string; undo: FillItem[] } | null>(null);
   const [otherShown, setOtherShown] = useState<string[]>([]);
@@ -73,7 +79,7 @@ export default function FillIn({
       setFilled(null);
       setOtherShown([]);
       // Read again: the mechanic may have opened a form since the last read.
-      const reply = await readCmpPage();
+      const reply = await readCmpPage({ forFilling: true });
       if (!reply.ok) throw new Error(explainFailure(reply, tail));
       if (reply.page.fields.length === 0) {
         throw new Error('There is nothing to fill in on that page. Open the entry form first.');
@@ -85,12 +91,33 @@ export default function FillIn({
         job,
         answer,
       });
+      // After a save the last squawk can still be on screen; the next one must not replace it.
+      const isText = (f: { type: string }) => f.type === 'textarea';
+      const alreadyWritten =
+        result.entries.some((e) => e.replaces && isText(e.field)) ||
+        (reply.page.fields.some((f) => isText(f) && f.value.trim()) &&
+          !result.entries.some((e) => isText(e.field)));
+      if (preset && alreadyWritten) {
+        throw new Error(
+          'That form already has an entry in it. Open a new, blank one, then press Draft again.'
+        );
+      }
       setReview({
         page: reply.page,
         note: result.note,
         rows: result.entries.map((e) => ({ ...e, include: !e.replaces })),
       });
     });
+
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
+  useEffect(() => {
+    if (!preset) return;
+    const timer = window.setTimeout(() => void draftRef.current(), 0);
+    return () => window.clearTimeout(timer);
+  }, [preset]);
 
   const fill = (confirmedOtherTails: boolean) =>
     run(async () => {
@@ -113,6 +140,7 @@ export default function FillIn({
       setOtherShown([]);
       const byRef = new Map(reply.results.map((r) => [r.ref, r]));
       const done = chosen.filter((r) => byRef.get(r.field.ref)?.ok);
+      if (done.length > 0) onFilled?.();
       setFilled({
         snapshotId: review.page.snapshotId,
         undo: done.map((r) => ({ ref: r.field.ref, value: r.field.value, expect: r.value })),
@@ -170,11 +198,15 @@ export default function FillIn({
           void draft();
         }}
       >
-        <label htmlFor="fill-request" className="block font-semibold text-white">
+        <label
+          htmlFor={requestId}
+          className={preset ? 'sr-only' : 'block font-semibold text-white'}
+        >
           Fill in the page
         </label>
         <textarea
-          id="fill-request"
+          id={requestId}
+          hidden={preset !== undefined}
           rows={2}
           value={request}
           disabled={busy}
@@ -184,10 +216,11 @@ export default function FillIn({
         />
         <Button
           type="submit"
-          className="mt-2 min-h-11 w-full text-white"
+          variant={preset && review ? 'ghost' : 'primary'}
+          className={'mt-2 min-h-11 w-full' + (preset && review ? '' : ' text-white')}
           disabled={busy || !request.trim()}
         >
-          {busy && !review ? 'Drafting…' : 'Draft entries'}
+          {busy && !review ? 'Drafting…' : preset ? 'Draft again' : 'Draft entries'}
         </Button>
       </form>
 
@@ -207,7 +240,7 @@ export default function FillIn({
             <p className="text-sm text-white/80">Nothing to fill in from what is known so far.</p>
           ) : null}
           {review.rows.map((r) => {
-            const id = `fill-${r.field.ref}`;
+            const id = `${requestId}-${r.field.ref}`;
             const locked = busy || filled !== null;
             return (
               <div key={r.field.ref} className="rounded-xl border border-white/10 p-3">
