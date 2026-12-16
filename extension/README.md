@@ -1,0 +1,30 @@
+# AeroGap side window
+
+A Chrome or Edge extension that opens AeroGap in a movable window, about a quarter of the screen wide, beside the shop's maintenance software.
+
+## What it can do
+
+- Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you ask a question or tap **Read page** or **Draft entries**.
+- Answer questions about the open work order or squawk. Short values it may not change, such as status, record number and pick lists, are read for this too, and so are the rows of lists on the page (due lists, work orders, squawks) that bear on your question. Long text in a list, and columns naming who signed or inspected, are left out.
+- Type values you have reviewed into ordinary fields.
+
+It cannot click, save, submit or sign; `page.js` has no code that does. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page labelled with a different aircraft.
+
+It has no standing access to any site. Clicking the button grants that one tab, until it moves to another site.
+
+## Try it
+
+1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+2. Choose **Load unpacked** and pick this folder.
+3. For a local AeroGap, open the extension's **Options** and choose `localhost:5173`.
+4. Open your maintenance software and click the AeroGap button.
+
+## Limits
+
+- The form's contents, highlighted text and, when you ask a question, up to 60 list rows per question are sent to the AI provider. The rest of the page never leaves the browser.
+- A list must be loaded on the page to be read. Rows on its next page are not.
+- Do not highlight manual, service bulletin or parts catalogue text. CAMP's terms (Article II, item 10, read December 2026) do not allow excerpts shown in CAMP to be passed to a third party. Use the manuals linked in AeroGap instead.
+- Get your maintenance vendor's agreement before using it on live records.
+- In MyCMP (CAMP), open a record with **Action > Edit Discrepancy** first. ATA, category and other pick lists stay with you.
+- Rich-text editors, checkboxes and frames from another site are not filled.
+- Self-hosted AeroGap addresses must be added to `externally_connectable` in `manifest.json` and to `config.js`.
