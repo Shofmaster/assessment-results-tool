@@ -141,6 +141,14 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; \
   Flags: ignoreversion recursesubdirs createallsubdirs; \
   Excludes: "caddy.exe,WinSW.exe,install.ps1,uninstall.ps1,backup.ps1,restore.ps1,services\*,aerogap-mode.txt"
 
+; Electron 44 and later build ANGLE into the executable and no longer ship these
+; two libraries. An upgrade only adds and replaces files, so without this the
+; copies from an older shell would stay behind, unused and never patched again.
+; Reinstalling an older release puts its own copies back.
+[InstallDelete]
+Type: files; Name: "{app}\desktop\libEGL.dll"
+Type: files; Name: "{app}\desktop\libGLESv2.dll"
+
 ; Written here rather than taken from staging so this installer always produces
 ; a desktop install, whatever mode the staging directory was built for.
 ; main.cjs reads it to decide whether to supervise the backend or merely display

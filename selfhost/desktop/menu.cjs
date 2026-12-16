@@ -239,8 +239,11 @@ function showAbout(deps) {
 
   if (choice === 0) {
     // require here rather than at module load: clipboard is not needed unless
-    // someone opens this box.
-    require('electron').clipboard.writeText(detail);
+    // someone opens this box. Asynchronous since Electron 44, and another
+    // program can hold the clipboard, so a failure must not go unhandled.
+    require('electron')
+      .clipboard.writeText(detail)
+      .catch((err) => console.error('[aerogap] could not copy About details:', err));
   }
 }
 

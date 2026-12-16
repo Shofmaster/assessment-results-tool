@@ -16,6 +16,51 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-16 — Desktop and self-host 0.6.12: printing, Electron 45
+
+**Branch:** `release/0.6.12`
+
+The security fixes in 0.6.11 are included, so an older install can go straight
+to this version.
+
+### Summary
+
+- **Printing works** (PR #41). Print on the roster, org chart, Form 337 and
+  publication chapters opened a blank tab and reported "Popup blocked". It now
+  prints from inside the page, in browsers and in the desktop app.
+- **Electron 45.7.0** (Chromium 156) replaces Electron 33 in the desktop window.
+  Electron 33 no longer gets security fixes. Electron 45 is due to stop getting
+  them around 27 April 2027.
+- **electron-builder 26.18** replaces 25.1, with `tar` and `semver` held at fixed
+  versions through `overrides`. `npm audit` in `selfhost/desktop` reports no high
+  or critical advisory. The moderate ones left are all under electron-builder, a
+  build tool that is not installed on customer machines.
+- **Link manuals folder** opens at the folder already linked. Electron now starts
+  every dialog in Downloads unless told otherwise.
+- **About > Copy details** handles the clipboard call, which is now asynchronous.
+- **Permission checks** that arrive without a window are decided by the requesting
+  origin, so only AeroGap's own pages are allowed.
+- **Desktop installer** removes `libEGL.dll` and `libGLESv2.dll` left by an older
+  shell. Electron no longer ships them.
+- **Side window** (PRs #38 and #40): ask about the open work order or squawk, read
+  the lists on the page, and work through a pasted squawk list.
+
+### Notes
+
+- Existing installs keep their sign-in, linked folder and data.
+- The installed desktop program is about 90 MB larger on disk.
+- No backend functions changed since 0.6.11.
+
+### Known limits
+
+- The side window browser extension connects only to the hosted site. A
+  self-hosted address has to be added to its `manifest.json` and `config.js`
+  first (see `extension/README.md`).
+- Ask with Camera has not been tried with a real phone camera or live AI
+  answers.
+
+---
+
 ## 2026-12-16 — Desktop and self-host 0.6.11: security fixes, Ask with Camera
 
 **Branch:** `release/0.6.11`
