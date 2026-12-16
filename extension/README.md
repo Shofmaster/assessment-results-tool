@@ -6,11 +6,12 @@ A Chrome or Edge extension that opens AeroGap in a movable window, about a quart
 
 - Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you ask a question or tap **Read page** or **Draft entries**.
 - Answer questions about the open work order or squawk. Short values it may not change, such as status, record number and pick lists, are read for this too, and so are the rows of lists on the page (due lists, work orders, squawks) that bear on your question. Long text in a list, and columns naming who signed or inspected, are left out.
+- Look things up to answer a question: type in the software's own search box and press its Go button, or click a task number to view it, then return to the tab you were on. Up to three per question, and none while an entry form is open.
 - Type values you have reviewed into ordinary fields.
 - Open software from AeroGap's home screen with the side window beside it. A second click goes back to the same tab.
 - Tell AeroGap you are still working while the maintenance page is in front and the computer is in use, so you are not signed out after two hours.
 
-It cannot click, save, submit or sign; `page.js` has no code that does. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page labelled with a different aircraft.
+It cannot save, submit or sign. Its only clicks are in `look.js`: a search box's Go button, a link whose whole text is the task number asked for, and a tab that was already open. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page labelled with a different aircraft.
 
 It has no standing access to any site except AeroGap's own pages, where it only announces that it is installed. Clicking the button grants that one tab, until it moves to another site. Opening software from the home screen grants nothing: click the button on the record you want read.
 
