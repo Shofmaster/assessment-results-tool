@@ -268,6 +268,32 @@ export async function runAskWorkPackage(args: {
   });
 }
 
+/**
+ * Plain text to paste into the shop's own maintenance system. Leaves out the
+ * sample "work performed" and return-to-service wording: at this point nothing
+ * has been done, and pasted text should not say that it has.
+ */
+export function workPackageToWriteUp(pkg: AskWorkPackage, sources: AskSource[] = []): string {
+  const names = new Map(sources.map((s) => [s.tag, s.kind === 'record' ? s.label : s.docName]));
+  const blocks: string[] = ['DRAFT - edit to match what was found and done.'];
+  const discrepancy = pkg.exampleLogEntries.discrepancyWriteUp;
+  if (discrepancy) blocks.push(`DISCREPANCY\n${discrepancy}`);
+  if (pkg.troubleshootingSteps.length) {
+    const steps = pkg.troubleshootingSteps.map((s, i) => {
+      const refs = [...new Set(s.refTags.map((t) => names.get(t)).filter(Boolean))].join('; ');
+      return `${i + 1}. ${s.text} [${refs || 'no manual reference'}]`;
+    });
+    blocks.push(`PLANNED TROUBLESHOOTING\n${steps.join('\n')}`);
+  }
+  if (pkg.correctiveAction) blocks.push(`PROPOSED CORRECTIVE ACTION\n${pkg.correctiveAction}`);
+  if (pkg.partsNeeded.length) {
+    blocks.push(
+      `PARTS TO VERIFY\n${pkg.partsNeeded.map((p) => [p.partNumber, p.description].filter(Boolean).join(' - ')).join('\n')}`,
+    );
+  }
+  return blocks.join('\n\n');
+}
+
 /** Build a plain markdown summary for transcript/PDF when only the package is stored. */
 export function workPackageToMarkdown(pkg: AskWorkPackage): string {
   const lines: string[] = [];

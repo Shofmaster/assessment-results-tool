@@ -21,6 +21,7 @@ import {
   FiClipboard,
   FiLayers,
   FiCalendar,
+  FiCamera,
   FiEdit3,
   FiTool,
   FiSend,
@@ -46,6 +47,7 @@ export type NavIconKey =
   | 'clipboard'
   | 'layers'
   | 'calendar'
+  | 'camera'
   | 'edit'
   | 'tool'
   | 'send';
@@ -67,6 +69,7 @@ const NAV_ICONS: Record<NavIconKey, IconType> = {
   clipboard: FiClipboard,
   layers: FiLayers,
   calendar: FiCalendar,
+  camera: FiCamera,
   edit: FiEdit3,
   tool: FiTool,
   send: FiSend,
@@ -334,6 +337,17 @@ export const NAV_ITEMS: NavItemDef[] = [
     end: true,
     requires: ['logbook'],
     group: 'operations',
+  },
+
+  {
+    id: 'scan',
+    label: 'Ask with Camera',
+    path: '/scan',
+    icon: 'camera',
+    keywords: ['scan', 'camera', 'squawk', 'troubleshoot', 'mechanic', 'photo', 'ask'],
+    description: 'Point at a squawk or data plate and get answers from that aircraft’s manuals',
+    primary: true,
+    showInSplash: true,
   },
 
   // Primary (above collapsible groups) — Fleet left Operations so it stays visible

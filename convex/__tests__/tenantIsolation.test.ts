@@ -18,6 +18,7 @@ import * as manualSections from "../manualSections";
 import * as manuals from "../manuals";
 import * as projectAgentDocuments from "../projectAgentDocuments";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
+import * as technicalPublications from "../technicalPublications";
 
 /**
  * Two customers on one deployment. "rival" is a full admin of their own company
@@ -252,6 +253,34 @@ describe("aircraft records", () => {
       entries: [{ aircraftId: "ac:rival", rawText: "oil change" }],
     });
     expect(added).toHaveLength(1);
+  });
+});
+
+describe("manuals belonging to other aircraft", () => {
+  const list = (ctx: unknown, aircraftId: string) =>
+    run(technicalPublications.listOtherAircraftDocumentIds, ctx, { projectId: "proj:rival", aircraftId });
+
+  it("lists only documents linked to other aircraft, within the company", async () => {
+    const pub = (documentId: string, companyId: string, aircraftIds: string[]) => ({
+      _id: `pub:${documentId}:${aircraftIds}`,
+      companyId,
+      projectId: "proj:rival",
+      documentId,
+      aircraftIds,
+    });
+    tables.technicalPublications = [
+      pub("doc:mine", "co:rival", ["ac:rival"]),
+      pub("doc:other", "co:rival", ["ac:rival-2"]),
+      pub("doc:fleet", "co:rival", []),
+      pub("doc:both", "co:rival", ["ac:rival-2"]),
+      pub("doc:both", "co:rival", ["ac:rival"]),
+      pub("doc:secret", "co:victim", ["ac:victim"]),
+    ];
+    expect(await list(rival, "ac:rival")).toEqual(["doc:other"]);
+  });
+
+  it("refuses another company's aircraft", async () => {
+    await expect(list(rival, "ac:victim")).rejects.toThrow(/not found in this project/);
   });
 });
 

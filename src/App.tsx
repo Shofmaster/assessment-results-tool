@@ -39,6 +39,7 @@ const ManualWriter = lazy(() => import('./components/ManualWriter'));
 const ManualManagement = lazy(() => import('./components/ManualManagement'));
 const LogbookRouteGuard = lazy(() => import('./components/LogbookRouteGuard'));
 const LogbookEntryReviewPage = lazy(() => import('./components/LogbookEntryReviewPage'));
+const JobScan = lazy(() => import('./components/scan/JobScan'));
 const FleetView = lazy(() => import('./components/FleetView'));
 const Form337 = lazy(() => import('./components/Form337'));
 const AerogapDashboard = lazy(() => import('./components/AerogapDashboard'));
@@ -315,6 +316,7 @@ function App() {
                 <Route path="/schedule" element={<ErrorBoundary><InspectionSchedule /></ErrorBoundary>} />
                 <Route path="/logbook" element={<ErrorBoundary><LogbookRouteGuard /></ErrorBoundary>} />
                 <Route path="/logbook/entry-review" element={<ErrorBoundary><LogbookEntryReviewPage /></ErrorBoundary>} />
+                <Route path="/scan" element={<ErrorBoundary><JobScan /></ErrorBoundary>} />
                 <Route path="/fleet" element={<ErrorBoundary><FleetView /></ErrorBoundary>} />
                 <Route path="/form-337" element={<ErrorBoundary><Form337 /></ErrorBoundary>} />
                 <Route path="/analytics" element={<ErrorBoundary><AnalyticsDashboard /></ErrorBoundary>} />
