@@ -1,0 +1,169 @@
+import { appOrigin } from './config.js';
+import { fillFields, readPage, tailsOnPage } from './page.js';
+
+const MIN_WIDTH = 380;
+
+/** { cmpTabId, windowId, appTabId, shrunk } for the side window now open. */
+async function session() {
+  return (await chrome.storage.session.get('side')).side ?? {};
+}
+async function remember(patch) {
+  await chrome.storage.session.set({ side: { ...(await session()), ...patch } });
+}
+
+chrome.action.onClicked.addListener(async (tab) => {
+  // Clicking the button is what lets us read this tab, and only this tab.
+  if (/^https?:/.test(tab.url ?? '')) await remember({ cmpTabId: tab.id });
+  const { windowId } = await session();
+  if (windowId !== undefined) {
+    try {
+      await chrome.windows.update(windowId, { focused: true });
+      return;
+    } catch {
+      // It was closed; open a new one.
+    }
+  }
+  await openSideWindow(tab.windowId);
+});
+
+async function openSideWindow(cmpWindowId) {
+  const url = `${await appOrigin()}/side-window?ext=${chrome.runtime.id}`;
+  const { bounds } = await chrome.storage.local.get('bounds');
+  const cmp = await chrome.windows.get(cmpWindowId);
+  const width = Math.max(MIN_WIDTH, Math.round(cmp.width / 4));
+  const beside = { width, height: cmp.height, left: cmp.left + cmp.width - width, top: cmp.top };
+
+  // Where it was last put, else beside the page, else wherever the browser allows:
+  // a position is refused when it falls off the screen.
+  let opened;
+  let place;
+  for (place of [bounds, beside, {}]) {
+    if (!place) continue;
+    try {
+      opened = await chrome.windows.create({ url, type: 'popup', ...place });
+      break;
+    } catch (err) {
+      if (place !== bounds && place !== beside) throw err;
+    }
+  }
+
+  let shrunk;
+  // Make room, so the side window does not sit on top of the page.
+  if (place === beside && cmp.width - width >= 600) {
+    if (cmp.state !== 'normal') await chrome.windows.update(cmpWindowId, { state: 'normal' });
+    await chrome.windows.update(cmpWindowId, {
+      left: cmp.left,
+      top: cmp.top,
+      width: cmp.width - width,
+      height: cmp.height,
+    });
+    shrunk = { id: cmpWindowId, state: cmp.state, width: cmp.width, to: cmp.width - width };
+    await chrome.windows.update(opened.id, { focused: true });
+  }
+  await remember({ windowId: opened.id, appTabId: opened.tabs[0].id, shrunk });
+}
+
+chrome.windows.onBoundsChanged.addListener(async (win) => {
+  if (win.id !== (await session()).windowId || win.state !== 'normal') return;
+  const { left, top, width, height } = win;
+  await chrome.storage.local.set({ bounds: { left, top, width, height } });
+});
+
+chrome.windows.onRemoved.addListener(async (id) => {
+  const { windowId, shrunk } = await session();
+  if (id !== windowId) return;
+  await chrome.storage.session.remove('side');
+  if (!shrunk) return;
+  try {
+    const win = await chrome.windows.get(shrunk.id);
+    // Give the space back unless the person has resized it since.
+    if (win.state !== 'normal' || Math.abs(win.width - shrunk.to) > 20) return;
+    await chrome.windows.update(
+      shrunk.id,
+      shrunk.state === 'maximized' ? { state: 'maximized' } : { width: shrunk.width }
+    );
+  } catch {
+    // That window was closed too.
+  }
+});
+
+chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
+  handle(message, sender).then(reply, (err) =>
+    reply({ ok: false, error: 'failed', detail: String(err?.message ?? err) })
+  );
+  return true;
+});
+
+async function handle(message, sender) {
+  const { appTabId, cmpTabId } = await session();
+  // Only the window this extension opened, still showing AeroGap, may ask.
+  if (sender.tab?.id !== appTabId || sender.origin !== (await appOrigin()))
+    return { ok: false, error: 'refused' };
+  if (cmpTabId === undefined) return { ok: false, error: 'no-page' };
+
+  const inPage = (func, args, frameId) =>
+    chrome.scripting.executeScript({
+      target:
+        frameId === undefined
+          ? { tabId: cmpTabId, allFrames: true }
+          : { tabId: cmpTabId, frameIds: [frameId] },
+      func,
+      args,
+    });
+  try {
+    await inPage(() => true, [], 0);
+  } catch {
+    // Access ends when the tab moves to another site, until the button is clicked again.
+    return { ok: false, error: 'no-access' };
+  }
+
+  if (message?.type === 'read') {
+    const snapshotId = crypto.randomUUID();
+    const frames = (await inPage(readPage, [snapshotId])).filter((f) => f.result);
+    const tab = await chrome.tabs.get(cmpTabId);
+    return {
+      ok: true,
+      page: {
+        snapshotId,
+        title: tab.title ?? '',
+        host: tab.url ? new URL(tab.url).host : '',
+        text: frames
+          .map((f) => f.result.text)
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(0, 20000),
+        fields: frames
+          .flatMap((f) =>
+            f.result.fields.map((field) => ({ ...field, ref: `${f.frameId}:${field.ref}` }))
+          )
+          .slice(0, 80),
+      },
+    };
+  }
+
+  if (message?.type === 'fill') {
+    const { snapshotId, tail, otherTails, confirmedOtherTails, items } = message;
+    const seen = new Set(
+      (await inPage(tailsOnPage, [[tail, ...otherTails]])).flatMap((f) => f.result ?? [])
+    );
+    if (!seen.has(tail)) return { ok: false, error: 'tail-missing' };
+    const others = otherTails.filter((t) => seen.has(t));
+    if (others.length && !confirmedOtherTails)
+      return { ok: false, error: 'other-tails', tails: others };
+
+    const byFrame = new Map();
+    for (const item of items) {
+      const [frame, ref] = item.ref.split(':');
+      const list = byFrame.get(Number(frame)) ?? [];
+      list.push({ ref, value: item.value, expect: item.expect });
+      byFrame.set(Number(frame), list);
+    }
+    const results = [];
+    for (const [frameId, list] of byFrame) {
+      const [frame] = await inPage(fillFields, [snapshotId, list], frameId);
+      results.push(...(frame.result ?? []).map((r) => ({ ...r, ref: `${frameId}:${r.ref}` })));
+    }
+    return { ok: true, results };
+  }
+  return { ok: false, error: 'unknown' };
+}

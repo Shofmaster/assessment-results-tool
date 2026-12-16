@@ -40,6 +40,7 @@ const ManualManagement = lazy(() => import('./components/ManualManagement'));
 const LogbookRouteGuard = lazy(() => import('./components/LogbookRouteGuard'));
 const LogbookEntryReviewPage = lazy(() => import('./components/LogbookEntryReviewPage'));
 const JobScan = lazy(() => import('./components/scan/JobScan'));
+const SideWindow = lazy(() => import('./components/cmp/SideWindow'));
 const FleetView = lazy(() => import('./components/FleetView'));
 const Form337 = lazy(() => import('./components/Form337'));
 const AerogapDashboard = lazy(() => import('./components/AerogapDashboard'));
@@ -115,6 +116,28 @@ function App() {
   const viewTitle = /^\/companies\/[^/]+\/projects$/.test(location.pathname)
     ? 'Company projects'
     : getViewTitle(location.pathname);
+
+  // Opened beside the maintenance software by the browser extension: no menu or header.
+  if (location.pathname === '/side-window') {
+    return (
+      <AuthGate>
+        <ConfirmDialogProvider>
+          <IdleLogoutGuard />
+          <ActiveProjectAutoSelect />
+          <main
+            id="main-content"
+            className="h-dvh overflow-y-auto bg-gradient-to-br from-navy-900 to-navy-700"
+          >
+            <ErrorBoundary>
+              <Suspense fallback={<p className="p-4 text-sm text-white/70">Loading…</p>}>
+                <SideWindow />
+              </Suspense>
+            </ErrorBoundary>
+          </main>
+        </ConfirmDialogProvider>
+      </AuthGate>
+    );
+  }
 
   const isDarkMode = theme === 'dark';
   const toasterStyle = isDarkMode
