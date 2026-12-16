@@ -6,12 +6,17 @@
  * saving and signing can only be done by the person at the keyboard.
  */
 
-/** Visible text plus the fields that may be filled. Remembers the fields for `fillFields`. */
+/**
+ * The fields that may be filled, plus any text the person has highlighted.
+ * Never the page as a whole: these systems show manual excerpts that their terms
+ * do not allow to be passed on, and what is returned here goes to an AI provider.
+ * Remembers the fields for `fillFields`.
+ */
 export function readPage(snapshotId) {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SELECT', 'TEXTAREA']);
   // Signing, certifying and closing stay with the mechanic, so these are never offered.
   const OFF_LIMITS =
-    /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|status|disposition|social security|ssn|card number|cvv)\b/i;
+    /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|status|disposition|technician|c\/w|cw|compl(ied|iance)|social security|ssn|card number|cvv)\b/i;
   const FILLABLE_INPUTS = new Set([
     'text',
     'search',
@@ -95,19 +100,30 @@ export function readPage(snapshotId) {
   }
 
   window.__aerogapSnapshot = { id: snapshotId, href: location.href, elements };
-  return { title: document.title, text: textOf(document.body).slice(0, 15000), fields };
+  return {
+    selection: String(window.getSelection() ?? '')
+      .trim()
+      .slice(0, 6000),
+    fields,
+  };
 }
 
-/** Which of these registrations are showing on the page, hyphens ignored. */
-export function tailsOnPage(tails) {
+/**
+ * Which aircraft the page is about. `labelled` comes from a "Reg #" or "Tail"
+ * label and names the open record; `seen` is every known tail showing anywhere,
+ * which in some systems is a menu of the whole fleet.
+ */
+export function aircraftOnPage(tails) {
   const parts = [];
   const walk = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) parts.push(node.nodeValue);
-    else if (node.nodeType === Node.ELEMENT_NODE) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.nodeValue.replace(/\s+/g, ' ').trim();
+      if (text) parts.push(text);
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
       if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA'].includes(node.tagName)) return;
       if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true })) return;
       // A fleet dropdown lists every aircraft; only the one picked counts.
-      if (node.tagName === 'SELECT') parts.push(node.selectedOptions[0]?.text);
+      if (node.tagName === 'SELECT') parts.push(node.selectedOptions[0]?.text ?? '');
       else if (node.tagName === 'INPUT') {
         if (['text', 'search'].includes(node.type)) parts.push(node.value);
       } else node.childNodes.forEach(walk);
@@ -115,10 +131,19 @@ export function tailsOnPage(tails) {
   };
   if (document.body) walk(document.body);
   const text = parts.join('\n').toUpperCase();
-  return tails.filter((tail) => {
+
+  const labelled = [];
+  const LABEL =
+    /(?:^|\n)(?:(?:A\/C|AIRCRAFT) )?(?:REG(?:ISTRATION)?\.?|TAIL)(?: ?(?:#|NO\.?|NUMBER|MARK))?\s*:?\s*([A-Z0-9-]{2,10})(?=\s|$)(?:\s+(?:SERIAL|S\/N)(?: ?(?:#|NO\.?|NUMBER))?\s*:?\s*([A-Z0-9-]{2,20})(?=\s|$))?/g;
+  for (const [, tail, serial = ''] of text.matchAll(LABEL)) {
+    // A registration has a digit or a hyphen; "REGISTRATION EXPIRES" does not.
+    if (/[\d-]/.test(tail)) labelled.push({ tail, serial });
+  }
+  const seen = tails.filter((tail) => {
     const chars = tail.toUpperCase().replace(/[^A-Z0-9]/g, '');
     return chars && new RegExp(`(^|[^A-Z0-9])${[...chars].join('-?')}($|[^A-Z0-9])`).test(text);
   });
+  return { labelled, seen };
 }
 
 /**

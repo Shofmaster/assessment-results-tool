@@ -1,7 +1,7 @@
 /** Drafts values for the open maintenance page. The mechanic reviews every one. */
 import { DEFAULT_CLAUDE_MODEL } from '../../constants/claude';
 import { createClaudeMessage } from '../claudeProxy';
-import type { CmpField, CmpPage } from './bridge';
+import { pageText, type CmpField, type CmpPage } from './bridge';
 
 export interface DraftEntry {
   field: CmpField;
@@ -76,7 +76,7 @@ export async function draftEntries(args: {
             `AIRCRAFT\n${tailNumber}`,
             `JOB\n${job || 'Nothing recorded.'}`,
             `ANSWER\n${answer || 'None.'}`,
-            `PAGE\n${page.text.slice(0, 8_000)}`,
+            `PAGE\n${pageText(page) || 'Nothing yet.'}`,
             `FIELDS\n${JSON.stringify(page.fields)}`,
           ].join('\n\n'),
         },

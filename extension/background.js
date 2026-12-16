@@ -1,5 +1,5 @@
 import { appOrigin } from './config.js';
-import { fillFields, readPage, tailsOnPage } from './page.js';
+import { aircraftOnPage, fillFields, readPage } from './page.js';
 
 const MIN_WIDTH = 380;
 
@@ -94,6 +94,17 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   return true;
 });
 
+const plain = (tail) => tail.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** The open record's aircraft when the page labels exactly one, plus known tails showing. */
+async function findAircraft(inPage, tails) {
+  const frames = (await inPage(aircraftOnPage, [tails])).map((f) => f.result).filter(Boolean);
+  const labelled = frames.flatMap((f) => f.labelled);
+  const open = new Set(labelled.map((a) => plain(a.tail))).size === 1 ? labelled[0] : null;
+  if (open) open.serial = labelled.find((a) => a.serial)?.serial ?? '';
+  return { open, seen: new Set(frames.flatMap((f) => f.seen)) };
+}
+
 async function handle(message, sender) {
   const { appTabId, cmpTabId } = await session();
   // Only the window this extension opened, still showing AeroGap, may ask.
@@ -127,11 +138,11 @@ async function handle(message, sender) {
         snapshotId,
         title: tab.title ?? '',
         host: tab.url ? new URL(tab.url).host : '',
-        text: frames
-          .map((f) => f.result.text)
+        aircraft: (await findAircraft(inPage, [])).open,
+        selection: frames
+          .map((f) => f.result.selection)
           .filter(Boolean)
-          .join('\n\n')
-          .slice(0, 20000),
+          .join('\n\n'),
         fields: frames
           .flatMap((f) =>
             f.result.fields.map((field) => ({ ...field, ref: `${f.frameId}:${field.ref}` }))
@@ -143,13 +154,16 @@ async function handle(message, sender) {
 
   if (message?.type === 'fill') {
     const { snapshotId, tail, otherTails, confirmedOtherTails, items } = message;
-    const seen = new Set(
-      (await inPage(tailsOnPage, [[tail, ...otherTails]])).flatMap((f) => f.result ?? [])
-    );
-    if (!seen.has(tail)) return { ok: false, error: 'tail-missing' };
-    const others = otherTails.filter((t) => seen.has(t));
-    if (others.length && !confirmedOtherTails)
-      return { ok: false, error: 'other-tails', tails: others };
+    const { open, seen } = await findAircraft(inPage, [tail, ...otherTails]);
+    if (open) {
+      if (plain(open.tail) !== plain(tail)) return { ok: false, error: 'tail-missing' };
+    } else {
+      // Nothing says whose record this is, so a page showing several is the person's call.
+      if (!seen.has(tail)) return { ok: false, error: 'tail-missing' };
+      const others = otherTails.filter((t) => seen.has(t));
+      if (others.length && !confirmedOtherTails)
+        return { ok: false, error: 'other-tails', tails: others };
+    }
 
     const byFrame = new Map();
     for (const item of items) {

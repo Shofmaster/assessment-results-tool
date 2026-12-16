@@ -15,7 +15,10 @@ export interface CmpPage {
   snapshotId: string;
   title: string;
   host: string;
-  text: string;
+  /** The open record's aircraft, when the page labels one. */
+  aircraft: { tail: string; serial: string } | null;
+  /** Only what the mechanic highlighted. The rest of the page is never sent. */
+  selection: string;
   fields: CmpField[];
 }
 
@@ -78,6 +81,14 @@ function send<T>(message: unknown): Promise<T | Failure> {
   });
 }
 
+/** What AI may see of the page: highlighted text and the form, nothing else. */
+export function pageText(page: CmpPage): string {
+  const filled = page.fields
+    .filter((f) => f.value.trim())
+    .map((f) => `${f.label}: ${f.options?.find((o) => o.value === f.value)?.label ?? f.value}`);
+  return [page.selection, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+}
+
 export function readCmpPage(): Promise<ReadReply> {
   return send<ReadReply>({ type: 'read' });
 }
@@ -99,7 +110,7 @@ export function explainFailure(failure: Failure, tail = 'this aircraft'): string
     case 'no-access':
       return 'Go to your maintenance software tab and click the AeroGap button there, so AeroGap may read it.';
     case 'tail-missing':
-      return `${tail} is not showing on that page, so nothing was filled in. Open the record for ${tail} first.`;
+      return `That page is not for ${tail}, so nothing was filled in. Open the record for ${tail} first.`;
     case 'refused':
     case 'no-extension':
       return 'This window is not connected. Close it, then click the AeroGap button in your browser toolbar.';

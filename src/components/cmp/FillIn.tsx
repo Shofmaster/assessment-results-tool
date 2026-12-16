@@ -279,7 +279,9 @@ export default function FillIn({
             >
               <p className="flex gap-2 font-semibold">
                 <FiAlertTriangle className="mt-0.5 shrink-0" aria-hidden />
-                That page also shows {otherShown.join(', ')}. Is the open form for {tail}?
+                That page also shows {otherShown.slice(0, 3).join(', ')}
+                {otherShown.length > 3 ? ` and ${otherShown.length - 3} more` : ''}. Is the open
+                form for {tail}?
               </p>
               <Button
                 variant="ghost"

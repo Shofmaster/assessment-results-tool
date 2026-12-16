@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript shipped to the browser as is
-import { fillFields, readPage, tailsOnPage } from '../../../extension/page.js';
+import { aircraftOnPage, fillFields, readPage } from '../../../extension/page.js';
 
 type Field = { ref: string; label: string; value: string };
-const read = (id = 's1') => readPage(id) as { text: string; fields: Field[] };
+const read = (id = 's1') => readPage(id) as { selection: string; fields: Field[] };
 const labels = () => read().fields.map((f) => f.label);
 
 beforeEach(() => {
@@ -26,12 +26,16 @@ describe('reading the maintenance page', () => {
     expect(labels()).toEqual(['Discrepancy', 'ATA']);
   });
 
-  it('leaves scripts and passwords out of the text', () => {
-    expect(JSON.stringify(read())).not.toMatch(/secret|hunter2/);
-    expect(read().text).toContain('N650GA');
+  it('returns page text only when it is highlighted', () => {
+    document.body.insertAdjacentHTML('beforeend', '<p id="m">AMM excerpt</p><p id="q">HYD PRESS LOW</p>');
+    window.getSelection()?.removeAllRanges();
+    expect(JSON.stringify(read())).not.toMatch(/secret|hunter2|N650GA|AMM excerpt/);
+    window.getSelection()?.selectAllChildren(document.getElementById('q')!);
+    expect(read().selection).toBe('HYD PRESS LOW');
+    expect(JSON.stringify(read())).not.toContain('AMM excerpt');
   });
 
-  it.each(['Performed By', 'Sign-off', 'RTS', 'Return to service', 'A&P Cert No.', 'RII Inspected By', 'Initials', 'approvedBy'])(
+  it.each(['Performed By', 'Sign-off', 'RTS', 'Return to service', 'A&P Cert No.', 'RII Inspected By', 'Initials', 'approvedBy', 'C/W Date', 'Technician', 'Compliance date'])(
     'treats "%s" as off limits',
     (label) => {
       document.body.innerHTML = `<label>${label.replace('&', '&amp;')} <input></label>`;
@@ -48,12 +52,38 @@ describe('reading the maintenance page', () => {
 describe('finding the aircraft on the page', () => {
   it('matches whole registrations, with or without hyphens', () => {
     document.body.innerHTML = '<p>C-FABC and N650GAX</p><input value="n120cj">';
-    expect(tailsOnPage(['CFABC', 'N650GA', 'N120CJ'])).toEqual(['CFABC', 'N120CJ']);
+    expect(aircraftOnPage(['CFABC', 'N650GA', 'N120CJ']).seen).toEqual(['CFABC', 'N120CJ']);
   });
 
   it('counts only the chosen aircraft in a fleet dropdown', () => {
     document.body.innerHTML = '<select><option>N1AA</option><option selected>N2BB</option></select>';
-    expect(tailsOnPage(['N1AA', 'N2BB'])).toEqual(['N2BB']);
+    expect(aircraftOnPage(['N1AA', 'N2BB']).seen).toEqual(['N2BB']);
+  });
+});
+
+describe('finding whose record is open', () => {
+  const labelled = (html: string) => {
+    document.body.innerHTML = html;
+    return aircraftOnPage([]).labelled;
+  };
+
+  it('takes the labelled aircraft, not the fleet menu', () => {
+    const menu = '<b>AIRCRAFT</b><a>N1289D</a><a>N9876</a><a>605DEMO</a>';
+    expect(labelled(`${menu}<h4>Aircraft Info</h4><span>Reg #:</span> <span>605DEMO</span><span>Serial:</span><span>N-DEMO6</span>`)).toEqual([
+      { tail: '605DEMO', serial: 'N-DEMO6' },
+    ]);
+  });
+
+  it.each([
+    ['<p>Registration: C-FABC</p>', 'C-FABC'],
+    ['<table><tr><td>Tail Number</td><td><input value="n650ga"></td></tr></table>', 'N650GA'],
+    ['<p>A/C Reg No. N12AB</p>', 'N12AB'],
+  ])('reads %s', (html, tail) => {
+    expect(labelled(html).map((a: { tail: string }) => a.tail)).toEqual([tail]);
+  });
+
+  it('ignores words that only look like a label', () => {
+    expect(labelled('<p>Registration expires soon</p><p>Regular check</p><p>Tail rotor</p>')).toEqual([]);
   });
 });
 

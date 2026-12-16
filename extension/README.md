@@ -4,10 +4,10 @@ A Chrome or Edge extension that opens AeroGap in a movable window, about a quart
 
 ## What it can do
 
-- Read the page you are on when you click its button, and again when you tap **Read page** or **Draft entries**.
+- Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you tap **Read page** or **Draft entries**.
 - Type values you have reviewed into ordinary fields.
 
-It cannot click, save, submit or sign; `page.js` has no code that does. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page that does not show the aircraft you are working on.
+It cannot click, save, submit or sign; `page.js` has no code that does. It never offers password, signature, certificate, approval, status or return-to-service fields. It refuses to fill a page labelled with a different aircraft.
 
 It has no standing access to any site. Clicking the button grants that one tab, until it moves to another site.
 
@@ -20,6 +20,8 @@ It has no standing access to any site. Clicking the button grants that one tab, 
 
 ## Limits
 
-- Page text is sent to the AI provider to be read. Check your maintenance vendor's terms before using it on live records.
+- The form's contents and highlighted text are sent to the AI provider. The rest of the page never leaves the browser.
+- Do not highlight manual, service bulletin or parts catalogue text. CAMP's terms (Article II, item 10, read December 2026) do not allow excerpts shown in CAMP to be passed to a third party. Use the manuals linked in AeroGap instead.
+- Get your maintenance vendor's agreement before using it on live records.
 - Rich-text editors, checkboxes and frames from another site are not filled.
 - Self-hosted AeroGap addresses must be added to `externally_connectable` in `manifest.json` and to `config.js`.

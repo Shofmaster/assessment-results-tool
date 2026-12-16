@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
-import { explainFailure, readCmpPage } from '../../services/cmp/bridge';
-import { readPageText } from '../../services/jobScan/screenReader';
+import { explainFailure, pageText, readCmpPage } from '../../services/cmp/bridge';
+import { coerceReading, readPageText } from '../../services/jobScan/screenReader';
 import { useAppStore } from '../../store/appStore';
 import JobAircraft from '../scan/JobAircraft';
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
 import FillIn from './FillIn';
+
+const HIGHLIGHT = 'Highlight the squawk on the page, then click Read page.';
 
 /**
  * AeroGap beside the shop's maintenance software. The browser extension opens
@@ -47,13 +49,20 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
       if (abort.signal.aborted) return;
       if (!reply.ok) throw new Error(explainFailure(reply));
       setPageName(reply.page.title || reply.page.host);
-      const result = await readPageText(reply.page.text, abort.signal);
+      const text = pageText(reply.page);
+      const result = text ? await readPageText(text, abort.signal) : coerceReading({});
       if (abort.signal.aborted) return;
       // Each page is its own record; nothing carries over from the last one.
       clearFacts();
       setAnswer('');
-      applyReading(result);
-      if (!result.useful) setError('No job details were found on that page.');
+      const { aircraft: open } = reply.page;
+      // The page's own "Reg #" outranks a tail the AI picked out of the text.
+      applyReading(
+        open
+          ? { ...result, useful: true, tailNumber: open.tail, aircraftSerial: open.serial }
+          : result
+      );
+      if (!result.useful) setError(HIGHLIGHT);
     } catch (err) {
       if (abort.signal.aborted || err instanceof ClaudeRequestCancelledError) return;
       setError(err instanceof Error ? err.message : 'That page could not be read.');
@@ -98,6 +107,8 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           {error}
         </p>
       ) : null}
+
+      {!facts.plainEnglish && !error ? <p className="text-sm text-white/80">{HIGHLIGHT}</p> : null}
 
       {facts.plainEnglish ? (
         <section
