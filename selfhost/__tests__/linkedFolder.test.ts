@@ -125,6 +125,25 @@ describe('linkedFolder path sandbox', () => {
     expect(await service.readAppFile('proj1.aqv.json')).toBe('{"shared":true}');
   });
 
+  it('opens the picker at the linked folder, and leaves the start to the OS when none is', async () => {
+    const { dialog } = require_(electronStub);
+    const original = dialog.showOpenDialog;
+    const seen: Array<{ defaultPath?: string }> = [];
+    dialog.showOpenDialog = async (options: { defaultPath?: string }) => {
+      seen.push(options);
+      return { canceled: true, filePaths: [] };
+    };
+    try {
+      await service.pick();
+      service.clearState();
+      await service.pick();
+    } finally {
+      dialog.showOpenDialog = original;
+    }
+    expect(seen[0].defaultPath).toBe(path.resolve(tmp, 'manuals'));
+    expect(seen[1]).not.toHaveProperty('defaultPath');
+  });
+
   it('clearState unlinks the folder', () => {
     expect(service.status().linked).toBe(true);
     service.clearState();

@@ -16,6 +16,36 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-16 — Desktop shell: Electron 45
+
+**Branch:** `deps/electron-45` (on top of `release/0.6.11`, not yet released)
+
+### Summary
+
+- **Electron 45.7.0** (Chromium 156) replaces Electron 33 in the desktop window.
+  This closes the known limit listed under 0.6.11. Electron 45 is due to stop
+  getting fixes around 27 April 2027.
+- **electron-builder 26.18** replaces 25.1, with `tar` and `semver` held at fixed
+  versions through `overrides`. `npm audit` in `selfhost/desktop` reports no high
+  or critical advisory. Eleven moderate ones remain, all under electron-builder
+  (through `glob` and `minimatch`); it is a build tool and is not installed on
+  customer machines.
+- **Link manuals folder** opens at the folder already linked. Electron now starts
+  every dialog in Downloads unless told otherwise.
+- **About > Copy details** handles the clipboard call, which is now asynchronous.
+- **Permission checks** that arrive without a window are decided by the requesting
+  origin, so only AeroGap's own pages are allowed.
+- **Installer** removes `libEGL.dll` and `libGLESv2.dll` left by an older shell.
+  Electron no longer ships them.
+
+### Notes
+
+- Existing installs keep their sign-in, linked folder and data. Checked by opening
+  a profile made with the Electron 33 shell.
+- The installed program is about 90 MB larger on disk.
+
+---
+
 ## 2026-12-15 — Desktop and self-host 0.6.11: security fixes
 
 **Branch:** `release/0.6.11`

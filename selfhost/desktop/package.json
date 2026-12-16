@@ -13,8 +13,14 @@
     "make-icon": "electron scripts/make-icon.cjs"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.1.9",
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    }
   },
   "build": {
     "appId": "com.aviationqualitycompany.aerogap.desktop",

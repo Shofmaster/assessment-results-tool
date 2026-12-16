@@ -1,9 +1,8 @@
 /**
  * Native linked-manuals folder for the desktop shell.
  *
- * Chromium's File System Access API cannot keep permission across restarts on
- * Electron 33 (and even on 40+ the check handler often gets null webContents).
- * Desktop therefore stores an absolute OS path in userData and reads/writes via
+ * Chromium's File System Access API does not reliably keep permission across
+ * restarts inside the shell. Desktop therefore stores an absolute OS path in userData and reads/writes via
  * Node fs. The renderer never holds a FileSystemDirectoryHandle on this path.
  *
  * Path sandbox: every relative path is resolved under the linked root; escapes
@@ -103,9 +102,14 @@ function createLinkedFolderService(userDataDir, getWindow) {
    */
   async function pick(win) {
     const browserWindow = win || (typeof getWindow === 'function' ? getWindow() : null);
+    // Since Electron 43 a dialog without defaultPath always opens in Downloads;
+    // Windows no longer restores the last folder used. Start at the folder that
+    // is linked now, so changing it does not mean finding it again.
+    const current = status();
     const opts = {
       title: 'Link manuals folder',
       properties: ['openDirectory'],
+      ...(current.linked ? { defaultPath: current.path } : {}),
     };
     const result = browserWindow && !browserWindow.isDestroyed()
       ? await dialog.showOpenDialog(browserWindow, opts)

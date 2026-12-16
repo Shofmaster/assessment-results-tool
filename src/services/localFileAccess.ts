@@ -2,7 +2,7 @@
  * Linked manuals folder access — desktop (Node fs via Electron) or browser
  * (File System Access API + IndexedDB).
  *
- * Desktop cannot keep Chromium FSA grants across restarts on Electron 33, so
+ * Desktop does not rely on Chromium keeping FSA grants across restarts:
  * the shell stores an absolute path and reads/writes through aerogapShell.folder.
  * Browser seats keep the FSA handle in IndexedDB.
  *
