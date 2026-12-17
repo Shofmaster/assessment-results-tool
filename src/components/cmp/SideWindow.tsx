@@ -4,18 +4,21 @@ import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
 import { recordActivity } from '../../hooks/useIdleLogout';
 import {
   explainFailure,
+  explainNoLook,
   isOldExtension,
+  lookInCmp,
   OLD_EXTENSION,
   pageText,
   readCmpPage,
   workingInCmp,
+  type LookKind,
 } from '../../services/cmp/bridge';
 import { coerceReading, readPageText } from '../../services/jobScan/screenReader';
 import { FEATURE_KEYS } from '../../config/featureKeys';
 import { useTheme } from '../../context/ThemeContext';
 import { useIsFeatureEnabled } from '../../hooks/useConvexData';
 import { useAppStore } from '../../store/appStore';
-import AskPanel, { type AskOpenPage } from '../ask/AskPanel';
+import AskPanel, { type AskLookup, type AskOpenPage } from '../ask/AskPanel';
 import { AircraftSelect, ManualsInUse, PendingAircraft } from '../scan/JobAircraft';
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
@@ -132,6 +135,24 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
     return { title, text: pageText(reply.page) };
   };
 
+  // Searches or opens a task for the question being asked, then puts the mechanic's own tab back.
+  const lookUp = async (kind: LookKind, term: string): Promise<AskLookup> => {
+    const reply = await lookInCmp(kind, term);
+    if (!reply.ok) return { none: explainNoLook(reply) };
+    const { aircraft: open, rows, times, title } = reply.page;
+    if (open && aircraft && plain(open.tail) !== plain(aircraft.tailNumber))
+      return {
+        none: `That page is for ${open.tail}, not ${aircraft.tailNumber}, so it was not used.`,
+      };
+    const what = kind === 'open' ? `Task ${term}` : `Search for "${term}"`;
+    if (rows.length === 0)
+      return { none: `${what}: no matching rows showed. That does not prove it is not tracked.` };
+    return {
+      title: `${what}, ${title}`,
+      text: [...times, `${what}, matching rows:`, ...rows].join('\n'),
+    };
+  };
+
   const otherTails = (fleet ?? []).filter((a) => a._id !== aircraft?._id).map((a) => a.tailNumber);
   const about = aircraft?.tailNumber;
   const hasManuals = Boolean(job.askScope?.documentIds.length);
@@ -216,6 +237,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
             onAnswer={onAnswer}
             enableRecordTools={enableRecordTools}
             readOpenPage={readOpenPage}
+            lookUp={lookUp}
             docked
             placeholder="Ask about this page…"
             contextLabel="Check the manual before doing the work."
