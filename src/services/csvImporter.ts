@@ -307,7 +307,7 @@ const MONTH_NAMES: Record<string, string> = {
  */
 export function normaliseDate(raw: string, dayFirst = false): string | null {
   // Spreadsheets and databases often add a time.
-  const date = parseDate(raw.trim().replace(/[T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?( ?[AP]M)?(Z|[+-]\d{2}:?\d{2})?$/i, ''), dayFirst);
+  const date = parseDate(raw.trim().replace(/(?:\s+|(?<=\d)T)\d{1,2}:\d{2}.*$/, ''), dayFirst);
   if (!date) return null;
   const real = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(real.getTime()) && real.toISOString().startsWith(date) ? date : null;
@@ -320,9 +320,10 @@ function parseDate(s: string, dayFirst: boolean): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
   // MM/DD/YYYY or MM-DD-YYYY, the other way round in a day-first file.
-  let m = s.match(/^(\d{1,2})([/-])(\d{1,2})\2(\d{4})$/);
+  let m = s.match(/^(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})$/);
   if (m) {
-    const [, a, , b, y] = m;
+    const [, a, , b, yr] = m;
+    const y = yr.length === 2 ? (parseInt(yr) >= 70 ? `19${yr}` : `20${yr}`) : yr;
     const [mo, d] = dayFirst ? [b, a] : [a, b];
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }

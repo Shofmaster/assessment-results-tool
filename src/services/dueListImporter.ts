@@ -35,10 +35,12 @@ export type DueListProvider = 'generic' | keyof typeof PROVIDERS;
 const PROVIDERS = {
   camp: 'CAMP',
   veryon: 'Veryon',
-  flightdocs: 'Flightdocs',
   traxxall: 'Traxxall',
   corridor: 'CORRIDOR',
 } as const;
+
+/** Other names the same systems go by. MyCMP is Gulfstream's CAMP; Flightdocs is now Veryon. */
+const ALSO_CALLED: Record<string, keyof typeof PROVIDERS> = { mycmp: 'camp', flightdocs: 'veryon' };
 
 export const DUE_LIST_PROVIDERS = Object.keys(PROVIDERS) as Array<keyof typeof PROVIDERS>;
 
@@ -146,8 +148,11 @@ export function normalizeTailNumber(raw: string): string {
 
 export function detectDueListProvider(headers: string[], fileName = ''): DueListProvider {
   // "traxxall_due.csv", but not "campaign.csv".
-  const named = DUE_LIST_PROVIDERS.find((p) => fileName.toLowerCase().split(/[^a-z]+/).includes(p));
-  if (named) return named;
+  const words = fileName.toLowerCase().split(/[^a-z]+/);
+  for (const word of words) {
+    const named = ALSO_CALLED[word] ?? DUE_LIST_PROVIDERS.find((p) => p === word);
+    if (named) return named;
+  }
   const normalized = new Set(headers.map(normalizeHeader));
   const scoreProvider = (provider: 'camp' | 'veryon'): number => {
     let score = 0;
@@ -170,7 +175,7 @@ export function detectDueListProvider(headers: string[], fileName = ''): DueList
 }
 
 export function dueListProviderLabel(provider: DueListProvider): string {
-  return provider === 'generic' ? 'Generic CSV' : (PROVIDERS[provider] ?? 'Tracker');
+  return provider === 'generic' ? 'Other tracker' : (PROVIDERS[provider] ?? 'Tracker');
 }
 
 export function autoDetectDueListMapping(
@@ -239,7 +244,7 @@ export function detectDateOrder(
   const columns = DATE_FIELDS.map((f) => headers.indexOf(mapping[f] ?? '')).filter((i) => i >= 0);
   for (const row of rows) {
     for (const i of columns) {
-      const m = (row[i] ?? '').trim().match(/^(\d{1,2})[/-](\d{1,2})[/-]\d{4}\b/);
+      const m = (row[i] ?? '').trim().match(/^(\d{1,2})[/-](\d{1,2})[/-](?:\d{4}|\d{2})\b/);
       if (!m) continue;
       if (Number(m[1]) > 12) day = true;
       else if (Number(m[2]) > 12) month = true;

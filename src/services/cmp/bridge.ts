@@ -133,6 +133,27 @@ export function readCmpPage(
   return send<ReadReply>({ type: 'read', forFilling: false, ...options });
 }
 
+/** A row of a list on the page, cell by cell with its column heading. */
+export interface PageRow {
+  list: string;
+  cells: Array<{ head: string; text: string }>;
+}
+
+export interface PageRecords {
+  host: string;
+  /** The aircraft the page is about, or empty when it does not say. */
+  tail: string;
+  times: string[];
+  rows: PageRow[];
+}
+
+/** The lists and aircraft times showing on the page. These go to AeroGap's records, never to AI. */
+export function readPageRecords(
+  tails: string[]
+): Promise<({ ok: true } & PageRecords) | Failure> {
+  return send({ type: 'records', tails });
+}
+
 export type LookKind = 'search' | 'open';
 
 export interface LookPage {

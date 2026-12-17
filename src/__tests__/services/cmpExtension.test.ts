@@ -214,6 +214,21 @@ describe('finding list rows for a question', () => {
     expect(JSON.stringify(ask('what is due'))).not.toMatch(/Smith|excerpt/);
   });
 
+  it('returns every row cell by cell for the records, still without names', () => {
+    document.body.innerHTML = GRID;
+    const rows = findRows('', '', false, true);
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toEqual({
+      list: 'Due List',
+      cells: [
+        { head: 'ATA Code', text: '282653 (P)' },
+        { head: 'Description', text: 'ALTERNATE FUEL BOOST PUMP (LEFT)' },
+        { head: 'Remains', text: '119.8 HRS (+50 HRS)' },
+      ],
+    });
+    expect(JSON.stringify(rows)).not.toMatch(/Smith|excerpt/);
+  });
+
   it('does not guess headings it cannot line up', () => {
     document.body.innerHTML =
       '<table><tr><th>Task</th></tr><tr><td>282653</td><td>FUEL LEAK CHECK</td></tr></table>';

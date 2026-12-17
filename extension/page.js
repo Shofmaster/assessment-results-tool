@@ -180,8 +180,9 @@ export function readPage(snapshotId) {
  * question, closest match first. Only short cells count, so manual text shown in a
  * table stays on the page, and columns naming who signed or inspected are left out.
  * With `onlyMatches`, rows that share no word with the question are left out too.
+ * With `asCells`, every row comes back cell by cell, for AeroGap's own records and not for AI.
  */
-export function findRows(question, earlier, onlyMatches) {
+export function findRows(question, earlier, onlyMatches, asCells) {
   const MAX_ROWS = 60;
   const MAX_CHARS = 9000;
   const MAX_CELL = 250;
@@ -313,8 +314,9 @@ export function findRows(question, earlier, onlyMatches) {
       (cells.some((c) => c.head) ? 5 : 0) +
       (due && left ? 5 : 0) +
       (overdue && /^-\s*\d/.test(left ?? '') ? 20 : 0);
-    found.push({ row, low, score });
+    found.push({ row, low, score, list: name, cells });
   }
+  if (asCells) return found.slice(0, 500).map(({ list, cells }) => ({ list, cells }));
 
   const exact = numbers.length ? found.filter((r) => numbers.some((n) => r.low.includes(n))) : [];
   let wanted = exact.length ? exact : [...found].sort((a, b) => b.score - a.score);

@@ -8,6 +8,7 @@ import * as complianceFindings from "../complianceFindings";
 import * as dctTraceabilityRunner from "../dctTraceabilityRunner";
 import * as documentChunks from "../documentChunks";
 import * as documents from "../documents";
+import * as externalDueItems from "../externalDueItems";
 import * as fileActions from "../fileActions";
 import * as form337Records from "../form337Records";
 import { filterValidSelectedIds } from "../lib/dctSelectedIds";
@@ -17,6 +18,7 @@ import * as manualChangeLogs from "../manualChangeLogs";
 import * as manualSections from "../manualSections";
 import * as manuals from "../manuals";
 import * as projectAgentDocuments from "../projectAgentDocuments";
+import * as records from "../records";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
 import * as shopApps from "../shopApps";
 import * as shopHome from "../shopHome";
@@ -59,6 +61,11 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
       patch: async (id: string, value: Record<string, any>) => {
         Object.assign(find(id)!, value);
       },
+      replace: async (id: string, value: Record<string, any>) => {
+        const row = find(id)!;
+        for (const key of Object.keys(row)) if (key !== "_id") delete row[key];
+        Object.assign(row, value);
+      },
       delete: async (id: string) => {
         for (const rows of Object.values(tables)) {
           const at = rows.findIndex((row) => row._id === id);
@@ -98,7 +105,7 @@ beforeEach(() => {
     users: { _id: `user:${t}`, clerkUserId: t, role: "user", approvalStatus: "approved" },
     projects: { _id: `proj:${t}`, companyId: `co:${t}`, userId: t },
     aircraftAssets: { _id: `ac:${t}`, projectId: `proj:${t}`, tailNumber: t },
-    logbookEntries: { _id: `log:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}`, rawText: `${t} entry` },
+    logbookEntries: { _id: `log:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}`, rawText: `${t} entry`, createdAt: "2026-01-01T00:00:00Z" },
     aircraftComponents: { _id: `comp:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}`, status: "installed" },
     aircraftModifications: { _id: `mod:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}` },
     complianceFindings: { _id: `find:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}`, status: "open" },
@@ -565,6 +572,119 @@ describe("certificate profiles", () => {
     await expect(
       run(certificateProfiles.listObligationDefinitionsByProfile, makeCtx(null, tables), { profileCode: "x" }),
     ).rejects.toThrow("Not authenticated");
+  });
+});
+
+describe("aircraft records", () => {
+  const due = (aircraftId: string, title: string, more = {}) => ({ aircraftId, title, ...more });
+  const save = (asOf: string, complete: boolean, items: unknown[]) =>
+    run(externalDueItems.save, victim, {
+      projectId: "proj:victim",
+      provider: "camp",
+      asOf,
+      complete,
+      items,
+    });
+  const titles = () => (tables.externalDueItems ?? []).map((r) => r.title).sort();
+
+  it("keeps another company out of every call", async () => {
+    await save("2026-12-01", true, [due("ac:victim", "VOR CHECK")]);
+    const before = snapshot();
+    const calls: Array<[unknown, Record<string, unknown>]> = [
+      [records.status, { projectId: "proj:victim" }],
+      [records.setTimes, { aircraftId: "ac:victim", hours: 1, asOf: "2026-12-01" }],
+      [records.setLinks, { aircraftId: "ac:victim", links: [] }],
+      [externalDueItems.removeOld, { aircraftId: "ac:victim", provider: "camp" }],
+      [
+        externalDueItems.save,
+        {
+          projectId: "proj:rival",
+          provider: "camp",
+          asOf: "2026-12-01",
+          complete: true,
+          items: [due("ac:victim", "X")],
+        },
+      ],
+    ];
+    for (const [fn, args] of calls) await expect(run(fn, rival, args)).rejects.toThrow();
+    expect(snapshot()).toBe(before);
+  });
+
+  it("updates one aircraft's list without touching another's", async () => {
+    tables.aircraftAssets.push({ _id: "ac:two", projectId: "proj:victim", tailNumber: "TWO" });
+    await save("2026-12-01", true, [
+      due("ac:victim", "VOR CHECK", { nextDueDate: "2026-12-20", intervalText: "30 DAYS" }),
+      due("ac:victim", "OLD ITEM"),
+      due("ac:two", "ELT BATTERY"),
+    ]);
+    const result = await save("2026-12-10", true, [
+      due("ac:victim", "Vor Check", { nextDueHours: 500 }),
+    ]);
+    expect(result).toMatchObject({ added: 0, updated: 1, removed: 1 });
+    expect(titles()).toEqual(["ELT BATTERY", "Vor Check"]);
+    const row = tables.externalDueItems.find((r) => r.title === "Vor Check")!;
+    // The old due date is gone with the old reading; the interval was simply not shown.
+    expect(row).toMatchObject({ nextDueHours: 500, intervalText: "30 DAYS" });
+    expect(row.nextDueDate).toBeUndefined();
+  });
+
+  it("removes nothing for part of a list, and never goes back to an older one", async () => {
+    await save("2026-12-10", true, [
+      due("ac:victim", "VOR CHECK", { nextDueHours: 500 }),
+      due("ac:victim", "ELT BATTERY"),
+    ]);
+    await save("2026-12-11", false, [due("ac:victim", "CVR")]);
+    expect(await save("2026-12-01", true, [due("ac:victim", "VOR CHECK")])).toMatchObject({
+      older: 1,
+      updated: 0,
+      removed: 0,
+    });
+    expect(titles()).toEqual(["CVR", "ELT BATTERY", "VOR CHECK"]);
+    await run(externalDueItems.removeOld, victim, {
+      aircraftId: "ac:victim",
+      provider: "camp",
+      before: "2026-12-11",
+    });
+    expect(titles()).toEqual(["CVR"]);
+  });
+
+  it("takes newer times only, and leaves Avianis aircraft alone", async () => {
+    const set = (args: object) =>
+      run(records.setTimes, victim, { aircraftId: "ac:victim", ...args });
+    await set({ hours: 4522.2, asOf: "2026-12-10" });
+    await set({ hours: 4530, asOf: "2026-12-12" });
+    expect(tables.aircraftAssets[0]).toMatchObject({
+      currentTotalTime: 4530,
+      baselineTotalTime: 4522.2,
+      baselineAsOfDate: "2026-12-10",
+    });
+    await expect(set({ hours: 1, asOf: "2026-12-01" })).rejects.toThrow("newer times");
+    await expect(set({ hours: 1, asOf: "2999-01-01" })).rejects.toThrow("usable date");
+    tables.aircraftAssets[0].avianisAircraftId = "av1";
+    await expect(set({ hours: 4540, asOf: "2026-12-13" })).rejects.toThrow("Avianis");
+  });
+
+  it("only keeps links that are web addresses", async () => {
+    const set = (url: string) =>
+      run(records.setLinks, victim, { aircraftId: "ac:victim", links: [{ name: "Bluetail", url }] });
+    await set("https://app.bluetail.example/aircraft/1");
+    await expect(set("javascript:alert(1)")).rejects.toThrow();
+    const [aircraft] = await run(records.status, victim, { projectId: "proj:victim" });
+    expect(aircraft.links).toEqual([
+      { name: "Bluetail", url: "https://app.bluetail.example/aircraft/1" },
+    ]);
+  });
+
+  it("imports the same logbook file twice without doubling it", async () => {
+    const entry = { aircraftId: "ac:victim", rawText: "x", entryDate: "2026-01-02", workPerformed: "Replaced ELT battery." };
+    const add = () =>
+      run(logbookEntries.addBatch, victim, {
+        projectId: "proj:victim",
+        entries: [entry, { ...entry, workPerformed: "replaced elt battery" }],
+        skipExisting: true,
+      });
+    expect(await add()).toHaveLength(1);
+    expect(await add()).toHaveLength(0);
   });
 });
 

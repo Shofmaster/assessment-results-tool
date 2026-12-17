@@ -1619,14 +1619,21 @@ function BulkImportModal({
       for (let i = 0; i < entries.length; i += 100) {
         const chunk = entries.slice(i, i + 100);
         try {
-          await onAdd({ projectId: projectId as any, entries: chunk as any });
-          imported += chunk.length;
+          const added = await onAdd({
+            projectId: projectId as any,
+            entries: chunk as any,
+            skipExisting: true,
+          });
+          imported += added.length;
         } catch {
           errors += chunk.length;
         }
       }
       setImportResult({ imported, errors });
-      toast.success(`Imported ${imported} entr${imported === 1 ? 'y' : 'ies'} from ${fileName}`);
+      const already = entries.length - imported - errors;
+      toast.success(
+        `Imported ${imported} entr${imported === 1 ? 'y' : 'ies'} from ${fileName}${already ? `. ${already} already here.` : ''}`,
+      );
       if (errors === 0) setTimeout(onClose, 1500);
     } catch (err: any) {
       toast.error(err.message || 'Import failed');

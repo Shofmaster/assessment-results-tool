@@ -27,6 +27,7 @@ This help set explains how each user-facing page works and what the main functio
 | `/` | Redirect to `/splash` | Authenticated | Default app entry. |
 | `/splash` | `ShopHome` | Authenticated | Home screen after login: the shop's software, aircraft in work, due items and open issues. |
 | `/ask` | `SplashPage` | Authenticated | Ask an Expert and saved chats. |
+| `/records` | `RecordsPage` | Logbook module | See how current each aircraft's records are, and update them. |
 | `/squawk/new` | `SquawkPage` | Authenticated | Write down a squawk and start working it. |
 | `/squawk/:id` | `SquawkPage` | Authenticated | Work a squawk from checks to write-up. |
 | `/library` | `LibraryManager` | Authenticated | Upload and manage project docs. |

@@ -61,7 +61,10 @@ export function compareTimes(
     if (ours === undefined) continue;
     const mine = external.filter((r) => r.aircraftId === plane.aircraftId);
     for (const provider of new Set(mine.map((r) => r.provider))) {
-      const rows = mine.filter((r) => r.provider === provider);
+      const listed = mine.filter((r) => r.provider === provider);
+      // Items last seen on different days were worked out from different totals.
+      const newest = listed.map((r) => r.reportAsOfDate ?? '').sort().at(-1);
+      const rows = listed.filter((r) => (r.reportAsOfDate ?? '') === newest);
       const tracker =
         provider === 'generic' ? 'The tracker' : dueListProviderLabel(provider as DueListProvider);
       const us = `${plane.fromAvianis ? 'Avianis' : 'AeroGap'} has ${hr(ours)}`;
