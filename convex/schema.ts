@@ -271,6 +271,22 @@ export default defineSchema({
   })
     .index("by_actorId_eventType", ["actorId", "eventType"]),
 
+  /** Software a shop opens from its home screen. Addresses only, never sign-ins. */
+  shopApps: defineTable({
+    /** Set for a company's list; a personal project sets projectId instead. */
+    companyId: v.optional(v.id("companies")),
+    projectId: v.optional(v.id("projects")),
+    name: v.string(),
+    url: v.string(),
+    /** Open the AeroGap side window beside it. */
+    beside: v.boolean(),
+    addedBy: v.string(),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_companyId", ["companyId"])
+    .index("by_projectId", ["projectId"]),
+
   projects: defineTable({
     userId: v.string(),
     companyId: v.optional(v.id("companies")),

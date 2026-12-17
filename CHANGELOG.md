@@ -16,7 +16,7 @@ git reset --hard <commit-hash>
 
 ---
 
-## 2026-12-16 — Desktop and self-host 0.6.12: printing, Electron 45
+## 2026-12-16 — Desktop and self-host 0.6.12: shop home screen, printing, Electron 45
 
 **Branch:** `release/0.6.12`
 
@@ -25,6 +25,8 @@ to this version.
 
 ### Summary
 
+- **Shop home screen** (PR #39), described in the next entry. The desktop app
+  opens a shop's software in the computer's own browser.
 - **Printing works** (PR #41). Print on the roster, org chart, Form 337 and
   publication chapters opened a blank tab and reported "Popup blocked". It now
   prints from inside the page, in browsers and in the desktop app.
@@ -42,23 +44,46 @@ to this version.
   origin, so only AeroGap's own pages are allowed.
 - **Desktop installer** removes `libEGL.dll` and `libGLESv2.dll` left by an older
   shell. Electron no longer ships them.
-- **Side window** (PRs #38 and #40): ask about the open work order or squawk, read
-  the lists on the page, and work through a pasted squawk list.
+- **Side window** (PRs #38, #40 and #43): ask about the open work order or squawk,
+  read the lists on the page, work through a pasted squawk list, and say when
+  Chrome is still running an older extension.
 
 ### Notes
 
 - Existing installs keep their sign-in, linked folder and data.
 - The installed desktop program is about 90 MB larger on disk.
-- No backend functions changed since 0.6.11.
+- The backend gains the `shopApps` table and the `shopApps` and `shopHome`
+  functions. Setup installs them on upgrade. No data migration is needed.
 - Build tooling: `vite` 8.3.8, for an advisory about exposed dev servers.
 
 ### Known limits
 
-- The side window browser extension connects only to the hosted site. A
-  self-hosted address has to be added to its `manifest.json` and `config.js`
+- The side window browser extension connects only to the hosted site, so on a
+  self-hosted address the shop's software opens without the side window. The
+  address has to be added to its `manifest.json` and `config.js`
   first (see `extension/README.md`).
 - Ask with Camera has not been tried with a real phone camera or live AI
   answers.
+
+---
+
+## 2026-12-16 — Shop home screen
+
+### Summary
+
+- **Home** (`/splash`) is now the shop's day: its software, aircraft with open
+  squawks, what is coming due, open issues and a question box. Ask an Expert
+  moved to `/ask`.
+- **Your software** (`shopApps` table) is a list per company of the systems it
+  uses, managed by admins and managers. Addresses only, never sign-ins.
+- **Extension 0.4.0** opens that software with the side window beside it, and
+  keeps AeroGap signed in while someone is working in it. Adds the `idle`
+  permission and a script on AeroGap's own pages.
+- The menu leads with daily work; Audit starts collapsed.
+- **Fixed:** a question sent to Ask from another page was overwritten by the
+  saved draft. Shared dialogs were unreadable in light mode.
+
+**Deploy:** push Convex before the web app (new table and functions).
 
 ---
 

@@ -18,6 +18,8 @@ import * as manualSections from "../manualSections";
 import * as manuals from "../manuals";
 import * as projectAgentDocuments from "../projectAgentDocuments";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
+import * as shopApps from "../shopApps";
+import * as shopHome from "../shopHome";
 import * as technicalPublications from "../technicalPublications";
 
 /**
@@ -35,7 +37,8 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
     Object.values(tables)
       .flat()
       .find((row) => row._id === id) ?? null;
-  const read = (rows: Row[]) => ({
+  const read = (rows: Row[]): any => ({
+    order: () => read(rows),
     collect: async () => rows,
     first: async () => rows[0] ?? null,
     unique: async () => rows[0] ?? null,
@@ -54,6 +57,12 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
       },
       patch: async (id: string, value: Record<string, any>) => {
         Object.assign(find(id)!, value);
+      },
+      delete: async (id: string) => {
+        for (const rows of Object.values(tables)) {
+          const at = rows.findIndex((row) => row._id === id);
+          if (at >= 0) rows.splice(at, 1);
+        }
       },
       query: (table: string) => ({
         ...read(tables[table] ?? []),
@@ -146,6 +155,56 @@ async function expectRefused(fn: unknown, args: Record<string, unknown>, message
   expect(snapshot()).toBe(before);
   expect(rival.storage.delete).not.toHaveBeenCalled();
 }
+
+describe("the shop's home screen", () => {
+  const app = { projectId: "proj:rival", name: "MyCMP", url: "cmp.example.com", beside: true };
+  const list = (ctx: unknown, projectId: string) => run(shopApps.list, ctx, { projectId });
+
+  it("shares one software list across a company's projects and nobody else's", async () => {
+    await run(shopApps.add, rival, app);
+    const { apps, canManage } = await list(rival, "proj:rival2");
+    expect(apps).toMatchObject([{ name: "MyCMP", url: "https://cmp.example.com/", beside: true }]);
+    expect(canManage).toBe(true);
+    expect((await list(victim, "proj:victim")).apps).toEqual([]);
+    await expect(list(victim, "proj:rival")).rejects.toThrow(/authorized/i);
+  });
+
+  it("refuses changes to another company's software, even through an own project", async () => {
+    const appId = await run(shopApps.add, victim, { ...app, projectId: "proj:victim" });
+    await expectRefused(shopApps.add, { ...app, projectId: "proj:victim" }, /authorized/i);
+    await expectRefused(shopApps.update, { ...app, appId }, /not on this shop/);
+    await expectRefused(shopApps.remove, { projectId: "proj:rival", appId }, /not on this shop/);
+  });
+
+  it("lets a mechanic open the list but not change it", async () => {
+    tables.companyMemberships.find((m) => m.userId === "rival")!.role = "company_user";
+    expect((await list(rival, "proj:rival")).canManage).toBe(false);
+    await expectRefused(shopApps.add, app, /company role/);
+  });
+
+  it("refuses an address that would run as a script", async () => {
+    await expectRefused(shopApps.add, { ...app, url: "javascript:alert(1)" }, /web address/);
+  });
+
+  it("shows open squawks by aircraft and leaves out finished ones", async () => {
+    const squawk = (id: string, status: string, more = {}) => ({
+      _id: id, projectId: "proj:rival", aircraftId: "ac:rival", status, description: id, ...more,
+    });
+    tables.aircraftDiscrepancies = [
+      squawk("leak", "open"),
+      squawk("light", "deferred", { deferralExpiresAt: "2027-01-05" }),
+      squawk("seat", "deferred", { deferralExpiresAt: "2026-12-20" }),
+      squawk("done", "closed"),
+    ];
+    const day = await run(shopHome.today, rival, { projectId: "proj:rival" });
+    expect(day.aircraft).toEqual([
+      { aircraftId: "ac:rival", tailNumber: "rival", open: 1, deferred: 2, latest: "leak", nextDeferralExpiry: "2026-12-20" },
+    ]);
+    // The fixture's issue has no status: saved before statuses existed, so still open.
+    expect(day.issueCount).toBe(1);
+    await expect(run(shopHome.today, rival, { projectId: "proj:victim" })).rejects.toThrow(/authorized/i);
+  });
+});
 
 describe("manual sections", () => {
   const list = manualSections.listApprovedByTypeAndSection;

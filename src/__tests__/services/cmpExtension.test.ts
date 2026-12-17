@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript shipped to the browser as is
 import { aircraftOnPage, fillFields, findRows, readPage } from '../../../extension/page.js';
+import { isOldExtension } from '../../services/cmp/bridge';
 
 type Field = { ref: string; label: string; value: string };
 const read = (id = 's1') => readPage(id) as { selection: string; fields: Field[] };
@@ -141,6 +142,14 @@ describe('a MyCMP discrepancy form', () => {
     expect(aircraftOnPage([]).labelled).toEqual([{ tail: 'N12AB', serial: '' }]);
     document.body.innerHTML = '<p>P/N 2-261202-1</p><p>05-20-00-801</p>';
     expect(aircraftOnPage([]).labelled).toEqual([]);
+  });
+});
+
+describe('spotting an extension that needs a reload', () => {
+  const page = { snapshotId: '', title: '', host: '', aircraft: null, selection: '', fields: [] };
+  it('knows an old one by the missing rows, not by an empty list', () => {
+    expect(isOldExtension(page)).toBe(true);
+    expect(isOldExtension({ ...page, rows: [] })).toBe(false);
   });
 });
 

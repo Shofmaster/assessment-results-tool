@@ -35,7 +35,14 @@ This layer controls route rendering, role-gated page visibility, redirects, mobi
 - `/logbook` is checked by `LogbookRouteGuard`. When the module is off, the page stays put and explains how a company admin or platform admin enables it. It is not redirected to Home. `/fleet` still redirects, with the same enable instructions in the toast. `/logbook/entry-review` stays reachable either way.
 - Certain pages only render for admin/staff roles.
 - Sidebar shows `Company Admin` when tenant access exists; otherwise direct route shows an access-required state.
-- Nav groups default with **Audit** open for first visit; Tools stay collapsed.
+- Nav groups default with **Operations** open for first visit; the rest stay collapsed.
+
+## Home and your software
+
+- Home lists the systems the shop uses. Click one to open it. The list is shared by everyone in the company.
+- A company admin or manager adds, edits and removes software. Everyone else can open it.
+- AeroGap stores only the name and web address. People sign in to each system with their own account.
+- With the AeroGap browser extension, software marked **Open AeroGap beside it** opens with the AeroGap side window. Without it, the software opens in a new tab.
 
 ## Common failure states
 

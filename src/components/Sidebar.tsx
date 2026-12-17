@@ -32,7 +32,6 @@ import {
   FiX,
   FiChevronDown,
   FiHelpCircle,
-  FiHome,
 } from 'react-icons/fi';
 import { APP_VERSION } from '../utils/appVersion';
 import { useTheme } from '../context/ThemeContext';
@@ -281,7 +280,6 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, onNavigate 
   }, [mobileOpen, onMobileClose]);
 
   const sharedItems: ResolvedNavItem[] = [
-    { id: 'home', path: '/splash', label: 'Home', icon: FiHome },
     { id: 'help', path: '/help', label: 'Help', icon: FiHelpCircle },
     { id: 'settings', path: '/settings', label: 'Settings', icon: FiSettings },
   ];

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
-import { explainFailure, pageText, readCmpPage } from '../../services/cmp/bridge';
+import { recordActivity } from '../../hooks/useIdleLogout';
+import {
+  explainFailure,
+  isOldExtension,
+  OLD_EXTENSION,
+  pageText,
+  readCmpPage,
+  workingInCmp,
+} from '../../services/cmp/bridge';
 import { coerceReading, readPageText } from '../../services/jobScan/screenReader';
 import { FEATURE_KEYS } from '../../config/featureKeys';
 import { useTheme } from '../../context/ThemeContext';
@@ -14,7 +22,6 @@ import { Button } from '../ui';
 import FillIn from './FillIn';
 import SquawkList from './SquawkList';
 
-const HIGHLIGHT = 'Highlight the squawk on the page, then click Read page.';
 /** For a page read before its aircraft is known: no manuals, so none can be the wrong ones. */
 const NO_MANUALS = { strictDocuments: true, documentIds: [] };
 
@@ -26,6 +33,15 @@ const plain = (tail: string) => tail.toUpperCase().replace(/[^A-Z0-9]/g, '');
  */
 export default function SideWindow() {
   const projectId = useAppStore((s) => s.activeProjectId);
+  // Someone busy in the maintenance software has not walked away from AeroGap.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void workingInCmp().then((working) => {
+        if (working) recordActivity();
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   if (!projectId) {
     return (
       <p className="p-4 text-white/80">
@@ -74,7 +90,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           ? { ...result, useful: true, tailNumber: open.tail, aircraftSerial: open.serial }
           : result
       );
-      if (!result.useful) setError(HIGHLIGHT);
+      if (isOldExtension(reply.page)) setError(OLD_EXTENSION);
     } catch (err) {
       if (abort.signal.aborted || err instanceof ClaudeRequestCancelledError) return;
       setError(err instanceof Error ? err.message : 'That page could not be read.');
@@ -105,6 +121,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
       setError(explainFailure(reply));
       return null;
     }
+    if (isOldExtension(reply.page)) throw new Error(OLD_EXTENSION);
     const open = reply.page.aircraft?.tail;
     if (open && aircraft && plain(open) !== plain(aircraft.tailNumber)) {
       throw new Error(`The page is now on ${open}. Click Read page, then ask again.`);
@@ -215,7 +232,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
                   <p className="text-sm text-white/80">
                     {reading
                       ? 'Looking at your page…'
-                      : 'Ask about the work order or squawk you have open. If AeroGap misses part of it, highlight that part and ask again.'}
+                      : 'Ask about anything in the lists on this page, or open a work order or squawk and ask about that. If AeroGap misses something, highlight it and ask again.'}
                   </p>
                 ) : null}
                 {facts.problem ? (
