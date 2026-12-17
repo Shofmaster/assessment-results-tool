@@ -20,6 +20,7 @@ import * as projectAgentDocuments from "../projectAgentDocuments";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
 import * as shopApps from "../shopApps";
 import * as shopHome from "../shopHome";
+import * as squawkFlow from "../squawkFlow";
 import * as technicalPublications from "../technicalPublications";
 
 /**
@@ -203,6 +204,90 @@ describe("the shop's home screen", () => {
     // The fixture's issue has no status: saved before statuses existed, so still open.
     expect(day.issueCount).toBe(1);
     await expect(run(shopHome.today, rival, { projectId: "proj:victim" })).rejects.toThrow(/authorized/i);
+  });
+});
+
+describe("guided squawks", () => {
+  const writeUp = { discrepancy: "Leak", correctiveAction: "Replaced o-ring.", missing: [], basis: "" };
+  const day = { logbookDraft: false, today: "2026-12-17" };
+  const at = (id: string) => tables.aircraftDiscrepancies.find((d) => d._id === id)!;
+  const save = (discrepancyId: string, changes: object) =>
+    run(squawkFlow.save, rival, { discrepancyId, changes });
+
+  beforeEach(() => {
+    const row = (t: string, more = {}) => ({
+      _id: `sq:${t}`, projectId: `proj:${t}`, aircraftId: `ac:${t}`, source: "manual", status: "open",
+      description: "Leak", updatedAt: "2026-12-16", ...more,
+    });
+    tables.aircraftDiscrepancies = [
+      row("rival"),
+      row("victim"),
+      { ...row("rival", { source: "avianis" }), _id: "sq:synced" },
+    ];
+  });
+
+  it.each([
+    ["get", squawkFlow.get, {}],
+    ["past", squawkFlow.past, {}],
+    ["save", squawkFlow.save, { changes: { done: "x" } }],
+    ["finish", squawkFlow.finish, day],
+    ["reopen", squawkFlow.reopen, {}],
+  ])("%s refuses another company's squawk", async (_name, fn, extra) => {
+    await expectRefused(fn, { discrepancyId: "sq:victim", ...extra }, /authorized|member/i);
+  });
+
+  it("lists no squawks for another company's aircraft", async () => {
+    expect(await run(squawkFlow.listOpen, rival, { projectId: "proj:rival", aircraftId: "ac:victim" })).toEqual([]);
+  });
+
+  it("keeps fields saved from another window", async () => {
+    await save("sq:rival", { found: "Cut o-ring" });
+    await save("sq:rival", { done: "Replaced it" });
+    expect(at("sq:rival").flow).toMatchObject({ found: "Cut o-ring", done: "Replaced it" });
+    const { inProgress } = await run(shopHome.today, rival, { projectId: "proj:rival" });
+    expect(inProgress).toEqual([{ _id: "sq:rival", tailNumber: "rival", description: "Leak" }]);
+  });
+
+  it("will not finish without a write-up, an outcome and a deferral's authority", async () => {
+    const finish = () => run(squawkFlow.finish, rival, { discrepancyId: "sq:rival", ...day });
+    await expect(finish()).rejects.toThrow(/Write it up first/);
+    await save("sq:rival", { writeUp });
+    await expect(finish()).rejects.toThrow(/how it ended/);
+    await save("sq:rival", { outcome: "deferred", deferral: { item: " ", category: "", expires: "" } });
+    await expect(finish()).rejects.toThrow(/authority/);
+    await save("sq:rival", { deferral: { item: "32-41-01", category: "C", expires: "2026-12-27" } });
+    await finish();
+    expect(at("sq:rival")).toMatchObject({ status: "deferred", melItem: "32-41-01", deferralExpiresAt: "2026-12-27" });
+  });
+
+  it("locks a finished squawk until it is reopened, and puts its status back", async () => {
+    await save("sq:rival", { writeUp, outcome: "fixed" });
+    await run(squawkFlow.finish, rival, { discrepancyId: "sq:rival", ...day });
+    expect(at("sq:rival").status).toBe("resolved");
+    await expect(save("sq:rival", { done: "x" })).rejects.toThrow(/Reopen/);
+    await run(squawkFlow.reopen, rival, { discrepancyId: "sq:rival" });
+    expect(at("sq:rival").status).toBe("open");
+    expect(at("sq:rival").flow.finishedAt).toBeUndefined();
+  });
+
+  it("leaves a synced squawk's status to the system it came from", async () => {
+    await save("sq:synced", { writeUp, outcome: "fixed" });
+    await run(squawkFlow.finish, rival, { discrepancyId: "sq:synced", ...day });
+    expect(at("sq:synced").status).toBe("open");
+    const open = await run(squawkFlow.listOpen, rival, { projectId: "proj:rival", aircraftId: "ac:rival" });
+    expect(ids(open)).toEqual(["sq:rival"]);
+  });
+
+  it("drafts one logbook entry that claims no return to service, however often it is finished", async () => {
+    await save("sq:rival", { writeUp, outcome: "fixed" });
+    const args = { discrepancyId: "sq:rival", ...day, logbookDraft: true };
+    await run(squawkFlow.finish, rival, args);
+    await run(squawkFlow.reopen, rival, { discrepancyId: "sq:rival" });
+    await run(squawkFlow.finish, rival, args);
+    const drafts = tables.logbookDraftEntries.filter((d) => d.sourceDiscrepancyId === "sq:rival");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ workPerformed: "Replaced o-ring.", hasReturnToService: false, userVerified: false });
+    expect(drafts[0].returnToServiceStatement).toBeUndefined();
   });
 });
 

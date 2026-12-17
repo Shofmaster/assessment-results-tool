@@ -56,3 +56,17 @@ This layer controls route rendering, role-gated page visibility, redirects, mobi
 |---|---|
 | `Ctrl+K` / `Cmd+K` | Open global search (jump to pages, records, or Ask) |
 | `Escape` | Close mobile nav drawer or global search |
+
+## Working a squawk
+
+Start with **New squawk** on Home, **Work it** beside a squawk in Fleet, or the **Squawk** tab in the side window. Everything saves as you type, so you can stop and carry on from Home, Fleet or the side window.
+
+1. **Check.** **Suggest what to check** uses the manuals linked to that aircraft and its own earlier fixes. Each suggestion shows the passage it came from, or says it is general practice. Suggestions with a figure your manuals do not back up are left out. Add your own checks too, and write down what you found at each.
+2. **Fix.** Record what you found, what you did, the parts, the manual and revision, and whether it was fixed, could not be duplicated or was deferred.
+3. **Write up.** **Word it from my notes** drafts the discrepancy and corrective action from your notes only. AeroGap points out figures, part numbers and common claims, such as a leak check, that are not in your notes. Read it through yourself as well; that check does not catch everything.
+
+In the side window, **Fill in my open page** puts the write-up into the open form, word for word, after you review it. Elsewhere, use **Copy write-up**. AeroGap never saves or signs the record, and never writes a return-to-service statement.
+
+**Finish this squawk** marks it finished in AeroGap only. A squawk that came from Avianis stays open until it is closed there. Tick **Also save as a logbook draft** to add it to the aircraft's staged entries in Logbook. **Reopen** undoes finishing, but leaves that draft in place.
+
+Without an AI key you can still do every step by hand.

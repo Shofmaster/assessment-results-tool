@@ -16,6 +16,25 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — Guided squawks, from first check to write-up
+
+### Summary
+
+- **Work a squawk** (`/squawk/new`, `/squawk/:id`, and a **Squawk** tab in the
+  side window) in three saved steps: what to check, what was found and done,
+  the write-up. Progress is kept on the squawk (`aircraftDiscrepancies.flow`).
+- Suggested checks cite the manuals linked to the aircraft or say they are
+  general practice. A suggestion with an unsupported figure is dropped.
+- The write-up is drafted only from what the mechanic recorded. Figures, part
+  numbers and claims of work that are not in their notes are pointed out.
+- In the side window, AI chooses the field and AeroGap enters the exact
+  write-up. Saving and signing stay with the mechanic.
+- Home lists squawks to carry on with; Fleet can add and work squawks.
+
+**Deploy:** push Convex before the web app (new functions, one optional field).
+
+---
+
 ## 2026-12-16 — Desktop and self-host 0.6.12: shop home screen, printing, Electron 45
 
 **Branch:** `release/0.6.12`

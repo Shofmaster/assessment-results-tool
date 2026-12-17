@@ -4,6 +4,7 @@ import { requireProjectAccess } from "./_helpers";
 
 const SCAN = 200;
 const ISSUES_SHOWN = 5;
+const STARTED_SHOWN = 5;
 const SEVERITY = ["critical", "major", "minor", "observation"];
 
 /** What the shop's home screen shows: aircraft with open squawks, and open issues. */
@@ -25,6 +26,20 @@ export const today = query({
         ),
       )
     ).flat();
+
+    const started = squawks.filter((s) => s.flow && !s.flow.finishedAt);
+    started.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const inProgress = [];
+    for (const squawk of started) {
+      if (inProgress.length === STARTED_SHOWN) break;
+      const plane = await ctx.db.get(squawk.aircraftId);
+      if (!plane || (plane.status ?? "active") !== "active") continue;
+      inProgress.push({
+        _id: squawk._id,
+        tailNumber: plane.tailNumber,
+        description: squawk.description.slice(0, 200),
+      });
+    }
 
     const byAircraft = new Map<string, typeof squawks>();
     for (const squawk of squawks) {
@@ -75,6 +90,7 @@ export const today = query({
 
     return {
       aircraft,
+      inProgress,
       issueCount: issues.length,
       issues: issues.slice(0, ISSUES_SHOWN).map((i) => ({
         _id: i._id,

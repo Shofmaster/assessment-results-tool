@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { FiCamera, FiMessageSquare } from 'react-icons/fi';
+import { FiCamera, FiMessageSquare, FiPlus } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { FEATURE_KEYS } from '../../config/featureKeys';
@@ -89,6 +89,7 @@ function AskBox() {
 }
 
 function ShopDay({ projectId }: { projectId: string }) {
+  const navigate = useNavigate();
   const fleetOn = useIsLogbookEnabled();
   const scheduleOn = useIsFeatureEnabled(FEATURE_KEYS.SCHEDULE);
   const issuesOn = useIsFeatureEnabled(FEATURE_KEYS.ENTITY_ISSUES);
@@ -102,6 +103,7 @@ function ShopDay({ projectId }: { projectId: string }) {
           latest: string;
           nextDeferralExpiry: string | null;
         }>;
+        inProgress: Array<{ _id: string; tailNumber: string; description: string }>;
         issueCount: number;
         issues: Array<{
           _id: string;
@@ -117,6 +119,23 @@ function ShopDay({ projectId }: { projectId: string }) {
     <div className="grid items-start gap-6 lg:grid-cols-2">
       {fleetOn ? (
         <Panel title="Aircraft in work" to="/fleet?tab=discrepancies" linkText="All squawks">
+          {day?.inProgress.length ? (
+            <ul aria-label="Squawks you can carry on with" className="mb-2 space-y-2">
+              {day.inProgress.map((s) => (
+                <li key={s._id}>
+                  <Link
+                    to={`/squawk/${s._id}`}
+                    className="block rounded-lg bg-white/5 px-3 py-2.5 transition-colors hover:bg-white/10"
+                  >
+                    <span className="block text-sm font-semibold text-white">
+                      Carry on with {s.tailNumber}
+                    </span>
+                    <span className="block truncate text-sm text-white/70">{s.description}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {!day ? (
             <Note>Loading…</Note>
           ) : day.aircraft.length === 0 ? (
@@ -146,6 +165,14 @@ function ShopDay({ projectId }: { projectId: string }) {
             </ul>
           )}
           {day && day.aircraft.length > 8 ? <Note>And {day.aircraft.length - 8} more.</Note> : null}
+          <Button
+            variant="ghost"
+            className="mt-2 min-h-11 w-full"
+            icon={<FiPlus aria-hidden />}
+            onClick={() => void navigate('/squawk/new')}
+          >
+            New squawk
+          </Button>
         </Panel>
       ) : null}
 

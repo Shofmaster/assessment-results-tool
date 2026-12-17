@@ -36,6 +36,7 @@ vi.mock('../../components/ask/AskPanel', () => ({
   },
 }));
 vi.mock('../../components/cmp/FillIn', () => ({ default: () => null }));
+vi.mock('../../components/cmp/SquawkGuide', () => ({ default: () => null }));
 vi.mock('../../components/cmp/SquawkList', () => ({ default: () => null }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 vi.mock('../../hooks/useIdleLogout', () => ({ recordActivity: () => {} }));

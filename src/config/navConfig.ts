@@ -363,6 +363,17 @@ export const NAV_ITEMS: NavItemDef[] = [
     primary: true,
     showInSplash: true,
   },
+  {
+    id: 'new-squawk',
+    label: 'New Squawk',
+    path: '/squawk/new',
+    icon: 'clipboard',
+    keywords: ['squawk', 'discrepancy', 'write up', 'corrective action', 'troubleshoot'],
+    description: 'Work a squawk step by step, from what to check to the write-up',
+    requires: ['logbook'],
+    showInSidebar: false,
+    showInSplash: true,
+  },
 
   // Primary (above collapsible groups) — Fleet left Operations so it stays visible
   // when groups default to collapsed.
@@ -667,6 +678,7 @@ export function getViewTitle(pathname: string): string {
     if (item.id === 'help') return 'Help Center';
     return item.label;
   }
+  if (pathname.startsWith('/squawk/')) return 'Squawk';
   return 'AeroGap';
 }
 
