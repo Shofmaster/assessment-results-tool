@@ -17,6 +17,8 @@ import * as logbookEntries from "../logbookEntries";
 import * as manualChangeLogs from "../manualChangeLogs";
 import * as manualSections from "../manualSections";
 import * as manuals from "../manuals";
+import * as globalSearch from "../globalSearch";
+import * as handovers from "../handovers";
 import * as projectAgentDocuments from "../projectAgentDocuments";
 import * as records from "../records";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
@@ -76,15 +78,27 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
         ...read(tables[table] ?? []),
         withIndex: (_index: string, build?: (q: any) => unknown) => {
           const filters: Array<[string, unknown]> = [];
+          const floors: Array<[string, string]> = [];
           const q = {
             eq: (field: string, value: unknown) => {
               filters.push([field, value]);
               return q;
             },
+            gte: (field: string, value: string) => {
+              floors.push([field, value]);
+              return q;
+            },
           };
           build?.(q);
-          return read((tables[table] ?? []).filter((row) => filters.every(([f, value]) => row[f] === value)));
+          const at = (row: Row, path: string) => path.split(".").reduce<any>((o, key) => o?.[key], row);
+          return read(
+            (tables[table] ?? []).filter(
+              (row) =>
+                filters.every(([f, value]) => at(row, f) === value) && floors.every(([f, value]) => at(row, f) >= value),
+            ),
+          );
         },
+        withSearchIndex: () => read([]),
       }),
     },
   };
@@ -211,6 +225,71 @@ describe("the shop's home screen", () => {
     // The fixture's issue has no status: saved before statuses existed, so still open.
     expect(day.issueCount).toBe(1);
     await expect(run(shopHome.today, rival, { projectId: "proj:victim" })).rejects.toThrow(/authorized/i);
+  });
+});
+
+describe("shift handovers", () => {
+  const since = "2026-12-17T06:00:00.000Z";
+  const base = { projectId: "proj:rival", aircraftId: "ac:rival", source: "manual", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: since };
+  const left = { projectId: "proj:rival", since, note: "O-rings land at 9.", leaveOut: [] as string[] };
+  const unread = (ctx: unknown) => run(handovers.unread, ctx, { projectId: "proj:rival" });
+  let mate: ReturnType<typeof makeCtx>;
+
+  beforeEach(() => {
+    tables.companyMemberships.push({ _id: "mem:mate", companyId: "co:rival", userId: "mate", role: "company_user", status: "active" });
+    tables.users.push({ _id: "user:mate", clerkUserId: "mate", name: "Mate", role: "user", approvalStatus: "approved" });
+    mate = makeCtx("mate", tables);
+    tables.aircraftDiscrepancies = [
+      { ...base, _id: "leak", status: "open", description: "HYD leak", flow: { startedAt: since, checks: [{ done: true }, { done: false }], found: "B-nut loose" } },
+      { ...base, _id: "seat", status: "resolved", description: "Seat", flow: { startedAt: since, outcome: "fixed", finishedAt: "2026-12-17T15:00:00.000Z" } },
+      { ...base, _id: "lastWeek", status: "resolved", description: "Light", flow: { startedAt: since, outcome: "fixed", finishedAt: "2026-12-10T15:00:00.000Z" } },
+      { ...base, _id: "fresh", status: "open", description: "Tyre worn", createdAt: "2026-12-17T14:00:00.000Z" },
+      { ...base, _id: "old", status: "open", description: "Paint chip" },
+      { ...base, _id: "theirs", projectId: "proj:victim", aircraftId: "ac:victim", status: "open", description: "Secret", flow: { startedAt: since } },
+    ];
+  });
+
+  it("lists this shift's work and leaves out the rest", async () => {
+    const lines = await run(handovers.draft, rival, { projectId: "proj:rival", since });
+    expect(lines.map((l: Row) => [l.kind, l.squawkId, l.detail])).toEqual([
+      ["started", "leak", "1 of 2 checks done. Found: B-nut loose"],
+      ["new", "fresh", ""],
+      ["finished", "seat", "Fixed"],
+    ]);
+  });
+
+  it("reaches a workmate until they read it, and nobody outside the shop", async () => {
+    const id = await run(handovers.add, rival, { ...left, leaveOut: ["fresh"] });
+    expect(await unread(rival)).toEqual([]);
+    const [got] = await unread(mate);
+    expect(got).toMatchObject({ note: "O-rings land at 9.", mine: false });
+    expect(got.lines.map((l: Row) => l.squawkId)).toEqual(["leak", "seat"]);
+    await run(handovers.markRead, mate, { handoverId: id });
+    await run(handovers.markRead, mate, { handoverId: id });
+    expect(await unread(mate)).toEqual([]);
+    expect((await run(handovers.list, rival, { projectId: "proj:rival" }))[0].readBy).toEqual(["Mate"]);
+
+    for (const fn of [handovers.list, handovers.unread]) {
+      await expect(run(fn, victim, { projectId: "proj:rival" })).rejects.toThrow(/authorized/i);
+    }
+    await expect(run(handovers.markRead, victim, { handoverId: id })).rejects.toThrow(/authorized/i);
+    await expect(run(handovers.remove, mate, { handoverId: id })).rejects.toThrow(/Only the person/);
+    await run(handovers.remove, rival, { handoverId: id });
+    expect(tables.handovers).toEqual([]);
+  });
+
+  it("needs a note or a squawk, and access to the shop", async () => {
+    await expectRefused(handovers.add, { ...left, note: " ", leaveOut: ["leak", "seat", "fresh"] }, /Write a note/);
+    await expectRefused(handovers.add, { ...left, projectId: "proj:victim" }, /authorized/i);
+    await expectRefused(handovers.draft, { projectId: "proj:victim", since }, /authorized/i);
+  });
+});
+
+describe("search", () => {
+  it("finds an aircraft by tail number however it is typed", async () => {
+    tables.aircraftAssets.push({ _id: "ac:g", projectId: "proj:rival", tailNumber: "N650GA", make: "Gulfstream" });
+    const { results } = await run(globalSearch.search, rival, { projectId: "proj:rival", query: "n-650" });
+    expect(results).toMatchObject([{ type: "aircraft", title: "N650GA", href: "/fleet?tail=ac:g" }]);
   });
 });
 

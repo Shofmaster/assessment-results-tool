@@ -210,6 +210,7 @@ export const remove = mutation({
       "rosterPersonnel",
       "rosterAssignments",
       "shopApps",
+      "handovers",
     ] as const;
 
     for (const table of tables) {

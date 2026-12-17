@@ -13,6 +13,14 @@ function snippet(text: string, maxLen = 160): string {
   return `${trimmed.slice(0, maxLen)}…`;
 }
 
+const MAX_FLEET = 300;
+
+/** "N-650GA" and "n650ga" are the same aircraft. */
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const withTail = (tail: string | undefined, text: string) =>
+  snippet([tail, text].filter(Boolean).join(": "));
+
 export type GlobalSearchResult =
   | {
       type: "document";
@@ -29,6 +37,14 @@ export type GlobalSearchResult =
       title: string;
       snippet: string;
       publicationType: string;
+      projectId: string;
+      href: string;
+    }
+  | {
+      type: "aircraft";
+      id: string;
+      title: string;
+      snippet: string;
       projectId: string;
       href: string;
     }
@@ -111,6 +127,25 @@ export const search = query({
     for (const projectId of projectIds) {
       if (results.length >= perTypeLimit * 4) break;
 
+      const fleet = await ctx.db
+        .query("aircraftAssets")
+        .withIndex("by_projectId", (sq) => sq.eq("projectId", projectId))
+        .take(MAX_FLEET);
+      const tails = new Map(fleet.map((a) => [a._id, a.tailNumber]));
+      const wanted = plain(q);
+      for (const a of fleet
+        .filter((a) => wanted.length > 1 && [a.tailNumber, a.serial].some((t) => plain(t ?? "").includes(wanted)))
+        .slice(0, perTypeLimit)) {
+        results.push({
+          type: "aircraft",
+          id: String(a._id),
+          title: a.tailNumber,
+          snippet: [a.make, a.model, a.serial && `S/N ${a.serial}`].filter(Boolean).join(" "),
+          projectId: String(projectId),
+          href: `/fleet?tail=${String(a._id)}`,
+        });
+      }
+
       const docs = await ctx.db
         .query("documents")
         .withSearchIndex("by_name", (sq) => sq.search("name", q).eq("projectId", projectId))
@@ -123,7 +158,7 @@ export const search = query({
           snippet: snippet(doc.name),
           category: doc.category,
           projectId: String(projectId),
-          href: "/library",
+          href: `/library?doc=${String(doc._id)}`,
         });
       }
 
@@ -137,7 +172,7 @@ export const search = query({
           type: "logbookEntry",
           id: String(entry._id),
           title: label,
-          snippet: snippet(entry.workPerformed || entry.rawText),
+          snippet: withTail(tails.get(entry.aircraftId), entry.workPerformed || entry.rawText),
           aircraftId: String(entry.aircraftId),
           projectId: String(projectId),
           entryDate: entry.entryDate,
@@ -154,11 +189,11 @@ export const search = query({
           type: "discrepancy",
           id: String(disc._id),
           title: disc.description.slice(0, 120),
-          snippet: snippet(disc.description),
+          snippet: withTail(tails.get(disc.aircraftId), disc.status),
           aircraftId: String(disc.aircraftId),
           projectId: String(projectId),
           status: disc.status,
-          href: "/fleet",
+          href: `/squawk/${String(disc._id)}`,
         });
       }
     }
