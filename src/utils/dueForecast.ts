@@ -14,7 +14,7 @@
 
 export type DueUnit = 'hours' | 'cycles' | 'landings';
 export type DueBucket = 'overdue' | 'due30' | 'due60' | 'due90' | 'later' | 'unforecastable';
-export type DueSourceKind = 'schedule' | 'logbook' | 'component';
+export type DueSourceKind = 'schedule' | 'logbook' | 'component' | 'deferral';
 
 /** currentAsOfDate older than this → forecasts for the aircraft flagged stale. */
 export const UTILIZATION_STALE_DAYS = 30;
@@ -84,7 +84,21 @@ export interface ComponentInput {
   installDate?: string;
 }
 
-export type DueForecastInput = ScheduleItemInput | LogbookRecurrenceInput | ComponentInput;
+/** A deferred discrepancy: it has to be fixed, or the deferral extended, by this date. */
+export interface DeferralInput {
+  kind: 'deferral';
+  sourceId: string;
+  aircraftId: string;
+  title: string;
+  ataChapter?: string;
+  expiresAt?: string;
+}
+
+export type DueForecastInput =
+  | ScheduleItemInput
+  | LogbookRecurrenceInput
+  | ComponentInput
+  | DeferralInput;
 
 // ── Outputs ─────────────────────────────────────────────────────────────────
 
@@ -450,6 +464,13 @@ export function forecastItem(
       return forecastLogbookRecurrence(input, rates, today);
     case 'component':
       return forecastComponent(input, rates, today);
+    case 'deferral': {
+      const due = parseDateOnly(input.expiresAt ?? '');
+      return due
+        ? // A calendar limit, so old aircraft times do not make it doubtful.
+          { ...forecastFromDate(input, due, today, rates), stale: false }
+        : unforecastable(input, ['no expiry date on the deferral'], rates);
+    }
   }
 }
 

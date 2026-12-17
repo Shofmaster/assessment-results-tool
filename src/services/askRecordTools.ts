@@ -153,6 +153,7 @@ const DUE_ROUTE: Record<DueForecastItem['source'], string> = {
   schedule: '/schedule',
   logbook: '/logbook',
   component: '/fleet',
+  deferral: '/fleet?tab=discrepancies',
 };
 
 export function dueItemSource(item: DueForecastItem, tag: string): AskRecordSource {
@@ -233,12 +234,14 @@ export async function executeRecordTool(
           scheduleItems: never[];
           recurringEntries: never[];
           components: never[];
+          deferrals?: never[];
         };
         const horizon = parseLimit(input.horizonDays) ?? 90;
         const inputs: DueForecastInput[] = [
           ...(sourcesPayload.scheduleItems as DueForecastInput[]),
           ...(sourcesPayload.recurringEntries as DueForecastInput[]),
           ...(sourcesPayload.components as DueForecastInput[]),
+          ...(sourcesPayload.deferrals ?? []),
         ];
         const summary = forecastProject(sourcesPayload.aircraft, inputs, new Date());
         const due = summary.items.filter(

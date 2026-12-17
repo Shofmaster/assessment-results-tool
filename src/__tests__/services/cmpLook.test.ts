@@ -46,12 +46,36 @@ describe('searching', () => {
     expect(clicked).toEqual(['go']);
   });
 
-  it('does nothing without a Go button, or while an entry form is open', () => {
-    let clicked = page('<input placeholder="Search"><button id="save">Save</button>');
-    expect(lookUp('search', 'ELT', true)).toBe('');
-    expect(clicked).toEqual([]);
-    clicked = page(`${SEARCH}<textarea>half written</textarea>`);
+  it('does nothing while an entry form is open', () => {
+    const clicked = page(`${SEARCH}<textarea>half written</textarea>`);
     expect(lookUp('search', 'ELT', true)).toBe('editing');
+    expect(clicked).toEqual([]);
+  });
+
+  it('presses a Search button, even one that is only a picture', () => {
+    const clicked = page(
+      `<div><input type="search"><button id="pic" aria-label="Search"></button><button id="save">Save</button></div>`
+    );
+    expect(lookUp('search', 'ELT', true)).toBe('ready');
+    expect(clicked).toEqual(['pic']);
+  });
+
+  it('presses Enter when there is no button, and clicks nothing', () => {
+    const clicked = page('<input id="box" placeholder="Search"><button id="save">Save</button>');
+    const keys: string[] = [];
+    document.getElementById('box')!.addEventListener('keydown', (e) => keys.push(e.key));
+    expect(lookUp('search', 'ELT', false)).toBe('ready');
+    expect(keys).toEqual([]);
+    expect(lookUp('search', 'ELT', true)).toBe('ready');
+    expect(keys).toEqual(['Enter']);
+    expect(clicked).toEqual([]);
+  });
+
+  it('will not press Enter in a form that holds anything else', () => {
+    const clicked = page(
+      '<form><input placeholder="Search parts"><input name="qty"><button id="save">Save</button></form>'
+    );
+    expect(lookUp('search', 'ELT', true)).toBe('');
     expect(clicked).toEqual([]);
   });
 });

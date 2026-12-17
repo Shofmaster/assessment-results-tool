@@ -1,4 +1,5 @@
 import typography from "@tailwindcss/typography";
+import { inkColors, inkVariables, panelColors } from "./src/config/inkColors.js";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -22,6 +23,9 @@ export default {
         },
         'accent-gold': '#deb83f',
       },
+      textColor: inkColors,
+      placeholderColor: inkColors,
+      backgroundColor: panelColors,
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         display: ['Poppins', 'sans-serif'],
@@ -33,5 +37,5 @@ export default {
       },
     },
   },
-  plugins: [typography],
+  plugins: [typography, ({ addBase }) => addBase(inkVariables)],
 }

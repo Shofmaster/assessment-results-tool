@@ -1,15 +1,20 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation } from 'convex/react';
 import { FiUpload, FiX } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import { parseCSV, type ParsedCSV } from '../../services/csvImporter';
 import {
+  DUE_LIST_PROVIDERS,
   autoDetectDueListMapping,
   buildDueListPreview,
+  detectDateOrder,
   detectDueListProvider,
   dueListMappingIssues,
   dueListProviderLabel,
   normalizeTailNumber,
+  rememberColumns,
+  rememberedColumns,
   type DueListColumnMapping,
   type DueListField,
   type DueListProvider,
@@ -58,6 +63,7 @@ export default function DueListImportModal({
   const [provider, setProvider] = useState<DueListProvider>('generic');
   const [mapping, setMapping] = useState<DueListColumnMapping | null>(null);
   const [reportAsOfDate, setReportAsOfDate] = useState('');
+  const [dayFirst, setDayFirst] = useState(false);
   const [showMapping, setShowMapping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -78,11 +84,23 @@ export default function DueListImportModal({
         setError('The file has no parseable rows. If this is an Excel export, save it as CSV first.');
         return;
       }
-      const detected = detectDueListProvider(result.headers);
+      const last = rememberedColumns(result.headers);
+      const detected = last?.provider ?? detectDueListProvider(result.headers, file.name);
+      const guess = autoDetectDueListMapping(result.headers, detected);
+      const columns = last
+        ? (Object.fromEntries(
+            Object.entries(last.mapping).map(([field, header]) => [
+              field,
+              header && !result.headers.includes(header) ? guess[field as DueListField] : header,
+            ]),
+          ) as DueListColumnMapping)
+        : guess;
+      const order = detectDateOrder(result.rows, result.headers, columns);
       setParsed(result);
       setFileName(file.name);
       setProvider(detected);
-      setMapping(autoDetectDueListMapping(result.headers, detected));
+      setMapping(columns);
+      setDayFirst(order.unclear ? (last?.dayFirst ?? false) : order.dayFirst);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read the file.');
     }
@@ -90,7 +108,7 @@ export default function DueListImportModal({
 
   const preview = useMemo(() => {
     if (!parsed || !mapping) return null;
-    const rows = buildDueListPreview(parsed.rows, parsed.headers, mapping);
+    const rows = buildDueListPreview(parsed.rows, parsed.headers, mapping, dayFirst);
     const valid = rows.filter((r) => r.mapped !== null);
     const matched = valid.filter((r) => aircraftByTail.has(r.mapped!.tailNumber));
     const unmatchedTails = [
@@ -100,9 +118,12 @@ export default function DueListImportModal({
           .map((r) => r.mapped!.tailNumber),
       ),
     ];
-    const warningCount = rows.reduce((acc, r) => acc + r.warnings.length, 0);
-    return { rows, valid, matched, unmatchedTails, warningCount };
-  }, [parsed, mapping, aircraftByTail]);
+    const warnings = rows.flatMap((r) => r.warnings.map((w) => `Row ${r.rowNum}: ${w}`));
+    return { rows, valid, matched, unmatchedTails, warnings };
+  }, [parsed, mapping, dayFirst, aircraftByTail]);
+  const datesUnclear = Boolean(
+    parsed && mapping && detectDateOrder(parsed.rows, parsed.headers, mapping).unclear,
+  );
 
   const mappingIssues = mapping ? dueListMappingIssues(mapping) : [];
   const canImport = Boolean(preview && preview.matched.length > 0 && mappingIssues.length === 0 && !importing);
@@ -134,6 +155,7 @@ export default function DueListImportModal({
         reportAsOfDate: reportAsOfDate || undefined,
         items,
       })) as { inserted: number };
+      if (parsed && mapping) rememberColumns(parsed.headers, { provider, mapping, dayFirst });
       onImported({ inserted: result.inserted, provider });
       onClose();
     } catch (err) {
@@ -154,7 +176,8 @@ export default function DueListImportModal({
     ? 'border-white/20 bg-white/5 text-white/90 hover:bg-white/10'
     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100';
 
-  return (
+  // At the top of the page: the blurred card it opens from would cover its buttons.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="dialog"
@@ -170,7 +193,7 @@ export default function DueListImportModal({
           <div>
             <p className="text-sm font-semibold">Import tracker due list</p>
             <p className={`mt-0.5 text-xs ${mutedClass}`}>
-              Export the due-list report from CAMP or Veryon as CSV, then upload it here. Re-importing
+              Export the due-list report from your tracker as CSV, then upload it here. Re-importing
               replaces the previous snapshot for that tracker.
             </p>
           </div>
@@ -209,8 +232,11 @@ export default function DueListImportModal({
                     }}
                     className={inputClass}
                   >
-                    <option value="camp">CAMP</option>
-                    <option value="veryon">Veryon</option>
+                    {DUE_LIST_PROVIDERS.map((p) => (
+                      <option key={p} value={p}>
+                        {dueListProviderLabel(p)}
+                      </option>
+                    ))}
                     <option value="generic">Other / generic</option>
                   </select>
                 </label>
@@ -223,6 +249,17 @@ export default function DueListImportModal({
                     className={inputClass}
                   />
                 </label>
+                <label className="flex items-center gap-2">
+                  <span className={mutedClass}>Dates are:</span>
+                  <select
+                    value={dayFirst ? 'day' : 'month'}
+                    onChange={(e) => setDayFirst(e.target.value === 'day')}
+                    className={inputClass}
+                  >
+                    <option value="month">Month first (12/25/2026)</option>
+                    <option value="day">Day first (25/12/2026)</option>
+                  </select>
+                </label>
                 <button
                   type="button"
                   onClick={() => setShowMapping((p) => !p)}
@@ -233,9 +270,14 @@ export default function DueListImportModal({
               </div>
 
               <p className={`text-xs ${mutedClass}`}>
-                Detected as {dueListProviderLabel(detectDueListProvider(parsed.headers))} ·{' '}
-                {parsed.rows.length} rows
+                {dueListProviderLabel(provider)} · {parsed.rows.length} rows
               </p>
+
+              {datesUnclear ? (
+                <p className={`text-xs ${isDarkMode ? 'text-amber-200/90' : 'text-amber-700'}`}>
+                  Dates in this file could be read either way. Check “Dates are” before importing.
+                </p>
+              ) : null}
 
               {mappingIssues.length > 0 ? (
                 <div className={`rounded-lg border px-3 py-2 text-xs ${
@@ -279,10 +321,18 @@ export default function DueListImportModal({
                     {preview.valid.length !== preview.rows.length ? (
                       <span className={mutedClass}> · {preview.rows.length - preview.valid.length} skipped (missing tail/title)</span>
                     ) : null}
-                    {preview.warningCount > 0 ? (
-                      <span className={mutedClass}> · {preview.warningCount} field warnings</span>
-                    ) : null}
                   </p>
+                  {preview.warnings.length > 0 ? (
+                    <div className={`text-xs ${isDarkMode ? 'text-amber-200/90' : 'text-amber-700'}`}>
+                      <p>Not everything could be read. These will be left blank:</p>
+                      <ul className="ml-4 list-disc">
+                        {preview.warnings.slice(0, 5).map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                      {preview.warnings.length > 5 ? <p>And {preview.warnings.length - 5} more.</p> : null}
+                    </div>
+                  ) : null}
                   {preview.unmatchedTails.length > 0 ? (
                     <p className={`text-xs ${isDarkMode ? 'text-amber-200/90' : 'text-amber-700'}`}>
                       Skipping unknown tails (not in this project): {preview.unmatchedTails.join(', ')}
@@ -308,6 +358,7 @@ export default function DueListImportModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

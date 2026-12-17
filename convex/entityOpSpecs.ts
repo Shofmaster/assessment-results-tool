@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { requireAerogapEmployee, requireCompanyRole, requireProjectOwner, requireProjectAccess } from "./_helpers";
 import {
   ensureProfileForCompany,
+  getProfileForProject,
   resolveProfileForProject,
 } from "./lib/entityProfileHelpers";
 
@@ -339,7 +340,8 @@ export const listByProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, { projectId }) => {
     await requireProjectAccess(ctx, projectId);
-    const profile = await resolveProfileForProject(ctx, projectId);
+    const profile = await getProfileForProject(ctx, projectId);
+    if (!profile) return [];
     const rows = await ctx.db
       .query("entityOpSpecs")
       .withIndex("by_entityProfileId", (q: any) => q.eq("entityProfileId", profile._id))

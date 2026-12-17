@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation } from 'convex/react';
-import { FiCalendar, FiClock, FiDownload, FiRefreshCw, FiSettings, FiTool, FiUpload } from 'react-icons/fi';
+import { FiAlertTriangle, FiCalendar, FiClock, FiDownload, FiRefreshCw, FiSettings, FiTool, FiUpload } from 'react-icons/fi';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { api } from '../../../convex/_generated/api';
 import { useTheme } from '../../context/ThemeContext';
@@ -23,6 +23,7 @@ import {
 } from '../../utils/dueListReconcile';
 import { dueListProviderLabel, type DueListProvider } from '../../services/dueListImporter';
 import { dueListToCsv, downloadCsv } from '../../utils/dueListCsv';
+import { compareTimes, type TimesAircraft } from '../../utils/trackerTimes';
 
 const SOONEST_LIMIT = 5;
 
@@ -30,6 +31,7 @@ const SOURCE_META: Record<DueForecastItem['source'], { label: string; icon: type
   schedule: { label: 'Schedule', icon: FiCalendar, path: '/schedule' },
   logbook: { label: 'Logbook', icon: FiClock, path: '/logbook' },
   component: { label: 'Component', icon: FiTool, path: '/fleet' },
+  deferral: { label: 'Deferral', icon: FiAlertTriangle, path: '/fleet?tab=discrepancies' },
 };
 
 function bucketChipClass(bucket: DueBucket, isDarkMode: boolean): string {
@@ -123,12 +125,14 @@ export default function ComingDueCard({
       ...(sources.scheduleItems as DueForecastInput[]),
       ...(sources.recurringEntries as DueForecastInput[]),
       ...(sources.components as unknown as DueForecastInput[]),
+      ...((sources.deferrals ?? []) as DueForecastInput[]),
     ];
     const summary = forecastProject(sources.aircraft, inputs, today);
 
     const externalRows = (sources.externalItems ?? []) as ExternalDueRow[];
     const aircraftTiedNative = summary.items.filter(
-      (i) => i.aircraftId && i.bucket !== 'unforecastable',
+      // Trackers list scheduled work, so a deferral missing from one is not a mismatch.
+      (i) => i.aircraftId && i.bucket !== 'unforecastable' && i.source !== 'deferral',
     );
     const reconcile =
       externalRows.length > 0
@@ -218,6 +222,7 @@ export default function ComingDueCard({
       rows,
       counts,
       reconcile,
+      timesMismatches: compareTimes(sources.aircraft as TimesAircraft[], externalRows),
       needsUtilization,
       otherUnforecastable: unforecastable.length - needsUtilization.length,
       forecastableCount: summary.items.length - unforecastable.length,
@@ -233,7 +238,7 @@ export default function ComingDueCard({
   }
   if (!computed) return null;
 
-  const { rows, counts, reconcile, needsUtilization, otherUnforecastable } = computed;
+  const { rows, counts, reconcile, timesMismatches, needsUtilization, otherUnforecastable } = computed;
   const soonest = rows.slice(0, SOONEST_LIMIT);
   const anyStaleShown = soonest.some((r) => r.stale);
   const staleAsOf = computed.summary.rates.find((r) => r.stale && r.currentTotals.asOfDate)?.currentTotals.asOfDate;
@@ -367,6 +372,19 @@ export default function ComingDueCard({
       ) : (
         <p className={`mt-3 text-xs ${subhead}`}>Nothing due in the next 90 days.</p>
       )}
+
+      {!compact && timesMismatches.length > 0 ? (
+        <div className={`mt-2 text-[11px] ${amber}`}>
+          <p className="font-semibold">Aircraft hours do not match, so due times may be wrong:</p>
+          <ul className="ml-4 list-disc">
+            {timesMismatches.map((m) => (
+              <li key={`${m.aircraftId}-${m.provider}`}>
+                {m.tailNumber}: {m.note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {!compact && reconcile && (mismatchPairs.length > 0 || onlyExternalCount > 0 || onlyAerogapCount > 0) ? (
         <div className="mt-2">

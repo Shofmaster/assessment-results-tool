@@ -7,6 +7,7 @@ import {
   PasswordInput,
   SaveStatus,
   SettingsCard,
+  ToggleRow,
   useSaveStatus,
 } from '../../ui';
 
@@ -71,6 +72,7 @@ export function IntegrationsSection({
   activeProjectId,
   onAvianisTest,
   onAvianisSync,
+  onAvianisAutoSync,
 }: {
   settings: Record<string, any> | undefined | null;
   upsertSettings: (patch: Record<string, unknown>) => Promise<unknown>;
@@ -84,6 +86,8 @@ export function IntegrationsSection({
   activeProjectId: string | null | undefined;
   onAvianisTest: () => Promise<{ ok: boolean; message: string }>;
   onAvianisSync: () => Promise<string>;
+  /** Keep this project up to date on a schedule, or stop with null. */
+  onAvianisAutoSync: (projectId: string | null) => Promise<unknown>;
 }) {
   const googleSave = useSaveStatus();
   const avianisSave = useSaveStatus();
@@ -198,6 +202,15 @@ export function IntegrationsSection({
       setAvTestResult({ ok: false, message: err instanceof Error ? err.message : 'Test failed' });
     } finally {
       setAvTesting(false);
+    }
+  };
+
+  const handleAutoSync = async (on: boolean) => {
+    setAvSyncMessage(null);
+    try {
+      await onAvianisAutoSync(on && activeProjectId ? activeProjectId : null);
+    } catch (err) {
+      setAvSyncMessage(err instanceof Error ? err.message : 'Could not change automatic sync');
     }
   };
 
@@ -548,6 +561,20 @@ export function IntegrationsSection({
           </div>
 
           <SaveStatus state={avianisSave.state} errorLabel={avianisSave.error ?? undefined} />
+
+          <ToggleRow
+            label="Keep up to date automatically"
+            description={
+              avianisStatus?.autoSyncProjectId
+                ? `Syncs ${avianisStatus.autoSyncProjectName ?? 'the chosen project'} every 6 hours.`
+                : 'Syncs the project you have open now every 6 hours, even when you are signed out.'
+            }
+            checked={Boolean(avianisStatus?.autoSyncProjectId)}
+            onChange={(on) => void handleAutoSync(on)}
+            disabled={
+              !avianisStatus?.autoSyncProjectId && (!avianisStatus?.configured || !activeProjectId)
+            }
+          />
 
           {avTestResult && (
             <p className={`text-sm ${avTestResult.ok ? 'text-green-300' : 'text-rose-300'}`}>

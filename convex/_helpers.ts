@@ -331,6 +331,26 @@ export async function requireProjectAccess(
   return userId;
 }
 
+/** The rule of `requireProjectAccess`, for scheduled work where nobody is signed in. */
+export async function userCanAccessProject(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  projectId: Id<"projects">
+): Promise<boolean> {
+  const project = await ctx.db.get(projectId);
+  if (!project) return false;
+  if (!project.companyId && project.userId === userId) return true;
+  const user = await getCurrentUserRecord(ctx, userId);
+  if (isPlatformPrivileged(user?.role)) return true;
+  if (!project.companyId) return false;
+  const membership = await getCompanyMembership(ctx, project.companyId, userId);
+  return hasCompanyAccess({
+    platformRole: user?.role,
+    membershipStatus: membership?.status,
+    delegatedSupport: await hasActiveSupportAssignment(ctx, project.companyId, userId),
+  });
+}
+
 /**
  * Requires that the signed-in user's Logbook entitlement is enabled.
  * Missing settings (or missing flag) are treated as disabled.

@@ -36,6 +36,7 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
       estDailyHours: a.estDailyHours,
       estDailyCycles: a.estDailyCycles,
       estDailyLandings: a.estDailyLandings,
+      fromAvianis: Boolean(a.avianisAircraftId),
     }));
     const activeIds = new Set(aircraft.map((a) => a.aircraftId));
 
@@ -123,13 +124,31 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
         title: x.title,
         ataChapter: x.ataChapter,
         intervalText: x.intervalText,
+        lastDoneHours: x.lastDoneHours,
         nextDueDate: x.nextDueDate,
         nextDueHours: x.nextDueHours,
         nextDueCycles: x.nextDueCycles,
         remainingText: x.remainingText,
       }));
 
-    return { aircraft, scheduleItems, recurringEntries, components, externalItems };
+    const deferred = await ctx.db
+      .query("aircraftDiscrepancies")
+      .withIndex("by_projectId_status", (q) =>
+        q.eq("projectId", args.projectId).eq("status", "deferred"),
+      )
+      .collect();
+    const deferrals = deferred
+      .filter((d) => activeIds.has(String(d.aircraftId)))
+      .map((d) => ({
+        kind: "deferral" as const,
+        sourceId: String(d._id),
+        aircraftId: String(d.aircraftId),
+        title: `Deferral: ${d.description.slice(0, 120)}`,
+        ataChapter: d.ataChapter,
+        expiresAt: d.deferralExpiresAt,
+      }));
+
+    return { aircraft, scheduleItems, recurringEntries, components, deferrals, externalItems };
   }
 }
 

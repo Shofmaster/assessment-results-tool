@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export type GlassModalProps = {
   open: boolean;
@@ -77,7 +78,8 @@ export function GlassModal({ open, title, children, footer, sizeClassName = 'max
 
   if (!open) return null;
 
-  return (
+  // At the top of the page: a blurred card around it would shrink it to the card's size.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
       role="presentation"
@@ -104,6 +106,7 @@ export function GlassModal({ open, title, children, footer, sizeClassName = 'max
         </div>
         {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 px-4 py-3">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

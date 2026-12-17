@@ -10,6 +10,7 @@
 
 import type { AircraftRates, DueForecastItem } from './dueForecast';
 import { parseDateOnly, daysBetween } from './dueForecast';
+import { dueListProviderLabel, type DueListProvider } from '../services/dueListImporter';
 
 export const RECONCILE_TOLERANCE_DAYS = 3;
 export const RECONCILE_TOLERANCE_HOURS = 5;
@@ -23,6 +24,7 @@ export interface ExternalDueRow {
   title: string;
   ataChapter?: string;
   intervalText?: string;
+  lastDoneHours?: number;
   nextDueDate?: string;
   nextDueHours?: number;
   nextDueCycles?: number;
@@ -97,14 +99,7 @@ function normalizedAta(value: string | undefined): string | undefined {
 // ── Comparison ──────────────────────────────────────────────────────────────
 
 function providerDisplayName(provider: string): string {
-  switch (provider) {
-    case 'camp':
-      return 'CAMP';
-    case 'veryon':
-      return 'Veryon';
-    default:
-      return 'Tracker';
-  }
+  return provider === 'generic' ? 'Tracker' : dueListProviderLabel(provider as DueListProvider);
 }
 
 function compareMatched(

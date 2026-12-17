@@ -1,8 +1,8 @@
-import { action, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { type ActionCtx, action, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAuth, requireProjectAccess } from "./_helpers";
+import { requireAuth, requireProjectAccess, userCanAccessProject } from "./_helpers";
 
 // ---------------------------------------------------------------------------
 // Avianis endpoint paths (confirmed against https://api.avianis.io OpenAPI spec
@@ -174,13 +174,14 @@ export const _upsertAircraft = internalMutation({
     const patch: Record<string, unknown> = {
       avianisAircraftId: args.avianisAircraftId,
       tailNumber: args.tailNumber,
-      currentTotalTime: args.currentTotalTime,
-      currentTotalCycles: args.currentTotalCycles,
-      currentTotalLandings: args.currentTotalLandings,
-      currentAsOfDate: args.currentAsOfDate,
       lastSyncedAt: now,
       updatedAt: nowIso,
     };
+    // Patching a field with undefined deletes it, so times Avianis did not send are left alone.
+    if (args.currentTotalTime !== undefined) patch.currentTotalTime = args.currentTotalTime;
+    if (args.currentTotalCycles !== undefined) patch.currentTotalCycles = args.currentTotalCycles;
+    if (args.currentTotalLandings !== undefined) patch.currentTotalLandings = args.currentTotalLandings;
+    if (args.currentAsOfDate !== undefined) patch.currentAsOfDate = args.currentAsOfDate;
     if (args.make !== undefined) patch.make = args.make;
     if (args.model !== undefined) patch.model = args.model;
     if (args.serial !== undefined) patch.serial = args.serial;
@@ -336,6 +337,10 @@ export const getStatus = query({
       tenantId: settings?.avianisTenantId ?? null,
       lastSyncedAt: settings?.avianisLastSyncedAt ?? null,
       lastSyncError: settings?.avianisLastSyncError ?? null,
+      autoSyncProjectId: settings?.avianisAutoSyncProjectId ?? null,
+      autoSyncProjectName: settings?.avianisAutoSyncProjectId
+        ? ((await ctx.db.get(settings.avianisAutoSyncProjectId))?.name ?? null)
+        : null,
     };
   },
 });
@@ -500,6 +505,9 @@ async function resolveBearerToken(
       token,
       expiresAt: expiresAtMs,
     });
+    // `settings` was read once for the whole sync; without this every call would log in again.
+    settings.avianisCachedToken = token;
+    settings.avianisCachedTokenExpiresAt = expiresAtMs;
     return token;
   }
 
@@ -519,6 +527,9 @@ async function resolveBearerToken(
       token,
       expiresAt: expiresAtMs,
     });
+    // `settings` was read once for the whole sync; without this every call would log in again.
+    settings.avianisCachedToken = token;
+    settings.avianisCachedTokenExpiresAt = expiresAtMs;
     return token;
   }
 
@@ -530,6 +541,7 @@ async function avianisFetch(
   settings: AvianisSettings,
   path: string,
   init: AvianisFetchInit = {},
+  retry = true,
 ): Promise<Response> {
   const baseUrl = settings.avianisBaseUrl;
   if (!baseUrl) throw new Error("Avianis baseUrl not set");
@@ -543,15 +555,21 @@ async function avianisFetch(
 
   const res = await fetch(`${trimTrailingSlash(baseUrl)}${path}`, { ...init, headers });
   if (res.status === 401 && settings.avianisAuthMethod !== "api_key") {
-    // Token may have expired between the cached check and the call — clear cache
-    // and force a re-fetch for the next attempt.
+    // The saved token was cancelled or expired early. Forget it and log in again, once.
     await ctx.runMutation(internal.avianisIntegration._setCachedToken, {
       userId: settings.userId,
       token: "",
       expiresAt: 0,
     });
+    settings.avianisCachedToken = undefined;
+    if (retry) return await avianisFetch(ctx, settings, path, init, false);
   }
   return res;
+}
+
+/** "n-650ga" and "N650GA" are the same aircraft. */
+function tailKey(tail: string): string {
+  return tail.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 function normalizeAircraftPayload(p: AvianisAircraftPayload) {
@@ -647,13 +665,154 @@ export const _currentUserId = query({
   },
 });
 
+type SyncResult = { aircraftSynced: number; discrepanciesSynced: number; error: string | null };
+
+/** One full sync with this person's credentials. The caller has checked they may use the project. */
+async function syncProject(
+  ctx: ActionCtx,
+  settings: AvianisSettings,
+  projectId: Id<"projects">,
+): Promise<SyncResult> {
+  const userId = settings.userId;
+  const MAX_PAGES = 50;
+  const nowIso = new Date().toISOString();
+
+  try {
+    // 1. Aircraft list (paginated). Also fetch current totals per aircraft.
+    const aircraftIds: Id<"aircraftAssets">[] = [];
+    const tailToAircraftId = new Map<string, Id<"aircraftAssets">>();
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res = await avianisFetch(ctx, settings, AVIANIS_PATHS.listAircraft(page));
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(`Avianis aircraft list failed (${res.status}): ${text.slice(0, 200)}`);
+      }
+      const aircraftPayloads = extractList<AvianisAircraftPayload>(await res.json());
+      if (aircraftPayloads.length === 0) break;
+      for (const raw of aircraftPayloads) {
+        if (!raw?.id) continue;
+        const norm = normalizeAircraftPayload(raw);
+
+        let totals: ReturnType<typeof normalizeTotals> = {
+          currentTotalTime: undefined,
+          currentTotalLandings: undefined,
+          currentTotalCycles: undefined,
+        };
+        try {
+          const tRes = await avianisFetch(
+            ctx,
+            settings,
+            AVIANIS_PATHS.aircraftTotals(norm.avianisAircraftId),
+          );
+          if (tRes.ok) {
+            const tJson = (await tRes.json()) as unknown;
+            const tPayload = Array.isArray(tJson)
+              ? (tJson[0] as AvianisAircraftTotalPayload | undefined)
+              : (tJson as AvianisAircraftTotalPayload);
+            if (tPayload) totals = normalizeTotals(tPayload);
+          }
+        } catch (err) {
+          console.error("Avianis totals fetch failed for", norm.avianisAircraftId, err);
+        }
+
+        const id = (await ctx.runMutation(internal.avianisIntegration._upsertAircraft, {
+          projectId,
+          userId,
+          ...norm,
+          ...totals,
+          // Old times must not be given today's date.
+          currentAsOfDate: Object.values(totals).some((t) => t !== undefined) ? nowIso : undefined,
+        })) as Id<"aircraftAssets">;
+        aircraftIds.push(id);
+        if (norm.tailNumber !== "UNKNOWN") tailToAircraftId.set(tailKey(norm.tailNumber), id);
+      }
+    }
+
+    // 2. Discrepancies via off-line (maintenance) events (paginated). Each
+    //    event carries a tail number and a discrepancies[] array.
+    let discrepancyCount = 0;
+    let allEventsRead = false;
+    const eventIds = new Set<string>();
+    let eventsError: string | null = null;
+    const seenByAircraft = new Map<Id<"aircraftAssets">, string[]>();
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const evRes = await avianisFetch(ctx, settings, AVIANIS_PATHS.listOffLineEvents(page));
+      if (!evRes.ok) {
+        const text = await evRes.text().catch(() => "");
+        console.error(`Avianis off-line events failed (${evRes.status}): ${text.slice(0, 200)}`);
+        eventsError = `Avianis stopped sending discrepancies (${evRes.status}), so some may be missing or out of date. Sync again.`;
+        break;
+      }
+      const events = extractList<AvianisOffLineEventPayload>(await evRes.json());
+      // The end is an empty page, or the same events again from a server that ignores Page.
+      if (events.every((e) => eventIds.has(String(e?.id)))) {
+        allEventsRead = true;
+        break;
+      }
+      for (const e of events) eventIds.add(String(e?.id));
+      for (const event of events) {
+        const tail = (event.aircraft ?? "").trim();
+        const aircraftId = tail ? tailToAircraftId.get(tailKey(tail)) : undefined;
+        if (!aircraftId) continue;
+        const discrepancies = Array.isArray(event.discrepancies) ? event.discrepancies : [];
+        for (const raw of discrepancies) {
+          if (!raw?.id) continue;
+          const norm = normalizeDiscrepancyPayload(raw);
+          const seen = seenByAircraft.get(aircraftId) ?? [];
+          seen.push(norm.avianisExternalId);
+          seenByAircraft.set(aircraftId, seen);
+          await ctx.runMutation(internal.avianisIntegration._upsertDiscrepancy, {
+            projectId,
+            userId,
+            aircraftId,
+            raw,
+            ...norm,
+          });
+          discrepancyCount += 1;
+        }
+      }
+    }
+
+    if (!allEventsRead && !eventsError) {
+      eventsError = `Avianis has more maintenance events than one sync reads (${MAX_PAGES} pages), so some discrepancies may be missing.`;
+    }
+
+    // Soft-close any avianis discrepancies that were not seen this run. Only when
+    // every page was read: an open item could be on a page that was not.
+    if (allEventsRead) {
+      for (const aircraftId of aircraftIds) {
+        await ctx.runMutation(internal.avianisIntegration._softCloseDiscrepanciesNotInList, {
+          projectId,
+          aircraftId,
+          keepExternalIds: seenByAircraft.get(aircraftId) ?? [],
+        });
+      }
+    }
+
+    await ctx.runMutation(internal.avianisIntegration._setSyncMetadata, {
+      userId,
+      syncedAt: Date.now(),
+      errorMessage: eventsError,
+    });
+    return {
+      aircraftSynced: aircraftIds.length,
+      discrepanciesSynced: discrepancyCount,
+      error: eventsError,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    await ctx.runMutation(internal.avianisIntegration._setSyncMetadata, {
+      userId,
+      syncedAt: Date.now(),
+      errorMessage: msg,
+    });
+    throw err;
+  }
+}
+
 export const syncAll = action({
   args: { projectId: v.id("projects") },
-  handler: async (ctx, args): Promise<{
-    aircraftSynced: number;
-    discrepanciesSynced: number;
-    error: string | null;
-  }> => {
+  handler: async (ctx, args): Promise<SyncResult> => {
     // requireProjectAccess will be enforced through the query below.
     await ctx.runQuery(api.avianisIntegration.listAircraftForProject, {
       projectId: args.projectId,
@@ -666,163 +825,83 @@ export const syncAll = action({
       throw new Error("Avianis is not configured");
     }
 
-    const MAX_PAGES = 50;
-    const nowIso = new Date().toISOString();
+    return await syncProject(ctx, settings, args.projectId);
+  },
+});
 
+// ---------------------------------------------------------------------------
+// Automatic sync, for people who turned it on.
+// ---------------------------------------------------------------------------
+
+/** Keep a project up to date on a schedule, or stop with null. */
+export const setAutoSync = mutation({
+  args: { projectId: v.union(v.id("projects"), v.null()) },
+  handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    if (args.projectId) await requireProjectAccess(ctx, args.projectId);
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    if (args.projectId && !(settings?.avianisAuthMethod && settings.avianisBaseUrl)) {
+      throw new Error("Avianis is not configured");
+    }
+    if (settings) {
+      await ctx.db.patch(settings._id, { avianisAutoSyncProjectId: args.projectId ?? undefined });
+    }
+  },
+});
+
+/** Cron entry point. Each fleet gets an action of its own, so a slow one cannot hold up the rest. */
+export const _scheduledSyncTick = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const optedIn = await ctx.db
+      .query("userSettings")
+      .withIndex("by_avianisAutoSyncProjectId", (q) => q.gt("avianisAutoSyncProjectId", undefined))
+      .collect();
+    for (const [i, { userId }] of optedIn.entries()) {
+      await ctx.scheduler.runAfter(i * 5000, internal.avianisIntegration._syncScheduled, { userId });
+    }
+  },
+});
+
+/**
+ * The project to sync for this person, checked again each time: access may have been
+ * taken away since they turned it on, and then it is turned off.
+ */
+export const _startScheduledSync = internalMutation({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }): Promise<Id<"projects"> | null> => {
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    const projectId = settings?.avianisAutoSyncProjectId;
+    if (!settings || !projectId) return null;
+    if (await userCanAccessProject(ctx, userId, projectId)) return projectId;
+    await ctx.db.patch(settings._id, {
+      avianisAutoSyncProjectId: undefined,
+      avianisLastSyncError: "Automatic sync was turned off because you no longer have access to that project.",
+    });
+    return null;
+  },
+});
+
+export const _syncScheduled = internalAction({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const projectId = await ctx.runMutation(internal.avianisIntegration._startScheduledSync, { userId });
+    if (!projectId) return;
+    const settings = (await ctx.runQuery(internal.avianisIntegration._getSettingsForUser, {
+      userId,
+    })) as AvianisSettings | null;
+    if (!settings?.avianisAuthMethod || !settings.avianisBaseUrl) return;
     try {
-      // 1. Aircraft list (paginated). Also fetch current totals per aircraft.
-      const aircraftIds: Id<"aircraftAssets">[] = [];
-      const tailToAircraftId = new Map<string, Id<"aircraftAssets">>();
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const res = await avianisFetch(ctx, settings, AVIANIS_PATHS.listAircraft(page));
-        if (!res.ok) {
-          const text = await res.text().catch(() => "");
-          throw new Error(`Avianis aircraft list failed (${res.status}): ${text.slice(0, 200)}`);
-        }
-        const aircraftPayloads = extractList<AvianisAircraftPayload>(await res.json());
-        if (aircraftPayloads.length === 0) break;
-        for (const raw of aircraftPayloads) {
-          if (!raw?.id) continue;
-          const norm = normalizeAircraftPayload(raw);
-
-          let totals: ReturnType<typeof normalizeTotals> = {
-            currentTotalTime: undefined,
-            currentTotalLandings: undefined,
-            currentTotalCycles: undefined,
-          };
-          try {
-            const tRes = await avianisFetch(
-              ctx,
-              settings,
-              AVIANIS_PATHS.aircraftTotals(norm.avianisAircraftId),
-            );
-            if (tRes.ok) {
-              const tJson = (await tRes.json()) as unknown;
-              const tPayload = Array.isArray(tJson)
-                ? (tJson[0] as AvianisAircraftTotalPayload | undefined)
-                : (tJson as AvianisAircraftTotalPayload);
-              if (tPayload) totals = normalizeTotals(tPayload);
-            }
-          } catch (err) {
-            console.error("Avianis totals fetch failed for", norm.avianisAircraftId, err);
-          }
-
-          const id = (await ctx.runMutation(internal.avianisIntegration._upsertAircraft, {
-            projectId: args.projectId,
-            userId,
-            ...norm,
-            ...totals,
-            currentAsOfDate: nowIso,
-          })) as Id<"aircraftAssets">;
-          aircraftIds.push(id);
-          if (norm.tailNumber !== "UNKNOWN") tailToAircraftId.set(norm.tailNumber, id);
-        }
-      }
-
-      // 2. Discrepancies via off-line (maintenance) events (paginated). Each
-      //    event carries a tail number and a discrepancies[] array.
-      let discrepancyCount = 0;
-      let eventsFetched = false;
-      const seenByAircraft = new Map<Id<"aircraftAssets">, string[]>();
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const evRes = await avianisFetch(ctx, settings, AVIANIS_PATHS.listOffLineEvents(page));
-        if (!evRes.ok) {
-          if (page === 1) {
-            const text = await evRes.text().catch(() => "");
-            console.error(`Avianis off-line events failed (${evRes.status}): ${text.slice(0, 200)}`);
-          }
-          break;
-        }
-        eventsFetched = true;
-        const events = extractList<AvianisOffLineEventPayload>(await evRes.json());
-        if (events.length === 0) break;
-        for (const event of events) {
-          const tail = (event.aircraft ?? "").trim();
-          const aircraftId = tail ? tailToAircraftId.get(tail) : undefined;
-          if (!aircraftId) continue;
-          const discrepancies = Array.isArray(event.discrepancies) ? event.discrepancies : [];
-          for (const raw of discrepancies) {
-            if (!raw?.id) continue;
-            const norm = normalizeDiscrepancyPayload(raw);
-            const seen = seenByAircraft.get(aircraftId) ?? [];
-            seen.push(norm.avianisExternalId);
-            seenByAircraft.set(aircraftId, seen);
-            await ctx.runMutation(internal.avianisIntegration._upsertDiscrepancy, {
-              projectId: args.projectId,
-              userId,
-              aircraftId,
-              raw,
-              ...norm,
-            });
-            discrepancyCount += 1;
-          }
-        }
-      }
-
-      // Soft-close any avianis discrepancies that were not seen this run. Only
-      // when the events endpoint responded — otherwise we'd wrongly close all.
-      if (eventsFetched) {
-        for (const aircraftId of aircraftIds) {
-          await ctx.runMutation(internal.avianisIntegration._softCloseDiscrepanciesNotInList, {
-            projectId: args.projectId,
-            aircraftId,
-            keepExternalIds: seenByAircraft.get(aircraftId) ?? [],
-          });
-        }
-      }
-
-      await ctx.runMutation(internal.avianisIntegration._setSyncMetadata, {
-        userId,
-        syncedAt: Date.now(),
-        errorMessage: null,
-      });
-      return {
-        aircraftSynced: aircraftIds.length,
-        discrepanciesSynced: discrepancyCount,
-        error: null,
-      };
+      await syncProject(ctx, settings, projectId);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      await ctx.runMutation(internal.avianisIntegration._setSyncMetadata, {
-        userId,
-        syncedAt: Date.now(),
-        errorMessage: msg,
-      });
-      throw err;
+      // Already saved for the person to see in Settings.
+      console.error("Avianis scheduled sync failed", err);
     }
-  },
-});
-
-// Cron entry point: iterate over users with Avianis configured.
-export const _scheduledSyncTick = internalAction({
-  args: {},
-  handler: async (ctx) => {
-    const eligible = (await ctx.runQuery(
-      internal.avianisIntegration._listUsersConfiguredForSync,
-      {},
-    )) as Array<{ userId: string; activeProjectId: Id<"projects"> | null }>;
-    for (const row of eligible) {
-      if (!row.activeProjectId) continue;
-      try {
-        await ctx.runAction(api.avianisIntegration.syncAll, {
-          projectId: row.activeProjectId,
-        });
-      } catch (err) {
-        console.error("Avianis scheduled sync failed for", row.userId, err);
-      }
-    }
-  },
-});
-
-export const _listUsersConfiguredForSync = internalQuery({
-  args: {},
-  handler: async (ctx) => {
-    const all = await ctx.db.query("userSettings").collect();
-    return all
-      .filter((s) => Boolean(s.avianisAuthMethod && s.avianisBaseUrl))
-      .map((s) => ({
-        userId: s.userId,
-        activeProjectId: s.activeProjectId ?? null,
-      }));
   },
 });

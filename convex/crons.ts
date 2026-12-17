@@ -42,9 +42,12 @@ crons.daily(
   internal.adWatchActions.runScheduledAdChecks,
 );
 
-// Avianis aircraft + discrepancy sync runs on user demand only (Sync now
-// button in Settings / Fleet view). The scheduled tick action still exists
-// as internal.avianisIntegration._scheduledSyncTick — re-register it here
-// if you want background sync back.
+// Only for people who turned on "Keep up to date automatically" in Settings;
+// everyone else still syncs on demand.
+crons.interval(
+  "sync avianis fleets that opted in",
+  { hours: 6 },
+  internal.avianisIntegration._scheduledSyncTick,
+);
 
 export default crons;
