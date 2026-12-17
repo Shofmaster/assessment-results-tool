@@ -46,6 +46,31 @@ jobs:
       - name: Build
         run: npx vite build
 
+  side-window-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pin npm to lockfile generator version
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The real extension in Chromium, on made-up maintenance pages.
+      - name: Side window tests
+        run: npm run test:extension
+
   selfhost-tests:
     runs-on: ubuntu-latest
     steps:

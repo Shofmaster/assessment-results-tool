@@ -21,7 +21,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-gradient-to-r from-sky to-sky-light font-semibold hover:shadow-lg hover:shadow-sky/30',
+    'bg-gradient-to-r from-sky-700 to-sky-600 [.theme-light_&]:from-sky [.theme-light_&]:to-sky-light font-semibold hover:shadow-lg hover:shadow-sky/30',
   secondary: 'glass glass-hover font-semibold',
   destructive:
     'bg-red-500/20 text-red-400 hover:bg-red-500/30',

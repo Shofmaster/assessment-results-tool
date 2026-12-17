@@ -41,6 +41,24 @@ export const today = query({
       });
     }
 
+    // Finished here, but a sync since then still lists it as needing work. A squawk
+    // deferred here is settled once its own system calls it deferred too.
+    const toClose = [];
+    for (const squawk of squawks) {
+      if (toClose.length === STARTED_SHOWN) break;
+      const { flow } = squawk;
+      if (squawk.source === "manual" || !flow?.finishedAt || squawk.updatedAt <= flow.finishedAt) continue;
+      if (flow.outcome === "deferred" && squawk.status === "deferred") continue;
+      const plane = await ctx.db.get(squawk.aircraftId);
+      if (!plane || (plane.status ?? "active") !== "active") continue;
+      toClose.push({
+        _id: squawk._id,
+        tailNumber: plane.tailNumber,
+        description: squawk.description.slice(0, 200),
+        status: squawk.status,
+      });
+    }
+
     const byAircraft = new Map<string, typeof squawks>();
     for (const squawk of squawks) {
       const rows = byAircraft.get(squawk.aircraftId) ?? [];
@@ -91,6 +109,7 @@ export const today = query({
     return {
       aircraft,
       inProgress,
+      toClose,
       issueCount: issues.length,
       issues: issues.slice(0, ISSUES_SHOWN).map((i) => ({
         _id: i._id,

@@ -226,34 +226,6 @@ export function dueListMappingIssues(mapping: DueListColumnMapping): string[] {
   return issues;
 }
 
-const DATE_FIELDS = ['lastDoneDate', 'nextDueDate'] as const;
-
-/**
- * Whether a file writes 25/12/2026 or 12/25/2026. One date cannot say (03/04/2026 is
- * both), but one day above 12 anywhere settles it for the whole file. `unclear` means
- * nothing settled it, so the person has to look.
- */
-export function detectDateOrder(
-  rows: string[][],
-  headers: string[],
-  mapping: DueListColumnMapping,
-): { dayFirst: boolean; unclear: boolean } {
-  let day = false;
-  let month = false;
-  let either = false;
-  const columns = DATE_FIELDS.map((f) => headers.indexOf(mapping[f] ?? '')).filter((i) => i >= 0);
-  for (const row of rows) {
-    for (const i of columns) {
-      const m = (row[i] ?? '').trim().match(/^(\d{1,2})[/-](\d{1,2})[/-](?:\d{4}|\d{2})\b/);
-      if (!m) continue;
-      if (Number(m[1]) > 12) day = true;
-      else if (Number(m[2]) > 12) month = true;
-      else if (m[1] !== m[2]) either = true;
-    }
-  }
-  return { dayFirst: day && !month, unclear: either && day === month };
-}
-
 function parseNumber(raw: string): number | undefined {
   if (!raw) return undefined;
   // Hours and minutes: "4642:30".

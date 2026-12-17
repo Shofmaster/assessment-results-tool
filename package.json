@@ -14,6 +14,7 @@
     "test:unit:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:extension": "playwright test -c playwright.extension.config.ts",
     "test:auth:save": "node scripts/run-playwright-auth-save.js",
     "test:menu-audit": "playwright test tests/menu-organization.spec.ts --project=chromium-with-auth",
     "dev": "npm run predev && vite",

@@ -5,6 +5,7 @@
 import {
   autoDetectMapping,
   detectCsvImportProvider,
+  detectDateOrder,
   mapRowToEntry,
   parseCSV,
   type ColumnMapping,
@@ -12,7 +13,6 @@ import {
 } from './csvImporter';
 import {
   autoDetectDueListMapping,
-  detectDateOrder,
   detectDueListProvider,
   mapRowToDueItem,
   normalizeTailNumber,
@@ -39,7 +39,7 @@ export interface RecordFile {
   provider: DueListProvider;
   tailColumn: string | null;
   due: DueListColumnMapping;
-  /** Dates in a due list are written 25/12/2026, not 12/25/2026. */
+  /** Dates are written 25/12/2026, not 12/25/2026. */
   dayFirst: boolean;
   logbook: ColumnMapping;
 }
@@ -101,7 +101,7 @@ export async function readRecordFile(file: File): Promise<RecordFile> {
   const title = [file.name, ...table.slice(0, at).flat()].join(' ');
   const last = rememberedColumns(headers);
   const due = last?.mapping ?? u.due;
-  const order = detectDateOrder(rows, headers, due);
+  const order = detectDateOrder(rows, headers, { ...due, ...u.logbook });
   return {
     name: file.name,
     asOf: formatDateOnly(new Date(file.lastModified || Date.now())),
@@ -188,7 +188,13 @@ export function planLogbook(
   picked: string
 ): Plan<MappedEntry> {
   return eachRow(file, fleet, picked, (row, aircraft) => {
-    const { entry, warnings } = mapRowToEntry(row, file.headers, file.logbook, aircraft._id);
+    const { entry, warnings } = mapRowToEntry(
+      row,
+      file.headers,
+      file.logbook,
+      aircraft._id,
+      file.dayFirst
+    );
     return { value: entry.workPerformed ? entry : null, warnings };
   });
 }

@@ -377,6 +377,7 @@ export function mapRowToEntry(
   headers: string[],
   mapping: ColumnMapping,
   aircraftId: string,
+  dayFirst = false,
 ): { entry: MappedEntry; warnings: string[] } {
   const warnings: string[] = [];
   const get = (f: MappableField) => col(row, headers, mapping[f]);
@@ -388,7 +389,7 @@ export function mapRowToEntry(
   const dateRaw = get('entryDate');
   let entryDate: string | undefined;
   if (dateRaw) {
-    const normalised = normaliseDate(dateRaw);
+    const normalised = normaliseDate(dateRaw, dayFirst);
     if (normalised) {
       entryDate = normalised;
     } else {
@@ -461,6 +462,34 @@ export function mapRowToEntry(
   return { entry, warnings };
 }
 
+const DATE_FIELDS = ['entryDate', 'lastDoneDate', 'nextDueDate'];
+
+/**
+ * Whether a file writes 25/12/2026 or 12/25/2026. One date cannot say (03/04/2026 is
+ * both), but one day above 12 anywhere settles it for the whole file. `unclear` means
+ * nothing settled it, so the person has to look.
+ */
+export function detectDateOrder(
+  rows: string[][],
+  headers: string[],
+  mapping: Record<string, string | null>,
+): { dayFirst: boolean; unclear: boolean } {
+  let day = false;
+  let month = false;
+  let either = false;
+  const columns = DATE_FIELDS.map((f) => headers.indexOf(mapping[f] ?? '')).filter((i) => i >= 0);
+  for (const row of rows) {
+    for (const i of columns) {
+      const m = (row[i] ?? '').trim().match(/^(\d{1,2})[/-](\d{1,2})[/-](?:\d{4}|\d{2})\b/);
+      if (!m) continue;
+      if (Number(m[1]) > 12) day = true;
+      else if (Number(m[2]) > 12) month = true;
+      else if (m[1] !== m[2]) either = true;
+    }
+  }
+  return { dayFirst: day && !month, unclear: either && day === month };
+}
+
 /** Build preview rows from a parsed CSV + mapping (max `limit` rows). */
 export function buildPreview(
   csv: ParsedCSV,
@@ -468,10 +497,11 @@ export function buildPreview(
   aircraftId: string,
   limit = 8,
 ): ImportPreviewRow[] {
+  const { dayFirst } = detectDateOrder(csv.rows, csv.headers, mapping);
   return csv.rows.slice(0, limit).map((row, idx) => {
     const raw: Record<string, string> = {};
     csv.headers.forEach((h, i) => { raw[h] = row[i] ?? ''; });
-    const { entry, warnings } = mapRowToEntry(row, csv.headers, mapping, aircraftId);
+    const { entry, warnings } = mapRowToEntry(row, csv.headers, mapping, aircraftId, dayFirst);
     return { mapped: entry, raw, rowNum: idx + 2, warnings };
   });
 }
@@ -482,7 +512,8 @@ export function mapAllRows(
   mapping: ColumnMapping,
   aircraftId: string,
 ): MappedEntry[] {
+  const { dayFirst } = detectDateOrder(csv.rows, csv.headers, mapping);
   return csv.rows
     .filter((row) => row.some((cell) => cell.trim() !== ''))
-    .map((row) => mapRowToEntry(row, csv.headers, mapping, aircraftId).entry);
+    .map((row) => mapRowToEntry(row, csv.headers, mapping, aircraftId, dayFirst).entry);
 }

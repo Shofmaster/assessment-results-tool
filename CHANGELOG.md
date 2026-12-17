@@ -16,6 +16,23 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — What needs attention, on the home screen
+
+### Summary
+
+- **Needs attention** on Home, shown only when something is wrong: aircraft hours that do not
+  match, an Avianis sync that failed or stopped, due lists not checked for over a week, and
+  squawks finished in AeroGap that Avianis still lists as open at its next sync.
+- Logbook files with day-first dates are read correctly, in Records and in the Logbook's CSV
+  import. Before, 25/12/2026 was left undated and 03/04/2026 was saved as March 4.
+- A guided squawk asks how it ended before wording the write-up, not after.
+- Dark mode: main buttons and faint text are easier to read.
+- The side window tests (`npm run test:extension`) run on every pull request.
+
+**Deploy:** push Convex before the web app (one more field from an existing query).
+
+---
+
 ## 2026-12-17 — Automatic Avianis sync, more trackers, readable light mode
 
 ### Summary

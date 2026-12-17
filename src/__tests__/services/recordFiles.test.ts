@@ -45,6 +45,14 @@ describe('reading an export', () => {
     expect((await readRecordFile(file('Flightdocs due.csv', text))).provider).toBe('veryon');
   });
 
+  it('reads a day-first logbook', async () => {
+    const f = await readRecordFile(
+      file('log.csv', 'Entry Date,Work Performed\n25/12/2025,Replaced ELT battery\n03/04/2026,VOR check\n')
+    );
+    expect(f).toMatchObject({ kind: 'logbook', dayFirst: true });
+    expect(planLogbook(f, fleet, 'a1').ready.map((e) => e.entryDate)).toEqual(['2025-12-25', '2026-04-03']);
+  });
+
   it('remembers the choices made for a file with the same columns', async () => {
     const text = 'Plane,Job,When\nN650GA,VOR CHECK,03/04/2027\n';
     const first = await readRecordFile(file('a.csv', text));

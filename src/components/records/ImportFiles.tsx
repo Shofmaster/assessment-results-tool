@@ -4,10 +4,9 @@ import { FiUpload, FiX } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
-import type { MappableField, MappedEntry } from '../../services/csvImporter';
+import { detectDateOrder, type MappableField, type MappedEntry } from '../../services/csvImporter';
 import {
   DUE_LIST_PROVIDERS,
-  detectDateOrder,
   dueListProviderLabel,
   rememberColumns,
   type DueListField,
@@ -231,8 +230,7 @@ function OneFile({
     [isDue, problem, file, fleet, picked]
   );
   const changes = useMemo(
-    () =>
-      duePlan && storedDue && compareDue(storedDue, duePlan.ready, file.provider, file.asOf),
+    () => duePlan && storedDue && compareDue(storedDue, duePlan.ready, file.provider, file.asOf),
     [duePlan, storedDue, file.provider, file.asOf]
   );
   const fresh = useMemo(
@@ -241,8 +239,8 @@ function OneFile({
   );
   const plan = duePlan ?? logPlan;
   const datesUnclear = useMemo(
-    () => isDue && detectDateOrder(file.rows, file.headers, file.due).unclear,
-    [isDue, file.rows, file.headers, file.due]
+    () => detectDateOrder(file.rows, file.headers, isDue ? file.due : file.logbook).unclear,
+    [isDue, file.rows, file.headers, file.due, file.logbook]
   );
 
   const save = () =>
@@ -344,18 +342,18 @@ function OneFile({
                 className={select}
               />
             </Labeled>
-            <Labeled label="Dates are">
-              <select
-                value={file.dayFirst ? 'day' : 'month'}
-                onChange={(e) => change({ dayFirst: e.target.value === 'day' })}
-                className={select}
-              >
-                <option value="month">Month first (12/25/2026)</option>
-                <option value="day">Day first (25/12/2026)</option>
-              </select>
-            </Labeled>
           </>
         ) : null}
+        <Labeled label="Dates are">
+          <select
+            value={file.dayFirst ? 'day' : 'month'}
+            onChange={(e) => change({ dayFirst: e.target.value === 'day' })}
+            className={select}
+          >
+            <option value="month">Month first (12/25/2026)</option>
+            <option value="day">Day first (25/12/2026)</option>
+          </select>
+        </Labeled>
         {file.tailColumn ? null : (
           <Labeled label="Aircraft">
             <select value={picked} onChange={(e) => setPicked(e.target.value)} className={select}>

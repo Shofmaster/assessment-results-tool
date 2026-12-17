@@ -799,7 +799,7 @@ export default function AskPanel({
                 onClick={() => void runAsk(q.text, q.fullAnswer ? 'fullAnswer' : 'ask')}
                 className={`min-h-11 rounded-xl border px-4 py-2 ${docked ? 'shrink-0 whitespace-nowrap' : ''} text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   q.fullAnswer
-                    ? 'border-sky bg-sky text-white hover:bg-sky-light'
+                    ? 'border-sky-700 bg-sky-700 text-white hover:bg-sky-600'
                     : isDarkMode
                       ? 'border-white/20 bg-white/5 text-white/90 hover:bg-white/10'
                       : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'

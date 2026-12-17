@@ -9,6 +9,7 @@ import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { useAppStore } from '../../store/appStore';
 import ComingDueCard from '../dashboard/ComingDueCard';
 import { Button, GlassCard, Input, PageHeader, ProjectGate } from '../ui';
+import NeedsAttention from './NeedsAttention';
 import ShopSoftware from './ShopSoftware';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -27,6 +28,7 @@ function shortDate(value: string): string {
  */
 export default function ShopHome() {
   const projectId = useAppStore((s) => s.activeProjectId);
+  const fleetOn = useIsLogbookEnabled();
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 p-4 sm:p-6 lg:p-8">
       <PageHeader
@@ -41,6 +43,7 @@ export default function ShopHome() {
       <AskBox />
       {projectId ? (
         <>
+          {fleetOn ? <NeedsAttention key={`attention-${projectId}`} projectId={projectId} /> : null}
           <ShopSoftware key={projectId} projectId={projectId} />
           <ShopDay projectId={projectId} />
         </>
