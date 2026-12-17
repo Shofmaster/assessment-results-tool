@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { EMBEDDING_DIMENSIONS } from "./lib/embeddingConfig";
+import { squawkFlow } from "./lib/squawkFlow";
 
 /**
  * Where a row on a self-hosted install was copied FROM.
@@ -1770,6 +1771,8 @@ export default defineSchema({
     research: v.optional(v.any()),
     researchedAt: v.optional(v.number()),
     logbookDraftEntryId: v.optional(v.id("logbookDraftEntries")),
+    /** Progress through the guided squawk, from checks to write-up. */
+    flow: v.optional(squawkFlow),
     raw: v.optional(v.any()),
     createdAt: v.string(),
     updatedAt: v.string(),

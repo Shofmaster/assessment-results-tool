@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { FiAlertTriangle, FiSearch } from 'react-icons/fi';
 import type { AircraftAsset } from '../../types/aircraftAsset';
 import type { AircraftDiscrepancy } from '../../types/discrepancy';
@@ -101,6 +102,12 @@ export default function FleetDiscrepanciesTab({
             {s} {counts[s] != null ? `(${counts[s]})` : '(0)'}
           </button>
         ))}
+        <Link
+          to={tailId ? `/squawk/new?aircraft=${tailId}` : '/squawk/new'}
+          className="ml-auto rounded-xl px-4 py-2 text-sm font-semibold text-white border border-white/20 transition-colors hover:bg-white/10"
+        >
+          New squawk
+        </Link>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -141,7 +148,7 @@ export default function FleetDiscrepanciesTab({
       {filtered.length === 0 ? (
         <GlassCard padding="none" className="p-8 text-center text-white/60">
           {discrepancies.length === 0
-            ? 'No discrepancies on file. Sync from Avianis on the Monitoring tab to pull open squawks and MEL items.'
+            ? 'No discrepancies on file. Add a squawk, or sync from Avianis on the Monitoring tab to pull open squawks and MEL items.'
             : 'No discrepancies match these filters.'}
         </GlassCard>
       ) : (
@@ -154,7 +161,7 @@ export default function FleetDiscrepanciesTab({
                 >
                   {d.status}
                 </span>
-                <span className="font-display text-sm font-bold text-white/85">
+                <span className="font-display text-sm font-bold text-white">
                   {tailById.get(d.aircraftId) ?? '—'}
                 </span>
                 {d.ataChapter && <span className="text-xs text-white/50">ATA {d.ataChapter}</span>}
@@ -164,6 +171,12 @@ export default function FleetDiscrepanciesTab({
                     {new Date(d.discoveredAt).toLocaleDateString()}
                   </span>
                 )}
+                <Link
+                  to={`/squawk/${d._id}`}
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-white border border-white/20 transition-colors hover:bg-white/10"
+                >
+                  {d.flow?.finishedAt ? 'Write-up' : d.flow ? 'Carry on' : 'Work it'}
+                </Link>
                 <button
                   type="button"
                   onClick={() => setSelectedId(d._id)}

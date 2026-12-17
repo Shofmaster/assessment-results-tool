@@ -20,6 +20,7 @@ import { AircraftSelect, ManualsInUse, PendingAircraft } from '../scan/JobAircra
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
 import FillIn from './FillIn';
+import SquawkGuide from './SquawkGuide';
 import SquawkList from './SquawkList';
 
 /** For a page read before its aircraft is known: no manuals, so none can be the wrong ones. */
@@ -57,7 +58,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   const { fleet, aircraft, facts, applyReading, clearFacts } = job;
   const isDarkMode = useTheme().theme === 'dark';
   const enableRecordTools = useIsFeatureEnabled(FEATURE_KEYS.ASK_RECORD_TOOLS);
-  const [tab, setTab] = useState<'ask' | 'fill' | 'list'>('ask');
+  const [tab, setTab] = useState<'ask' | 'guide' | 'fill' | 'list'>('ask');
   const [pageName, setPageName] = useState('');
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -171,8 +172,9 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           {(
             [
               ['ask', 'Ask'],
+              ['guide', 'Squawk'],
               ['fill', 'Fill in'],
-              ['list', 'Squawk list'],
+              ['list', 'List'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -180,7 +182,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
               type="button"
               aria-pressed={tab === id}
               onClick={() => setTab(id)}
-              className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold text-white ${tab === id ? 'bg-white/20' : 'hover:bg-white/10'}`}
+              className={`min-h-11 flex-1 rounded-lg px-2 text-sm font-semibold text-white ${tab === id ? 'bg-white/20' : 'hover:bg-white/10'}`}
             >
               {label}
             </button>
@@ -250,6 +252,18 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           <p className="text-sm text-white/80">Choose the aircraft first.</p>
         )}
         <div className={job.pending ? 'hidden' : undefined}>
+          {aircraft ? (
+            <div className={tab === 'guide' ? undefined : 'hidden'}>
+              <SquawkGuide
+                key={aircraft._id}
+                projectId={projectId}
+                aircraft={aircraft}
+                otherTails={otherTails}
+                problem={facts.problem}
+                onBusyChange={setBusy}
+              />
+            </div>
+          ) : null}
           {aircraft ? (
             <div className={tab === 'fill' ? undefined : 'hidden'}>
               <FillIn

@@ -8,6 +8,7 @@ import {
   type FillItem,
 } from '../../services/cmp/bridge';
 import { draftEntries, type DraftEntry } from '../../services/cmp/draftEntries';
+import { placeTexts } from '../../services/squawkFlow';
 import type { ScanAircraft } from '../../services/jobScan/types';
 import { Button } from '../ui';
 
@@ -28,6 +29,8 @@ export default function FillIn({
   answer,
   onBusyChange,
   preset,
+  texts,
+  newRecord,
   onFilled,
 }: {
   aircraft: ScanAircraft;
@@ -35,8 +38,12 @@ export default function FillIn({
   job: string;
   answer: string;
   onBusyChange: (busy: boolean) => void;
-  /** A squawk to enter as a new record: drafted at once, and never over an existing entry. */
+  /** Text to enter, drafted at once. */
   preset?: string;
+  /** Exact text for each marker in `preset`, so AI only chooses the field. */
+  texts?: Record<string, string>;
+  /** The preset is a new record, so it must never go over an existing entry. */
+  newRecord?: boolean;
   onFilled?: () => void;
 }) {
   const requestId = useId();
@@ -84,20 +91,26 @@ export default function FillIn({
       if (reply.page.fields.length === 0) {
         throw new Error('There is nothing to fill in on that page. Open the entry form first.');
       }
-      const result = await draftEntries({
+      const drafted = await draftEntries({
         request,
         page: reply.page,
         tailNumber: tail,
         job,
         answer,
       });
+      const result = texts ? { ...drafted, entries: placeTexts(drafted.entries, texts) } : drafted;
+      if (texts && result.entries.length === 0) {
+        throw new Error(
+          'No place for the write-up was found on that page. Open the entry form for this squawk, then press Draft again, or copy it across.'
+        );
+      }
       // After a save the last squawk can still be on screen; the next one must not replace it.
       const isText = (f: { type: string }) => f.type === 'textarea';
       const alreadyWritten =
         result.entries.some((e) => e.replaces && isText(e.field)) ||
         (reply.page.fields.some((f) => isText(f) && f.value.trim()) &&
           !result.entries.some((e) => isText(e.field)));
-      if (preset && alreadyWritten) {
+      if (newRecord && alreadyWritten) {
         throw new Error(
           'That form already has an entry in it. Open a new, blank one, then press Draft again.'
         );

@@ -305,6 +305,37 @@ export type DataModel = {
       description: string;
       discoveredAt?: string;
       discoveredAtTotalTime?: number;
+      flow?: {
+        checks?: Array<{
+          done: boolean;
+          id: string;
+          own?: boolean;
+          refs: Array<{ docName: string; excerpt: string }>;
+          result: string;
+          text: string;
+        }>;
+        dataUsed?: string;
+        deferral?: { category: string; expires: string; item: string };
+        done?: string;
+        finishedAt?: string;
+        found?: string;
+        outcome?: "fixed" | "no_fault" | "deferred";
+        parts?: Array<{
+          description: string;
+          id: string;
+          partNumber: string;
+          serialOff: string;
+          serialOn: string;
+        }>;
+        startedAt: string;
+        statusBefore?: string;
+        writeUp?: {
+          basis: string;
+          correctiveAction: string;
+          discrepancy: string;
+          missing: Array<string>;
+        };
+      };
       location?: string;
       logbookDraftEntryId?: Id<"logbookDraftEntries">;
       melItem?: string;
@@ -333,6 +364,25 @@ export type DataModel = {
       | "description"
       | "discoveredAt"
       | "discoveredAtTotalTime"
+      | "flow"
+      | "flow.checks"
+      | "flow.dataUsed"
+      | "flow.deferral"
+      | "flow.deferral.category"
+      | "flow.deferral.expires"
+      | "flow.deferral.item"
+      | "flow.done"
+      | "flow.finishedAt"
+      | "flow.found"
+      | "flow.outcome"
+      | "flow.parts"
+      | "flow.startedAt"
+      | "flow.statusBefore"
+      | "flow.writeUp"
+      | "flow.writeUp.basis"
+      | "flow.writeUp.correctiveAction"
+      | "flow.writeUp.discrepancy"
+      | "flow.writeUp.missing"
       | "location"
       | "logbookDraftEntryId"
       | "melItem"

@@ -20,6 +20,8 @@ export interface AircraftDiscrepancy {
   research?: DiscrepancyResearchResult;
   researchedAt?: number;
   logbookDraftEntryId?: string;
+  /** Present once someone has started working it. */
+  flow?: { finishedAt?: string };
   raw?: unknown;
   createdAt: string;
   updatedAt: string;

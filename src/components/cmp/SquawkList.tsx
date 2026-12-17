@@ -200,6 +200,7 @@ export default function SquawkList({
                     job=""
                     answer=""
                     preset={newEntry(item)}
+                    newRecord
                     onFilled={() => change(item.id, { filled: true })}
                     onBusyChange={(busy) => {
                       setFilling(busy);

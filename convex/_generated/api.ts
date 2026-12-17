@@ -4293,6 +4293,78 @@ export const api: {
       any
     >;
   };
+  squawkFlow: {
+    finish: FunctionReference<
+      "mutation",
+      "public",
+      {
+        discrepancyId: Id<"aircraftDiscrepancies">;
+        logbookDraft: boolean;
+        today: string;
+      },
+      any
+    >;
+    get: FunctionReference<
+      "query",
+      "public",
+      { discrepancyId: Id<"aircraftDiscrepancies"> },
+      any
+    >;
+    listOpen: FunctionReference<
+      "query",
+      "public",
+      { aircraftId: Id<"aircraftAssets">; projectId: Id<"projects"> },
+      any
+    >;
+    past: FunctionReference<
+      "query",
+      "public",
+      { discrepancyId: Id<"aircraftDiscrepancies"> },
+      any
+    >;
+    reopen: FunctionReference<
+      "mutation",
+      "public",
+      { discrepancyId: Id<"aircraftDiscrepancies"> },
+      any
+    >;
+    save: FunctionReference<
+      "mutation",
+      "public",
+      {
+        changes: {
+          checks?: Array<{
+            done: boolean;
+            id: string;
+            own?: boolean;
+            refs: Array<{ docName: string; excerpt: string }>;
+            result: string;
+            text: string;
+          }>;
+          dataUsed?: string;
+          deferral?: { category: string; expires: string; item: string };
+          done?: string;
+          found?: string;
+          outcome?: "fixed" | "no_fault" | "deferred";
+          parts?: Array<{
+            description: string;
+            id: string;
+            partNumber: string;
+            serialOff: string;
+            serialOn: string;
+          }>;
+          writeUp?: {
+            basis: string;
+            correctiveAction: string;
+            discrepancy: string;
+            missing: Array<string>;
+          };
+        };
+        discrepancyId: Id<"aircraftDiscrepancies">;
+      },
+      any
+    >;
+  };
   technicalPublications: {
     create: FunctionReference<
       "mutation",
