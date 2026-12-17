@@ -3,7 +3,8 @@
  * across on its own, so none may use anything defined outside itself.
  *
  * They read and they fill. Nothing here clicks, submits or presses a key, so
- * saving and signing can only be done by the person at the keyboard.
+ * saving and signing can only be done by the person at the keyboard. Looking
+ * something up takes a click; that is in look.js.
  */
 
 /**
@@ -153,8 +154,9 @@ export function readPage(snapshotId) {
  * Rows of the lists on the page (due lists, work orders, squawks) that bear on a
  * question, closest match first. Only short cells count, so manual text shown in a
  * table stays on the page, and columns naming who signed or inspected are left out.
+ * With `onlyMatches`, rows that share no word with the question are left out too.
  */
-export function findRows(question, earlier) {
+export function findRows(question, earlier, onlyMatches) {
   const MAX_ROWS = 60;
   const MAX_CHARS = 9000;
   const MAX_CELL = 250;
@@ -194,7 +196,12 @@ export function findRows(question, earlier) {
     if (!visible(tr) || tr.querySelector('textarea, select, input:not([type=checkbox])')) continue;
     // MyCMP puts a one-row table inside some cells. A cell holding more than that is page layout.
     if (taken.has(tr.parentElement.closest('tr'))) continue;
-    if ([...tr.children].some((td) => td.querySelectorAll('tr').length > 1)) continue;
+    const layout = [...tr.children].some(
+      (td) =>
+        td.querySelectorAll('tr').length > 1 &&
+        (td.querySelector('th, .x-grid3-hd-inner') || clean(td.textContent).length > 120)
+    );
+    if (layout) continue;
     const grid = tr.closest('.x-grid3, .x-grid, [role=grid]');
     const table = tr.closest('table');
     // ExtJS keeps a list's headings and each of its rows in tables of their own.
@@ -202,12 +209,34 @@ export function findRows(question, earlier) {
       ...(grid?.querySelectorAll('.x-grid3-hd-inner, .x-column-header, [role=columnheader]') ?? []),
     ];
     if (!heads.length) heads.push(...(table.querySelector('tr:has(> th)')?.children ?? []));
-    if (tr.querySelector('th, .x-grid3-hd-inner')) continue;
+    if (tr.querySelector('th, .x-grid3-hd-inner, :scope > td[class*=header]')) continue;
     const all = [...tr.children];
+    // MyCMP's task page keeps the headings in a table of their own, with other column
+    // counts, so there a heading belongs to the cells it stands over.
+    let over = [];
+    for (
+      let el = table.parentElement, i = 0;
+      !heads.length && el && i < 6;
+      el = el.parentElement, i += 1
+    ) {
+      over = [...el.querySelectorAll('td[class*=header]')].filter(
+        (h) => !tr.contains(h) && visible(h)
+      );
+      if (over.length) break;
+    }
+    const headOver = (td) => {
+      const box = td.getBoundingClientRect();
+      const middle = (box.left + box.right) / 2;
+      const head = over.find((h) => {
+        const b = h.getBoundingClientRect();
+        return b.left <= middle && middle <= b.right;
+      });
+      return head ? clean(head.textContent) : '';
+    };
     const cells = all
       .map((td, i) => {
         // The heading only counts when every column has one, or it could label the wrong cell.
-        const head = heads.length === all.length ? clean(heads[i].textContent) : '';
+        const head = heads.length === all.length ? clean(heads[i].textContent) : headOver(td);
         return { head, text: visible(td) ? clean(td.textContent) : '' };
       })
       .filter(({ head, text }) => text && text.length <= MAX_CELL && !PEOPLE.test(head));
@@ -233,7 +262,8 @@ export function findRows(question, earlier) {
   }
 
   const exact = numbers.length ? found.filter((r) => numbers.some((n) => r.low.includes(n))) : [];
-  const wanted = exact.length ? exact : [...found].sort((a, b) => b.score - a.score);
+  let wanted = exact.length ? exact : [...found].sort((a, b) => b.score - a.score);
+  if (onlyMatches) wanted = wanted.filter((r) => asked.some((w) => r.low.includes(w)));
   const rows = [];
   let size = 0;
   for (const { row } of wanted) {

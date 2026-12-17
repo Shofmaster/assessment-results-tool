@@ -1,4 +1,5 @@
 import { appOrigin } from './config.js';
+import { aircraftTimes, lookUp, pageTabs } from './look.js';
 import { aircraftOnPage, fillFields, findRows, readPage, syncExtFields } from './page.js';
 
 const MIN_WIDTH = 380;
@@ -146,6 +147,62 @@ async function findAircraft(inPage, tails) {
   return { open, seen: new Set(frames.flatMap((f) => f.seen)) };
 }
 
+async function readTimes(inPage) {
+  const times = (await inPage(aircraftTimes, [])).flatMap((f) => f.result ?? []);
+  return [...new Set(times)].slice(0, 8);
+}
+
+/**
+ * Search the maintenance software or open a task to view it, read the rows that
+ * match, then put the person back on the tab they were on.
+ */
+async function look({ kind, term }, inPage, cmpTabId) {
+  const wanted = String(term ?? '').trim();
+  if (!['search', 'open'].includes(kind) || wanted.length < 2 || wanted.length > 60)
+    return { ok: false, error: 'not-found' };
+
+  const could = await inPage(lookUp, [kind, wanted, false]);
+  if (could.some((f) => f.result === 'editing')) return { ok: false, error: 'editing' };
+  const frame = could.find((f) => f.result === 'ready');
+  if (!frame) return { ok: false, error: 'not-found' };
+
+  const read = async () => {
+    const lists = (await inPage(findRows, [wanted, '', true])).map((f) => f.result).filter(Boolean);
+    return lists.flatMap((l) => l.rows).slice(0, 40);
+  };
+  const before = JSON.stringify(await read());
+  await inPage(pageTabs, [false], 0);
+  await inPage(lookUp, [kind, wanted, true], frame.frameId);
+
+  // These pages load in pieces and do not say when they are done, so wait for the
+  // rows to change and then hold still.
+  let rows = [];
+  let last;
+  let still = 0;
+  let changed = false;
+  for (let i = 0; i < 20 && still < 3; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    try {
+      rows = await read();
+    } catch {
+      continue; // The page is between two documents.
+    }
+    const now = JSON.stringify(rows);
+    changed ||= now !== before;
+    still = now === last && ((changed && rows.length > 0) || i >= 12) ? still + 1 : 0;
+    last = now;
+  }
+  const page = {
+    title: (await chrome.tabs.get(cmpTabId)).title ?? '',
+    aircraft: (await findAircraft(inPage, [])).open,
+    times: await readTimes(inPage),
+    rows,
+    changed,
+  };
+  if (kind === 'open') await inPage(pageTabs, [true], 0);
+  return { ok: true, page };
+}
+
 async function handle(message, sender) {
   if (message?.type === 'open') {
     // Any AeroGap page may open the shop's software; it learns nothing back.
@@ -209,11 +266,14 @@ async function handle(message, sender) {
           )
           .slice(0, 80),
         details: frames.flatMap((f) => f.result.details).slice(0, 80),
+        times: question ? await readTimes(inPage) : [],
         rows: lists.flatMap((l) => l.rows).slice(0, 60),
         rowsTotal: lists.reduce((n, l) => n + l.total, 0),
       },
     };
   }
+
+  if (message?.type === 'look') return look(message, inPage, cmpTabId);
 
   if (message?.type === 'fill') {
     const { snapshotId, tail, otherTails, confirmedOtherTails, items } = message;
