@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { ScheduleLogbookCrossRefRow } from './scheduleLogbookCrossRef';
+import { todayIso } from '../utils/dates';
 
 export async function buildComplianceReportPdf(
   title: string,
@@ -24,7 +25,7 @@ export async function buildComplianceReportPdf(
   };
 
   draw(title, 16, bold);
-  draw(`Generated ${new Date().toISOString().slice(0, 10)}`, 10);
+  draw(`Generated ${todayIso()}`, 10);
   y -= 8;
 
   for (const r of rows) {

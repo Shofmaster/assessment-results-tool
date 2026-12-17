@@ -34,7 +34,7 @@ export default function EasaCertificateCard({ companyId, profile }: Props) {
         easaApprovalRef: form.easaApprovalRef.trim() || undefined,
         easaCompetentAuthority: form.easaCompetentAuthority.trim() || undefined,
         easaPart145Expiry: form.easaPart145Expiry || undefined,
-      } as any);
+      });
       toast.success("EASA Form 3 fields saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
@@ -75,6 +75,7 @@ export default function EasaCertificateCard({ companyId, profile }: Props) {
         <div className="sm:col-span-2">
           <label className="block text-[10px] text-white/45 mb-1">Part-145 approval expiry (if applicable)</label>
           <input
+            aria-label="Part-145 approval expiry (if applicable)"
             type="date"
             className={inputCls}
             value={form.easaPart145Expiry}

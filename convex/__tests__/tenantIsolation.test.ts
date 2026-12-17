@@ -12,19 +12,23 @@ import * as externalDueItems from "../externalDueItems";
 import * as fileActions from "../fileActions";
 import * as form337Records from "../form337Records";
 import { filterValidSelectedIds } from "../lib/dctSelectedIds";
+import * as dueForecast from "../dueForecast";
 import * as logbookDraftEntries from "../logbookDraftEntries";
 import * as logbookEntries from "../logbookEntries";
 import * as manualChangeLogs from "../manualChangeLogs";
 import * as manualSections from "../manualSections";
 import * as manuals from "../manuals";
+import * as entityProfiles from "../entityProfiles";
 import * as globalSearch from "../globalSearch";
 import * as handovers from "../handovers";
 import * as projectAgentDocuments from "../projectAgentDocuments";
 import * as records from "../records";
 import * as sharedReferenceDocuments from "../sharedReferenceDocuments";
 import * as shopApps from "../shopApps";
+import * as projectBundleOps from "../lib/projectBundleOps";
 import * as shopHome from "../shopHome";
 import * as squawkFlow from "../squawkFlow";
+import * as userSettings from "../userSettings";
 import * as technicalPublications from "../technicalPublications";
 
 /**
@@ -98,7 +102,19 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
             ),
           );
         },
-        withSearchIndex: () => read([]),
+        // Finds every row the filters allow; ranking by words is Convex's job.
+        withSearchIndex: (_index: string, build: (q: any) => unknown) => {
+          const filters: Array<[string, unknown]> = [];
+          const q = {
+            search: () => q,
+            eq: (field: string, value: unknown) => {
+              filters.push([field, value]);
+              return q;
+            },
+          };
+          build(q);
+          return read((tables[table] ?? []).filter((row) => filters.every(([f, value]) => row[f] === value)));
+        },
       }),
     },
   };
@@ -222,6 +238,14 @@ describe("the shop's home screen", () => {
     expect(day.aircraft).toEqual([
       { aircraftId: "ac:rival", tailNumber: "rival", open: 1, deferred: 2, latest: "leak", nextDeferralExpiry: "2026-12-20" },
     ]);
+    tables.aircraftDiscrepancies[0].flow = { startedAt: "2026-12-16" };
+    tables.aircraftDiscrepancies[0].updatedAt = "2026-12-16";
+    const home = () => run(shopHome.today, rival, { projectId: "proj:rival" });
+    expect((await home()).inProgress).toMatchObject([{ _id: "leak" }]);
+    await run(squawkFlow.save, rival, { discrepancyId: "leak", changes: { waiting: { on: "O-ring", expected: "2026-12-20" } } });
+    expect(await home()).toMatchObject({ inProgress: [], waiting: [{ _id: "leak", on: "O-ring", expected: "2026-12-20" }] });
+    await run(squawkFlow.save, rival, { discrepancyId: "leak", changes: { waiting: null } });
+    expect(await home()).toMatchObject({ inProgress: [{ _id: "leak" }], waiting: [] });
     // The fixture's issue has no status: saved before statuses existed, so still open.
     expect(day.issueCount).toBe(1);
     await expect(run(shopHome.today, rival, { projectId: "proj:victim" })).rejects.toThrow(/authorized/i);
@@ -289,7 +313,7 @@ describe("search", () => {
   it("finds an aircraft by tail number however it is typed", async () => {
     tables.aircraftAssets.push({ _id: "ac:g", projectId: "proj:rival", tailNumber: "N650GA", make: "Gulfstream" });
     const { results } = await run(globalSearch.search, rival, { projectId: "proj:rival", query: "n-650" });
-    expect(results).toMatchObject([{ type: "aircraft", title: "N650GA", href: "/fleet?tail=ac:g" }]);
+    expect(results[0]).toMatchObject({ type: "aircraft", title: "N650GA", href: "/fleet?tail=ac:g" });
   });
 });
 
@@ -322,6 +346,32 @@ describe("guided squawks", () => {
     await expectRefused(fn, { discrepancyId: "sq:victim", ...extra }, /authorized|member/i);
   });
 
+  it("offers fixes from other aircraft of the same model only, and only in the shop", async () => {
+    const fixed = (_id: string, projectId: string, aircraftId: string, outcome = "fixed") => ({
+      _id, projectId, aircraftId, description: "Leak", status: "resolved",
+      flow: { startedAt: "2026-11-01", finishedAt: "2026-11-02T10:00:00Z", outcome, writeUp },
+    });
+    const plane = (_id: string, projectId: string, model: string) => ({ _id, projectId, tailNumber: _id, make: "Cessna", model });
+    tables.aircraftAssets.find((a) => a._id === "ac:rival")!.make = "Cessna";
+    tables.aircraftAssets.find((a) => a._id === "ac:rival")!.model = "560";
+    tables.aircraftAssets.push(
+      plane("ac:sister", "proj:rival", "560"),
+      plane("ac:unlike", "proj:rival", "172"),
+      plane("ac:theirs", "proj:victim", "560"),
+    );
+    tables.aircraftDiscrepancies.push(
+      fixed("sq:sister", "proj:rival", "ac:sister"),
+      fixed("sq:nofault", "proj:rival", "ac:sister", "no_fault"),
+      fixed("sq:unlike", "proj:rival", "ac:unlike"),
+      fixed("sq:theirs", "proj:victim", "ac:theirs"),
+    );
+    const past = await run(squawkFlow.past, rival, { discrepancyId: "sq:rival" });
+    expect(past.filter((p: Row) => p.otherAircraft)).toMatchObject([
+      { id: "sq:sister", otherAircraft: "ac:sister", date: "2026-11-02", fix: "Replaced o-ring." },
+    ]);
+    expect(past.some((p: Row) => p.id === "sq:theirs")).toBe(false);
+  });
+
   it("lists no squawks for another company's aircraft", async () => {
     expect(await run(squawkFlow.listOpen, rival, { projectId: "proj:rival", aircraftId: "ac:victim" })).toEqual([]);
   });
@@ -331,7 +381,22 @@ describe("guided squawks", () => {
     await save("sq:rival", { done: "Replaced it" });
     expect(at("sq:rival").flow).toMatchObject({ found: "Cut o-ring", done: "Replaced it" });
     const { inProgress } = await run(shopHome.today, rival, { projectId: "proj:rival" });
-    expect(inProgress).toEqual([{ _id: "sq:rival", tailNumber: "rival", description: "Leak" }]);
+    expect(inProgress).toEqual([
+      { _id: "sq:rival", tailNumber: "rival", description: "Leak", otherPerson: null },
+    ]);
+  });
+
+  it("says who last worked it, to everybody else", async () => {
+    await save("sq:rival", { found: "Cut o-ring" });
+    const seen = async () => (await run(squawkFlow.get, rival, { discrepancyId: "sq:rival" }))?.otherPerson;
+    expect(await seen()).toBeNull();
+    at("sq:rival").flow.lastBy = { userId: "u:other", name: "Pat", at: "2026-12-16T22:00:00Z" };
+    expect(await seen()).toMatchObject({ name: "Pat" });
+    const { inProgress } = await run(shopHome.today, rival, { projectId: "proj:rival" });
+    expect(inProgress[0].otherPerson).toBe("Pat");
+    // Taking it over makes it yours.
+    await save("sq:rival", { done: "Replaced it" });
+    expect(await seen()).toBeNull();
   });
 
   it("will not finish without a write-up, an outcome and a deferral's authority", async () => {
@@ -483,6 +548,71 @@ describe("aircraft records", () => {
       entries: [{ aircraftId: "ac:rival", rawText: "oil change" }],
     });
     expect(added).toHaveLength(1);
+  });
+
+  it("keeps everything read from a page, through the draft and into the logbook", async () => {
+    const read = {
+      rawText: "Annual inspection",
+      entryType: "inspection",
+      entryDate: "2026-06-01",
+      bookVolume: "airframe",
+      inspectionType: "annual",
+      nextDueDate: "2027-06-01",
+      recurrenceInterval: 12,
+      recurrenceUnit: "calendar_months",
+      adComplianceDetails: [{ adNumber: "AD 2020-01-02", complianceMethod: "recurring" }],
+      componentMentions: [{ action: "installed", partNumber: "PN1" }],
+    };
+    const where = { projectId, aircraftId: "ac:rival" };
+    const draftIds = await run(logbookDraftEntries.addBatch, rival, {
+      ...where,
+      sourceDocumentId: "doc:rival",
+      entries: [read],
+    });
+    const { entryIds } = await run(logbookDraftEntries.importSelected, rival, { ...where, draftIds });
+    const saved = tables.logbookEntries.find((e) => e._id === entryIds[0]);
+    expect(saved).toMatchObject(read);
+    const { recurringEntries } = await run(dueForecast.sourcesForProject, rival, { projectId });
+    expect(recurringEntries).toMatchObject([{ title: "Annual inspection", nextDueDate: "2027-06-01" }]);
+  });
+});
+
+describe("company profile", () => {
+  it("clears what was emptied, leaves the rest, and takes every field the cards send", async () => {
+    const save = (fields: object) => run(entityProfiles.upsertByCompany, rival, { companyId: "co:rival", ...fields });
+    await save({ contactName: "Pat", cmmcLevel: "2", nadcapAccreditations: ["ndt"] });
+    await save({ cmmcLevel: "3", clear: ["contactName", "companyId"] });
+    const [profile] = tables.entityProfiles;
+    expect(profile).toMatchObject({ companyId: "co:rival", cmmcLevel: "3", nadcapAccreditations: ["ndt"] });
+    expect(profile.contactName).toBeUndefined();
+    const { exportArgs } = entityProfiles.upsertByCompany as unknown as { exportArgs: () => string };
+    const accepted = Object.keys(JSON.parse(exportArgs()).value);
+    expect(accepted).toEqual(
+      expect.arrayContaining(["nadcapAccreditations", "cmmcLevel", "spacePrograms", "isDefenseContractor", "clear"]),
+    );
+  });
+});
+
+describe("nothing is lost on saving", () => {
+  it("keeps the first setting somebody saves, whichever it is", async () => {
+    tables.userSettings = [];
+    await run(userSettings.upsert, rival, { adaptiveThinking: true, activeProjectId: null });
+    expect(tables.userSettings).toMatchObject([{ userId: "rival", adaptiveThinking: true, thinkingBudget: 10000 }]);
+    expect(tables.userSettings[0].activeProjectId).toBeUndefined();
+  });
+
+  it("carries a whole simulation through an export and an import", async () => {
+    const sim = {
+      originalId: "s", name: "PU", assessmentId: "a", assessmentName: "A", agentIds: ["public-use-auditor"],
+      totalRounds: 3, messages: [], createdAt: "2026-12-17", thinkingEnabled: false, selfReviewMode: "off",
+      publicUseConfig: { entityType: "city", auditFocus: "records" }, region: "us", isPaused: true, currentRound: 2,
+      discrepancies: [{ title: "x" }],
+    };
+    tables.simulationResults = [{ _id: "sim:1", projectId: "proj:rival", ...sim }];
+    const { buildProjectBundle, insertProjectBundleContents } = projectBundleOps as unknown as Record<string, any>;
+    const bundle = JSON.parse(JSON.stringify(await buildProjectBundle(rival, "proj:rival")));
+    await insertProjectBundleContents(rival, { projectId: "proj:rival", userId: "rival", bundle });
+    expect(tables.simulationResults[1]).toMatchObject(sim);
   });
 });
 

@@ -1,4 +1,5 @@
 import { computeNextDue, getDueStatus } from "../../types/inspectionSchedule";
+import { isPastDay } from '../../utils/dates';
 
 export type ChecklistItemStatus = "not_started" | "in_progress" | "complete" | "blocked";
 export type DueFilter = "all" | "incomplete" | "overdue" | "due_soon" | "due_week" | "no_due";
@@ -122,8 +123,7 @@ export function sortExecutionItems(
 
 export function wouldCloseCycleBeLate(plannedDueDate: string | undefined): boolean {
   if (!plannedDueDate || plannedDueDate.length < 10) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return today > plannedDueDate.slice(0, 10);
+  return isPastDay(plannedDueDate);
 }
 
 export function downloadChecklistOccurrencesCsv(seriesName: string, occurrences: any[]) {

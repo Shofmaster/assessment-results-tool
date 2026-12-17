@@ -321,6 +321,7 @@ export type DataModel = {
         done?: string;
         finishedAt?: string;
         found?: string;
+        lastBy?: { at: string; name: string; userId: string };
         outcome?: "fixed" | "no_fault" | "deferred";
         parts?: Array<{
           description: string;
@@ -331,6 +332,7 @@ export type DataModel = {
         }>;
         startedAt: string;
         statusBefore?: string;
+        waiting?: null | { expected: string; on: string };
         writeUp?: {
           basis: string;
           correctiveAction: string;
@@ -376,10 +378,17 @@ export type DataModel = {
       | "flow.done"
       | "flow.finishedAt"
       | "flow.found"
+      | "flow.lastBy"
+      | "flow.lastBy.at"
+      | "flow.lastBy.name"
+      | "flow.lastBy.userId"
       | "flow.outcome"
       | "flow.parts"
       | "flow.startedAt"
       | "flow.statusBefore"
+      | "flow.waiting"
+      | "flow.waiting.expected"
+      | "flow.waiting.on"
       | "flow.writeUp"
       | "flow.writeUp.basis"
       | "flow.writeUp.correctiveAction"
@@ -4403,6 +4412,8 @@ export type DataModel = {
       name: string;
       originalId: string;
       projectId: Id<"projects">;
+      publicUseConfig?: { auditFocus: string; entityType: string };
+      region?: string;
       selfReviewMode: string;
       thinkingEnabled: boolean;
       totalRounds: number;
@@ -4427,6 +4438,10 @@ export type DataModel = {
       | "name"
       | "originalId"
       | "projectId"
+      | "publicUseConfig"
+      | "publicUseConfig.auditFocus"
+      | "publicUseConfig.entityType"
+      | "region"
       | "selfReviewMode"
       | "thinkingEnabled"
       | "totalRounds"

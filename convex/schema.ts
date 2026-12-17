@@ -475,6 +475,9 @@ export default defineSchema({
     selfReviewMode: v.string(),
     faaConfig: v.optional(v.any()),
     isbaoStage: v.optional(v.number()),
+    publicUseConfig: v.optional(v.object({ entityType: v.string(), auditFocus: v.string() })),
+    /** Which region's reference documents were used. */
+    region: v.optional(v.string()),
     isPaused: v.optional(v.boolean()),
     currentRound: v.optional(v.number()),
     discrepancies: v.optional(v.any()),

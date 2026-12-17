@@ -329,7 +329,17 @@ export function useEntityProfileByCompany(companyId: string | undefined) {
 }
 
 export function useUpsertEntityProfileByCompany() {
-  return useMutation(api.entityProfiles.upsertByCompany);
+  const upsert = useMutation(api.entityProfiles.upsertByCompany);
+  return useCallback(
+    (fields: Parameters<typeof upsert>[0]) => {
+      // Undefined is dropped on the way to the server, so an emptied field is named.
+      const clear = Object.entries(fields).flatMap(([key, value]) =>
+        value === undefined ? [key] : []
+      );
+      return upsert({ ...fields, clear });
+    },
+    [upsert]
+  );
 }
 
 // --- Certificate profiles (Phase A/B normalization) ----------------------

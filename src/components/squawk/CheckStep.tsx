@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
-import { suggestChecks, type Check } from '../../services/squawkFlow';
+import { suggestChecks, type Check, type PastFix } from '../../services/squawkFlow';
+import { MONTH_DAY_YEAR, showDate } from '../../utils/dates';
 import { Button } from '../ui';
 import { area, newId, quiet, useRun } from './flowHelpers';
 import { Problem } from './flowUi';
@@ -8,6 +9,32 @@ import type { LoadedSquawk, SquawkFlowState } from './useSquawkFlow';
 
 /** The mechanic has done something with it, so new suggestions must not remove it. */
 const touched = (c: Check) => c.own || c.done || c.result.trim() !== '';
+
+function Earlier({ title, fixes }: { title: string; fixes: PastFix[] }) {
+  if (fixes.length === 0) return null;
+  return (
+    <details className="rounded-xl border border-white/10 p-3">
+      <summary className="cursor-pointer font-semibold text-white">
+        {title} ({fixes.length})
+      </summary>
+      <ul className="mt-2 space-y-3">
+        {fixes.map((p) => (
+          <li key={p.id} className="text-sm text-white/80">
+            {p.date || p.otherAircraft ? (
+              <span className="block font-semibold text-white">
+                {[p.otherAircraft, p.date && showDate(p.date, MONTH_DAY_YEAR)]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
+            ) : null}
+            {p.problem ? <span className="block">{p.problem}</span> : null}
+            <span className="block whitespace-pre-line">{p.fix}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** What to look at, and what was found at each. */
 export default function CheckStep({
@@ -69,22 +96,14 @@ export default function CheckStep({
 
   return (
     <div className="space-y-4">
-      {past?.length ? (
-        <details className="rounded-xl border border-white/10 p-3">
-          <summary className="cursor-pointer font-semibold text-white">
-            May be related on {squawk.aircraft.tailNumber} ({past.length})
-          </summary>
-          <ul className="mt-2 space-y-3">
-            {past.map((p) => (
-              <li key={p.id} className="text-sm text-white/80">
-                {p.date ? <span className="block font-semibold text-white">{p.date}</span> : null}
-                {p.problem ? <span className="block">{p.problem}</span> : null}
-                <span className="block whitespace-pre-line">{p.fix}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
+      <Earlier
+        title={`May be related on ${squawk.aircraft.tailNumber}`}
+        fixes={(past ?? []).filter((p) => !p.otherAircraft)}
+      />
+      <Earlier
+        title="Fixed on other aircraft of this model"
+        fixes={(past ?? []).filter((p) => p.otherAircraft)}
+      />
 
       {checks.length === 0 ? (
         <p className={quiet}>

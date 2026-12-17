@@ -703,7 +703,7 @@ export default function AuditSimulation() {
       ...(asDraft ? { isPaused: true as const, currentRound } : {}),
       ...(discrepancies.length > 0 ? { discrepancies } : {}),
       dataSummary,
-    } as any);
+    });
     setLoadedSimulationId(simId);
     if (asDraft) toast.success('Progress saved. You can load this draft from Saved Simulations.');
   };

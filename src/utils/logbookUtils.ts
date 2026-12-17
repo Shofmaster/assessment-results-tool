@@ -6,6 +6,7 @@ import {
   type LogbookEntry,
   type AircraftComponent,
 } from '../types/logbook';
+import { formatDateOnly } from './dueForecast';
 
 export type Tab = 'library' | 'search' | 'configuration' | 'findings' | 'timeline' | 'due_list' | 'schedule';
 export type ArrangeBy = 'date_desc' | 'date_asc' | 'type_sections';
@@ -127,5 +128,5 @@ export function fmtMonths(m: number): string {
 export function nDaysAgo(n: number): string {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return formatDateOnly(d);
 }

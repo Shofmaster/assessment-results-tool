@@ -41,7 +41,7 @@ export default function UsCertificateCard({ companyId, profile }: Props) {
         faaCertificateDate: form.faaCertificateDate || undefined,
         faaLastAmendmentDate: form.faaLastAmendmentDate || undefined,
         faaPeerGroup: form.faaPeerGroup || undefined,
-      } as any);
+      });
       toast.success("FAA certificate info saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
@@ -82,6 +82,7 @@ export default function UsCertificateCard({ companyId, profile }: Props) {
         <div>
           <label className="block text-[10px] text-white/45 mb-1">Initial certification date</label>
           <input
+            aria-label="Initial certification date"
             type="date"
             className={inputCls}
             value={form.faaCertificateDate}
@@ -91,6 +92,7 @@ export default function UsCertificateCard({ companyId, profile }: Props) {
         <div>
           <label className="block text-[10px] text-white/45 mb-1">Last amendment date</label>
           <input
+            aria-label="Last amendment date"
             type="date"
             className={inputCls}
             value={form.faaLastAmendmentDate}
@@ -100,6 +102,7 @@ export default function UsCertificateCard({ companyId, profile }: Props) {
         <div className="sm:col-span-2">
           <label className="block text-[10px] text-white/45 mb-1">SAS peer group</label>
           <select
+            aria-label="SAS peer group"
             className={inputCls}
             value={form.faaPeerGroup}
             onChange={(e) => setForm((s) => ({ ...s, faaPeerGroup: e.target.value as any }))}

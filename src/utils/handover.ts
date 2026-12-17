@@ -1,3 +1,5 @@
+import { shortTime } from './dates';
+
 export type HandoverKind = 'started' | 'new' | 'finished';
 
 export interface HandoverLine {
@@ -26,21 +28,11 @@ export const HANDOVER_GROUPS: Array<{ kind: HandoverKind; title: string }> = [
   { kind: 'finished', title: 'Finished' },
 ];
 
-export function handoverTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
 /** The whole handover as plain text, for a message or an email. */
 export function handoverText(
   from: Pick<Handover, 'author' | 'createdAt' | 'note' | 'lines'>
 ): string {
-  const parts = [`Shift handover from ${from.author}, ${handoverTime(from.createdAt)}`];
+  const parts = [`Shift handover from ${from.author}, ${shortTime(from.createdAt)}`];
   if (from.note) parts.push(from.note);
   for (const { kind, title } of HANDOVER_GROUPS) {
     const lines = from.lines.filter((l) => l.kind === kind);

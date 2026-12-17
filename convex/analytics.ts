@@ -40,7 +40,7 @@ export const getProjectStats = query({
       if (!i.dueDate) return false;
       const s = i.status ?? "open";
       if (s === "closed" || s === "voided") return false;
-      return new Date(i.dueDate) < now;
+      return i.dueDate.slice(0, 10) < now.toISOString().slice(0, 10);
     }).length;
 
     // Average days to close (closed issues only)
@@ -146,7 +146,7 @@ export const getCrossProjectSummary = query({
         const s = issue.status ?? "open";
         if (s === "open" || s === "in_progress" || s === "pending_verification") totalOpen++;
         if (s === "closed" && issue.closedAt && issue.closedAt >= startOfMonth) closedThisMonth++;
-        if (issue.dueDate && s !== "closed" && s !== "voided" && new Date(issue.dueDate) < now) totalOverdue++;
+        if (issue.dueDate && s !== "closed" && s !== "voided" && issue.dueDate.slice(0, 10) < now.toISOString().slice(0, 10)) totalOverdue++;
       }
 
       const analyses = await ctx.db

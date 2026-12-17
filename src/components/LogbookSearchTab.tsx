@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   useLogbookEntries,
   useComplianceFindings,
@@ -42,6 +42,7 @@ import {
 } from 'react-icons/fi';
 import { toast } from 'sonner';
 import { useConfirmDialog } from './confirm/ConfirmDialogProvider';
+import { todayIso } from '../utils/dates';
 
 /* ─── Search mode ─────────────────────────────────────────────────────── */
 
@@ -124,7 +125,7 @@ function buildLogbookCSV(entries: LogbookEntry[], tailNumber?: string): string {
     csvEsc(e.userVerified ? 'Yes' : ''),
   ].join(','));
 
-  const meta = tailNumber ? `# Aircraft: ${tailNumber}\n# Exported: ${new Date().toISOString().slice(0, 10)}\n# Entries: ${entries.length}\n` : '';
+  const meta = tailNumber ? `# Aircraft: ${tailNumber}\n# Exported: ${todayIso()}\n# Entries: ${entries.length}\n` : '';
   return BOM + meta + headers.join(',') + '\n' + rows.join('\n');
 }
 
@@ -162,7 +163,7 @@ function saveSearchToHistory(aircraftId: string, query: string) {
 
 /* ─── Logbook Search Tab ─────────────────────────────────────────────── */
 
-export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { projectId: string; aircraftId: string; aircraft?: AircraftAsset }) {
+export default function LogbookSearchTab({ projectId, aircraftId, aircraft, openEntryId = null }: { projectId: string; aircraftId: string; aircraft?: AircraftAsset; openEntryId?: string | null }) {
   const entries = (useLogbookEntries(projectId, aircraftId) ?? []) as LogbookEntry[];
   const findings = (useComplianceFindings(projectId, aircraftId) ?? []) as ComplianceFinding[];
   const updateEntry = useUpdateLogbookEntry();
@@ -179,7 +180,11 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
   const [locationFilter, setLocationFilter] = useState<EntryLocation>('full');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
+  const [expandedEntry, setExpandedEntry] = useState<string | null>(openEntryId);
+  const openEntryLoaded = entries.some((e) => e._id === openEntryId);
+  useEffect(() => {
+    if (openEntryLoaded) document.getElementById(`logbook-entry-${openEntryId}`)?.scrollIntoView({ block: 'center' });
+  }, [openEntryLoaded, openEntryId]);
   const [nlLoading, setNlLoading] = useState(false);
   const [nlMatchedIds, setNlMatchedIds] = useState<Set<string> | null>(null);
   const [nlMode, setNlMode] = useState(false);
@@ -678,7 +683,7 @@ export default function LogbookSearchTab({ projectId, aircraftId, aircraft }: { 
             type="button"
             onClick={() => {
               const tail = aircraft?.tailNumber ?? 'aircraft';
-              const dateSuffix = new Date().toISOString().slice(0, 10);
+              const dateSuffix = todayIso();
               const filename = `logbook-${tail}-${dateSuffix}${isFiltered ? '-filtered' : ''}.csv`;
               const exportEntries = arrangeBy === 'type_sections'
                 ? groupedEntries.flatMap((s) => s.entries)
@@ -855,7 +860,7 @@ function LogbookEntryCard({
   };
 
   return (
-    <div className="overflow-hidden">
+    <div id={`logbook-entry-${entry._id}`} className="overflow-hidden">
       <div className="flex items-stretch">
         <button
           type="button"

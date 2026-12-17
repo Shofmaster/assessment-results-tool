@@ -45,6 +45,8 @@ import {
   exportOverdueListing,
   exportToGoogleCalendar,
 } from '../utils/exportInspectionSchedule';
+import { showDate, todayIso } from '../utils/dates';
+import { formatDateOnly } from '../utils/dueForecast';
 
 const CATEGORIES = ['calibration', 'audit', 'training', 'surveillance', 'facility', 'ad_compliance', 'other'] as const;
 
@@ -718,7 +720,7 @@ export default function InspectionSchedule() {
                     onSelect={() => handleToggleItemSelection(item._id)}
                     onSetDate={() => {
                       setSetDateItemId(item._id);
-                      setDateInputValue(item.lastPerformedAt || new Date().toISOString().slice(0, 10));
+                      setDateInputValue(item.lastPerformedAt || todayIso());
                     }}
                     onEdit={() => setEditItemId(item._id)}
                     onRemove={() => handleRemove(item)}
@@ -908,7 +910,7 @@ function ScheduleCalendarView({
                 ))}
                 {Array.from({ length: daysInMonth }, (_, day) => {
                   const date = new Date(year, month, day + 1);
-                  const key = date.toISOString().slice(0, 10);
+                  const key = formatDateOnly(date);
                   const dayItems = byDate.get(key) || [];
 
                   return (
@@ -1066,14 +1068,14 @@ function ScheduleRow({
         ) : (
           <span className="text-white/80">
             {item.lastPerformedAt
-              ? new Date(item.lastPerformedAt).toLocaleDateString()
+              ? showDate(item.lastPerformedAt)
               : '—'}
           </span>
         )}
       </td>
       <td className={`py-3 px-4 ${statusColors[item.status]}`}>
         {item.nextDue
-          ? new Date(item.nextDue).toLocaleDateString()
+          ? showDate(item.nextDue)
           : statusLabels[item.status]}
       </td>
       <td className="py-3 px-4">

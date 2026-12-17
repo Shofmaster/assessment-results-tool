@@ -2,6 +2,7 @@ import { query, mutation, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
+import { inspectionTitle, recurringWork } from "./lib/recurringWork";
 
 /**
  * Slim source rows for due-list forecasting. The forecast math itself lives in
@@ -60,25 +61,23 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
       .query("logbookEntries")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
       .collect();
-    const recurringEntries = entryRows
-      .filter(
-        (e) =>
-          activeIds.has(String(e.aircraftId)) &&
-          (e.nextDueDate || (e.recurrenceUnit && (e.recurrenceInterval ?? 0) > 0)),
-      )
-      .map((e) => ({
+    const recurringEntries = recurringWork(
+      entryRows.filter((e) => activeIds.has(String(e.aircraftId))),
+    )
+      .filter((work) => work.nextDueDate || work.unit)
+      .map(({ entry: e, ...work }) => ({
         kind: "logbook" as const,
         sourceId: String(e._id),
         aircraftId: String(e.aircraftId),
         title:
-          (e.inspectionType ? `${e.inspectionType.replace(/_/g, " ")} inspection` : undefined) ||
+          (work.inspectionType && inspectionTitle(work.inspectionType)) ||
           (e.workPerformed || "").slice(0, 120) ||
           "Recurring logbook item",
         ataChapter: e.ataChapter,
         entryDate: e.entryDate,
-        nextDueDate: e.nextDueDate,
-        recurrenceInterval: e.recurrenceInterval,
-        recurrenceUnit: e.recurrenceUnit,
+        nextDueDate: work.nextDueDate,
+        recurrenceInterval: work.interval,
+        recurrenceUnit: work.unit,
         totalTimeAtEntry: e.totalTimeAtEntry,
         totalCyclesAtEntry: e.totalCyclesAtEntry,
         totalLandingsAtEntry: e.totalLandingsAtEntry,

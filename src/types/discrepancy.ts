@@ -21,7 +21,7 @@ export interface AircraftDiscrepancy {
   researchedAt?: number;
   logbookDraftEntryId?: string;
   /** Present once someone has started working it. */
-  flow?: { finishedAt?: string };
+  flow?: { finishedAt?: string; waiting?: { on: string; expected: string } | null };
   raw?: unknown;
   createdAt: string;
   updatedAt: string;

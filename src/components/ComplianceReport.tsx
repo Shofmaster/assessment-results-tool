@@ -22,6 +22,7 @@ import { buildComplianceReportPdf } from '../services/complianceReportPdf';
 import { Button, GlassCard, Select } from './ui';
 import { useFocusViewHeading } from '../hooks/useFocusViewHeading';
 import { toast } from 'sonner';
+import { todayIso } from '../utils/dates';
 
 function downloadBlob(filename: string, data: Uint8Array) {
   const blob = new Blob([data as BlobPart], { type: 'application/pdf' });
@@ -63,7 +64,7 @@ export default function ComplianceReport() {
   const handlePdf = async () => {
     try {
       const bytes = await buildComplianceReportPdf('Inspection schedule vs logbook', cross);
-      downloadBlob(`compliance-report-${new Date().toISOString().slice(0, 10)}.pdf`, bytes);
+      downloadBlob(`compliance-report-${todayIso()}.pdf`, bytes);
       toast.success('PDF downloaded');
     } catch (e: any) {
       toast.error(e?.message || 'PDF failed');
@@ -88,7 +89,7 @@ export default function ComplianceReport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `compliance-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `compliance-${todayIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('CSV downloaded');

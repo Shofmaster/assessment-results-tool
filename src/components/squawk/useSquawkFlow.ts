@@ -16,6 +16,7 @@ export interface LoadedSquawk extends FlowSquawk {
   status: string;
   aircraft: FlowSquawk['aircraft'] & { _id: string };
   flow: SavedFlow | null;
+  otherPerson: { name: string; at: string } | null;
 }
 
 /** One squawk being worked. Typing is saved as it happens, field by field. */

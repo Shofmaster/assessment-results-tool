@@ -2,6 +2,7 @@ import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { logbookKey } from "./lib/dueMatch";
+import { logbookDetails } from "./lib/logbookDetails";
 import { assertInProject } from "./lib/tenantScope";
 
 const entryValidator = v.object({
@@ -28,6 +29,7 @@ const entryValidator = v.object({
   fieldConfidence: v.optional(v.any()),
   userVerified: v.optional(v.boolean()),
   bookVolume: v.optional(v.string()),
+  ...logbookDetails,
 });
 
 export const listByAircraft = query({

@@ -30,7 +30,7 @@ export default function QualityStandardsCard({ companyId, profile }: Props) {
         companyId: companyId as any,
         qualityStandards: quality.length ? quality : undefined,
         nadcapAccreditations: nadcap.length ? nadcap : undefined,
-      } as any);
+      });
       toast.success("Quality & NADCAP saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");

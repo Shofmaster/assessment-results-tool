@@ -3,6 +3,7 @@ import { useAppStore } from "../../store/appStore";
 import { useRosterDashboard, useRosterPersonnel } from "../../hooks/useConvexData";
 import { Badge, GlassCard, Select } from "../ui";
 import { statusBadgeClass, statusLabel } from "../../utils/rosterStatus";
+import { showDate } from '../../utils/dates';
 
 /**
  * Personnel qualification overview: up to date, due in 30 days, expired (grace-aware), with optional capability filter.
@@ -122,7 +123,7 @@ export default function RosterComplianceDashboard() {
                               <div className="text-[11px] text-white/50 mt-0.5">
                                 Due:{" "}
                                 {qualification.dueDate
-                                  ? new Date(qualification.dueDate).toLocaleDateString()
+                                  ? showDate(qualification.dueDate)
                                   : "Not set"}
                               </div>
                             </div>

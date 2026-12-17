@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import {
-  HANDOVER_GROUPS,
-  handoverTime,
-  type Handover,
-  type HandoverLine,
-} from '../../utils/handover';
+import { shortTime } from '../../utils/dates';
+import { HANDOVER_GROUPS, type Handover, type HandoverLine } from '../../utils/handover';
 import { GlassCard } from '../ui';
 
 export default function HandoverCard({
@@ -20,7 +16,7 @@ export default function HandoverCard({
       <h3 className="font-semibold text-white">
         {handover.mine ? 'From you' : `From ${handover.author}`}
         <span className="ml-2 text-sm font-normal text-white/70">
-          {handoverTime(handover.createdAt)}
+          {shortTime(handover.createdAt)}
         </span>
       </h3>
       {handover.note ? (

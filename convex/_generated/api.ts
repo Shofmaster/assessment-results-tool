@@ -2531,6 +2531,7 @@ export const api: {
       {
         aircraftCategories?: Array<string>;
         certifications?: Array<string>;
+        cmmcLevel?: string;
         companyName?: string;
         contactEmail?: string;
         contactName?: string;
@@ -2582,9 +2583,11 @@ export const api: {
         facilitySquareFootage?: number;
         hasSms?: boolean;
         icaoStateOfRegistry?: string;
+        isDefenseContractor?: boolean;
         isbaoLevel?: string;
         itarRegistered?: boolean;
         legalEntityName?: string;
+        nadcapAccreditations?: Array<string>;
         operationsScope?: string;
         part65Authorizations?: Array<string>;
         primaryLocation?: string;
@@ -2593,6 +2596,7 @@ export const api: {
         repairStationType?: string;
         servicesOffered?: Array<string>;
         smsMaturity?: string;
+        spacePrograms?: Array<string>;
       },
       any
     >;
@@ -2602,6 +2606,8 @@ export const api: {
       {
         aircraftCategories?: Array<string>;
         certifications?: Array<string>;
+        clear?: Array<string>;
+        cmmcLevel?: string;
         companyId: Id<"companies">;
         companyName?: string;
         contactEmail?: string;
@@ -2654,9 +2660,11 @@ export const api: {
         facilitySquareFootage?: number;
         hasSms?: boolean;
         icaoStateOfRegistry?: string;
+        isDefenseContractor?: boolean;
         isbaoLevel?: string;
         itarRegistered?: boolean;
         legalEntityName?: string;
+        nadcapAccreditations?: Array<string>;
         operationsScope?: string;
         part65Authorizations?: Array<string>;
         primaryLocation?: string;
@@ -2664,6 +2672,7 @@ export const api: {
         repairStationType?: string;
         servicesOffered?: Array<string>;
         smsMaturity?: string;
+        spacePrograms?: Array<string>;
       },
       any
     >;
@@ -3036,17 +3045,25 @@ export const api: {
       {
         aircraftId: Id<"aircraftAssets">;
         entries: Array<{
+          adComplianceDetails?: any;
           adReferences?: Array<string>;
           adSbReferences?: Array<string>;
           ataChapter?: string;
           bookVolume?: string;
+          componentMentions?: any;
           confidence?: number;
           entryDate?: string;
           entryType?: string;
           fieldConfidence?: any;
           hasReturnToService?: boolean;
+          inspectionType?: string;
+          nextDueDate?: string;
           rawText: string;
+          recurrenceInterval?: number;
+          recurrenceUnit?: string;
+          regulatoryBasis?: string;
           returnToServiceStatement?: string;
+          sbComplianceDetails?: any;
           sbReferences?: Array<string>;
           signerCertNumber?: string;
           signerCertType?: string;
@@ -3110,18 +3127,26 @@ export const api: {
       "public",
       {
         entries: Array<{
+          adComplianceDetails?: any;
           adReferences?: Array<string>;
           adSbReferences?: Array<string>;
           aircraftId: Id<"aircraftAssets">;
           ataChapter?: string;
           bookVolume?: string;
+          componentMentions?: any;
           confidence?: number;
           entryDate?: string;
           entryType?: string;
           fieldConfidence?: any;
           hasReturnToService?: boolean;
+          inspectionType?: string;
+          nextDueDate?: string;
           rawText: string;
+          recurrenceInterval?: number;
+          recurrenceUnit?: string;
+          regulatoryBasis?: string;
           returnToServiceStatement?: string;
+          sbComplianceDetails?: any;
           sbReferences?: Array<string>;
           signerCertNumber?: string;
           signerCertType?: string;
@@ -4369,6 +4394,8 @@ export const api: {
         name: string;
         originalId: string;
         projectId: Id<"projects">;
+        publicUseConfig?: { auditFocus: string; entityType: string };
+        region?: string;
         selfReviewMode: string;
         thinkingEnabled: boolean;
         totalRounds: number;
@@ -4460,6 +4487,7 @@ export const api: {
             serialOff: string;
             serialOn: string;
           }>;
+          waiting?: null | { expected: string; on: string };
           writeUp?: {
             basis: string;
             correctiveAction: string;

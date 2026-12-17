@@ -67,6 +67,7 @@ import {
 } from "../utils/rosterCardColors";
 import { statusBadgeClass, statusLabel } from "../utils/rosterStatus";
 import { CAPABILITY_GROUPS, ALL_KNOWN_CAPABILITIES } from "../config/rosterCapabilities";
+import { showDate, todayIso } from '../utils/dates';
 
 
 function formatRequirementRecurrence(req: any): string {
@@ -685,7 +686,7 @@ export default function Roster() {
   };
 
   const handleRecordCompletionToday = async (assignmentId: string) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     try {
       await updateAssignment({
         assignmentId: assignmentId as any,
@@ -1539,7 +1540,7 @@ export default function Roster() {
                           </Badge>
                         ) : null}
                         <span className="text-xs text-white/50">
-                          Due {assignment.dueDate ? new Date(assignment.dueDate).toLocaleDateString() : "not set"}
+                          Due {assignment.dueDate ? showDate(assignment.dueDate) : "not set"}
                         </span>
                         <Button
                           size="sm"
