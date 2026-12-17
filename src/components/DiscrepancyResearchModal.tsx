@@ -271,7 +271,7 @@ export default function DiscrepancyResearchModal({ discrepancyId, onClose }: Pro
             <button
               onClick={handleAccept}
               disabled={!result || accepting}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-gradient-to-r from-sky to-sky-light hover:shadow-lg hover:shadow-sky/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-gradient-to-r from-sky-700 to-sky-600 [.theme-light_&]:from-sky [.theme-light_&]:to-sky-light hover:shadow-lg hover:shadow-sky/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {accepting ? 'Creating draft…' : 'Use as log entry'}
             </button>

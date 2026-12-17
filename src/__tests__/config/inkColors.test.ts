@@ -32,7 +32,7 @@ describe('text colours in light mode', () => {
 
   it('fall back to the dark theme colour when no theme sets them', () => {
     expect(inkColors.white({ opacityValue: '0.4' })).toBe(
-      'rgb(var(--ink-white, 255 255 255) / max(0.4, var(--ink-floor, 0)))'
+      'rgb(var(--ink-white, 255 255 255) / max(0.4, var(--ink-floor, 0.5)))'
     );
   });
 

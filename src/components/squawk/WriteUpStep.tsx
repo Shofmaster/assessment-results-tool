@@ -120,6 +120,11 @@ export default function WriteUpStep({
         <p className={quiet}>
           Record what you checked, found or did first. The wording comes from that.
         </p>
+      ) : !flow.outcome ? (
+        <p className="text-sm text-amber-200">
+          Say how it ended in step 2 first: fixed, could not duplicate or deferred. The wording
+          depends on it.
+        </p>
       ) : null}
       {stale ? (
         <p className="text-sm text-amber-200 [.theme-light_&]:text-amber-800">

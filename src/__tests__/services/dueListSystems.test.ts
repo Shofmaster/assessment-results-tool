@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { normaliseDate, parseCSV } from '../../services/csvImporter';
+import { detectDateOrder, normaliseDate, parseCSV } from '../../services/csvImporter';
 import {
   autoDetectDueListMapping,
   buildDueListPreview,
-  detectDateOrder,
   detectDueListProvider,
   dueListMappingIssues,
   dueListProviderLabel,

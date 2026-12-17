@@ -38,10 +38,10 @@ const light = {};
 /** `dark` is also the fallback, so the dark theme needs no variables at all. */
 const ink = (name, dark, onLight) => {
   light[`--ink-${name}`] = rgb(onLight);
-  // Faint text stays readable in light mode, however low its opacity is set.
-  const floor = name === 'white' ? '--ink-floor' : '--ink-tint-floor';
+  // Faint text stays readable, however low its opacity is set.
+  const floor = name === 'white' ? '--ink-floor, 0.5' : '--ink-tint-floor, 0';
   return ({ opacityValue = '1' }) =>
-    `rgb(var(--ink-${name}, ${rgb(dark)}) / max(${opacityValue}, var(${floor}, 0)))`;
+    `rgb(var(--ink-${name}, ${rgb(dark)}) / max(${opacityValue}, var(${floor})))`;
 };
 
 export const inkColors = { white: ink('white', '#ffffff', '#0f172a') };

@@ -136,7 +136,7 @@ export default function FleetAircraftTab({
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky to-sky-light px-5 py-2.5 font-semibold transition-all hover:shadow-lg hover:shadow-sky/30"
+          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-700 to-sky-600 [.theme-light_&]:from-sky [.theme-light_&]:to-sky-light px-5 py-2.5 font-semibold transition-all hover:shadow-lg hover:shadow-sky/30"
         >
           <FiPlus aria-hidden /> Add aircraft
         </button>

@@ -69,7 +69,7 @@ export default function FleetMonitoringTab({ projectId }: { projectId: string })
             type="button"
             onClick={handleSync}
             disabled={syncing || !avianisStatus?.configured}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky to-sky-light px-5 py-2.5 font-semibold transition-all hover:shadow-lg hover:shadow-sky/30 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-700 to-sky-600 [.theme-light_&]:from-sky [.theme-light_&]:to-sky-light px-5 py-2.5 font-semibold transition-all hover:shadow-lg hover:shadow-sky/30 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FiRefreshCw className={syncing ? 'animate-spin' : ''} aria-hidden />
             {syncing ? 'Syncing…' : 'Sync now'}
