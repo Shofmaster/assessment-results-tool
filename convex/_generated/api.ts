@@ -942,6 +942,12 @@ export const api: {
       { projectId: Id<"projects"> },
       any
     >;
+    setAutoSync: FunctionReference<
+      "mutation",
+      "public",
+      { projectId: Id<"projects"> | null },
+      any
+    >;
     syncAll: FunctionReference<
       "action",
       "public",
@@ -2722,7 +2728,7 @@ export const api: {
           title: string;
         }>;
         projectId: Id<"projects">;
-        provider: "camp" | "veryon" | "generic";
+        provider: "camp" | "veryon" | "traxxall" | "corridor" | "generic";
       },
       any
     >;
@@ -4603,61 +4609,6 @@ export const api: {
       any
     >;
   };
-  userSync: {
-    applyCompanyMembers: FunctionReference<
-      "mutation",
-      "public",
-      {
-        companyOriginId: string;
-        members: Array<{
-          email: string;
-          name?: string;
-          picture?: string;
-          role: "company_admin" | "company_manager" | "company_user";
-          subject: string;
-        }>;
-        origin: string;
-      },
-      any
-    >;
-    exportCompanyMembers: FunctionReference<
-      "query",
-      "public",
-      { companyId: Id<"companies"> },
-      any
-    >;
-    inviteFromDesktop: FunctionReference<
-      "mutation",
-      "public",
-      {
-        companyId: Id<"companies">;
-        invitees: Array<{
-          email: string;
-          name?: string;
-          role: "company_admin" | "company_manager" | "company_user";
-        }>;
-      },
-      any
-    >;
-    listInvites: FunctionReference<
-      "query",
-      "public",
-      { companyId: Id<"companies"> },
-      any
-    >;
-    localOnlyMembers: FunctionReference<
-      "query",
-      "public",
-      { origin: string },
-      any
-    >;
-    revokeInvite: FunctionReference<
-      "mutation",
-      "public",
-      { inviteId: Id<"companyInvites"> },
-      any
-    >;
-  };
   userSettings: {
     get: FunctionReference<"query", "public", {}, any>;
     listAllForAdmin: FunctionReference<"query", "public", {}, any>;
@@ -4723,6 +4674,61 @@ export const api: {
         thinkingBudget?: number;
         thinkingEnabled?: boolean;
       },
+      any
+    >;
+  };
+  userSync: {
+    applyCompanyMembers: FunctionReference<
+      "mutation",
+      "public",
+      {
+        companyOriginId: string;
+        members: Array<{
+          email: string;
+          name?: string;
+          picture?: string;
+          role: "company_admin" | "company_manager" | "company_user";
+          subject: string;
+        }>;
+        origin: string;
+      },
+      any
+    >;
+    exportCompanyMembers: FunctionReference<
+      "query",
+      "public",
+      { companyId: Id<"companies"> },
+      any
+    >;
+    inviteFromDesktop: FunctionReference<
+      "mutation",
+      "public",
+      {
+        companyId: Id<"companies">;
+        invitees: Array<{
+          email: string;
+          name?: string;
+          role: "company_admin" | "company_manager" | "company_user";
+        }>;
+      },
+      any
+    >;
+    listInvites: FunctionReference<
+      "query",
+      "public",
+      { companyId: Id<"companies"> },
+      any
+    >;
+    localOnlyMembers: FunctionReference<
+      "query",
+      "public",
+      { origin: string },
+      any
+    >;
+    revokeInvite: FunctionReference<
+      "mutation",
+      "public",
+      { inviteId: Id<"companyInvites"> },
       any
     >;
   };
@@ -4895,13 +4901,7 @@ export const internal: {
       { projectId: Id<"projects"> },
       any
     >;
-    _listUsersConfiguredForSync: FunctionReference<
-      "query",
-      "internal",
-      {},
-      any
-    >;
-    _scheduledSyncTick: FunctionReference<"action", "internal", {}, any>;
+    _scheduledSyncTick: FunctionReference<"mutation", "internal", {}, any>;
     _setCachedToken: FunctionReference<
       "mutation",
       "internal",
@@ -4922,6 +4922,18 @@ export const internal: {
         keepExternalIds: Array<string>;
         projectId: Id<"projects">;
       },
+      any
+    >;
+    _startScheduledSync: FunctionReference<
+      "mutation",
+      "internal",
+      { userId: string },
+      any
+    >;
+    _syncScheduled: FunctionReference<
+      "action",
+      "internal",
+      { userId: string },
       any
     >;
     _upsertAircraft: FunctionReference<
@@ -5186,10 +5198,7 @@ export const internal: {
     _loadComparisonsForTrace: FunctionReference<
       "query",
       "internal",
-      {
-        comparisonIds: Array<Id<"dctComparisons">>;
-        projectId: Id<"projects">;
-      },
+      { comparisonIds: Array<Id<"dctComparisons">>; projectId: Id<"projects"> },
       any
     >;
     _loadDocumentsForTrace: FunctionReference<
@@ -5611,12 +5620,6 @@ export const internal: {
       },
       any
     >;
-    sendSignupEmail: FunctionReference<
-      "action",
-      "internal",
-      { email: string; name?: string },
-      any
-    >;
     sendCompanyInviteEmail: FunctionReference<
       "action",
       "internal",
@@ -5626,6 +5629,12 @@ export const internal: {
         inviterName?: string;
         name?: string;
       },
+      any
+    >;
+    sendSignupEmail: FunctionReference<
+      "action",
+      "internal",
+      { email: string; name?: string },
       any
     >;
   };

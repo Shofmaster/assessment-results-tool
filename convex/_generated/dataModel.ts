@@ -1424,42 +1424,6 @@ export type DataModel = {
     searchIndexes: {};
     vectorIndexes: {};
   };
-  companyMemberships: {
-    document: {
-      addedBy?: string;
-      companyId: Id<"companies">;
-      createdAt: string;
-      mirror?: { origin: string; subject: string };
-      role: string;
-      status?: string;
-      updatedAt: string;
-      userId: string;
-      _id: Id<"companyMemberships">;
-      _creationTime: number;
-    };
-    fieldPaths:
-      | "_creationTime"
-      | "_id"
-      | "addedBy"
-      | "companyId"
-      | "createdAt"
-      | "mirror"
-      | "mirror.origin"
-      | "mirror.subject"
-      | "role"
-      | "status"
-      | "updatedAt"
-      | "userId";
-    indexes: {
-      by_id: ["_id"];
-      by_creation_time: ["_creationTime"];
-      by_companyId: ["companyId", "_creationTime"];
-      by_companyId_userId: ["companyId", "userId", "_creationTime"];
-      by_userId: ["userId", "_creationTime"];
-    };
-    searchIndexes: {};
-    vectorIndexes: {};
-  };
   companyInvites: {
     document: {
       acceptedAt?: string;
@@ -1496,6 +1460,42 @@ export type DataModel = {
       by_companyId: ["companyId", "_creationTime"];
       by_companyId_email: ["companyId", "email", "_creationTime"];
       by_email: ["email", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
+  companyMemberships: {
+    document: {
+      addedBy?: string;
+      companyId: Id<"companies">;
+      createdAt: string;
+      mirror?: { origin: string; subject: string };
+      role: string;
+      status?: string;
+      updatedAt: string;
+      userId: string;
+      _id: Id<"companyMemberships">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "addedBy"
+      | "companyId"
+      | "createdAt"
+      | "mirror"
+      | "mirror.origin"
+      | "mirror.subject"
+      | "role"
+      | "status"
+      | "updatedAt"
+      | "userId";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_companyId: ["companyId", "_creationTime"];
+      by_companyId_userId: ["companyId", "userId", "_creationTime"];
+      by_userId: ["userId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
@@ -4555,6 +4555,7 @@ export type DataModel = {
       auditSimModel?: string;
       avianisApiKey?: string;
       avianisAuthMethod?: string;
+      avianisAutoSyncProjectId?: Id<"projects">;
       avianisBaseUrl?: string;
       avianisCachedToken?: string;
       avianisCachedTokenExpiresAt?: number;
@@ -4602,6 +4603,7 @@ export type DataModel = {
       | "auditSimModel"
       | "avianisApiKey"
       | "avianisAuthMethod"
+      | "avianisAutoSyncProjectId"
       | "avianisBaseUrl"
       | "avianisCachedToken"
       | "avianisCachedTokenExpiresAt"
@@ -4639,6 +4641,10 @@ export type DataModel = {
     indexes: {
       by_id: ["_id"];
       by_creation_time: ["_creationTime"];
+      by_avianisAutoSyncProjectId: [
+        "avianisAutoSyncProjectId",
+        "_creationTime",
+      ];
       by_userId: ["userId", "_creationTime"];
     };
     searchIndexes: {};

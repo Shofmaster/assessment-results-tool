@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation } from 'convex/react';
-import { FiCalendar, FiClock, FiDownload, FiRefreshCw, FiSettings, FiTool, FiUpload } from 'react-icons/fi';
+import { FiAlertTriangle, FiCalendar, FiClock, FiDownload, FiRefreshCw, FiSettings, FiTool, FiUpload } from 'react-icons/fi';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { api } from '../../../convex/_generated/api';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,6 +12,7 @@ import { dueOverview, type DueRow, type DueSources } from '../../utils/dueRows';
 import { ageText, isOld } from '../../utils/recordAge';
 import { dueListProviderLabel, type DueListProvider } from '../../services/dueListImporter';
 import { dueListToCsv, downloadCsv } from '../../utils/dueListCsv';
+import { compareTimes, type TimesAircraft } from '../../utils/trackerTimes';
 
 const SOONEST_LIMIT = 5;
 
@@ -19,6 +20,7 @@ const SOURCE_META: Record<DueRow['source'], { label: string; icon: typeof FiCale
   schedule: { label: 'Schedule', icon: FiCalendar, path: '/schedule' },
   logbook: { label: 'Logbook', icon: FiClock, path: '/logbook' },
   component: { label: 'Component', icon: FiTool, path: '/fleet' },
+  deferral: { label: 'Deferral', icon: FiAlertTriangle, path: '/fleet?tab=discrepancies' },
   tracker: { label: 'Tracker', icon: FiUpload, path: '/records' },
 };
 
@@ -105,6 +107,7 @@ export default function ComingDueCard({
       ...overview,
       rows,
       counts,
+      timesMismatches: compareTimes(sources.aircraft as TimesAircraft[], lists),
       needsUtilization,
       otherUnforecastable: unforecastable.length - needsUtilization.length,
       oldestList: lists.map((i) => i.reportAsOfDate ?? '').sort()[0] || null,
@@ -120,8 +123,16 @@ export default function ComingDueCard({
   }
   if (!computed) return null;
 
-  const { rows, counts, reconcile, needsUtilization, otherUnforecastable, undated, oldestList } =
-    computed;
+  const {
+    rows,
+    counts,
+    reconcile,
+    timesMismatches,
+    needsUtilization,
+    otherUnforecastable,
+    undated,
+    oldestList,
+  } = computed;
   const soonest = rows.slice(0, SOONEST_LIMIT);
   const anyStaleShown = soonest.some((r) => r.stale);
   const staleAsOf = computed.summary.rates.find((r) => r.stale && r.currentTotals.asOfDate)?.currentTotals.asOfDate;
@@ -254,6 +265,19 @@ export default function ComingDueCard({
       ) : (
         <p className={`mt-3 text-xs ${subhead}`}>Nothing due in the next 90 days.</p>
       )}
+
+      {!compact && timesMismatches.length > 0 ? (
+        <div className={`mt-2 text-[11px] ${amber}`}>
+          <p className="font-semibold">Aircraft hours do not match, so due times may be wrong:</p>
+          <ul className="ml-4 list-disc">
+            {timesMismatches.map((m) => (
+              <li key={`${m.aircraftId}-${m.provider}`}>
+                {m.tailNumber}: {m.note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {!compact && reconcile && (mismatchPairs.length > 0 || onlyExternalCount > 0 || onlyAerogapCount > 0) ? (
         <div className="mt-2">

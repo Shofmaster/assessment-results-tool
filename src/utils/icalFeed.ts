@@ -51,6 +51,7 @@ const SOURCE_LABEL: Record<DueForecastItem['source'], string> = {
   schedule: 'Inspection schedule',
   logbook: 'Logbook recurrence',
   component: 'Life-limited component',
+  deferral: 'Deferral',
 };
 
 /**

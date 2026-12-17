@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { dueOverview } from '../../utils/dueRows';
 import { ageText, isOld } from '../../utils/recordAge';
 
@@ -40,4 +40,22 @@ it('says how old a record is', () => {
   expect(isOld('2026-12-10', today)).toBe(false);
   expect(isOld('2026-12-09', today)).toBe(true);
   expect(isOld(null, today)).toBe(false);
+});
+
+describe('deferrals', () => {
+  it('are listed by the day they run out, and never as missing from a tracker', () => {
+    const { rows, reconcile } = dueOverview(
+      {
+        aircraft: [{ aircraftId: 'a1', tailNumber: 'N650GA' }],
+        scheduleItems: [],
+        recurringEntries: [],
+        components: [],
+        deferrals: [{ kind: 'deferral', sourceId: 'd1', aircraftId: 'a1', title: 'Deferral: ADF', expiresAt: '2026-12-20' }],
+        externalItems: [{ sourceId: 'x', aircraftId: 'a1', provider: 'camp', title: 'VOR CHECK', nextDueDate: '2027-01-05' }],
+      },
+      new Date(2026, 11, 17)
+    );
+    expect(rows.map((r) => [r.source, r.days])).toEqual([['deferral', 3], ['tracker', 19]]);
+    expect(reconcile?.pairs.map((p) => p.status)).toEqual(['only_external']);
+  });
 });

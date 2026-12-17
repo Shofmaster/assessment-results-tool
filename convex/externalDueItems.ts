@@ -103,7 +103,13 @@ async function saveItems(ctx: MutationCtx, { projectId, provider, asOf, complete
 export const save = mutation({
   args: {
     projectId: v.id("projects"),
-    provider: v.union(v.literal("camp"), v.literal("veryon"), v.literal("generic")),
+    provider: v.union(
+      v.literal("camp"),
+      v.literal("veryon"),
+      v.literal("traxxall"),
+      v.literal("corridor"),
+      v.literal("generic"),
+    ),
     asOf: v.string(),
     complete: v.boolean(),
     items: v.array(itemValidator),

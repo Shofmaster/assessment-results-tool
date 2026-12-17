@@ -300,26 +300,38 @@ const MONTH_NAMES: Record<string, string> = {
   jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
 };
 
-export function normaliseDate(raw: string): string | null {
-  // Spreadsheets often add a time of day to a plain date.
-  const s = raw.trim().replace(/[T\s]+\d{1,2}:\d{2}.*$/, '');
+/**
+ * A date as YYYY-MM-DD, or null when it is not one. Slashed dates are read month first;
+ * "25/12/2026" is refused rather than guessed, because "05/12/2026" in the same
+ * day-first file would be read as the wrong date without anyone noticing.
+ */
+export function normaliseDate(raw: string, dayFirst = false): string | null {
+  // Spreadsheets and databases often add a time.
+  const date = parseDate(raw.trim().replace(/(?:\s+|(?<=\d)T)\d{1,2}:\d{2}.*$/, ''), dayFirst);
+  if (!date) return null;
+  const real = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(real.getTime()) && real.toISOString().startsWith(date) ? date : null;
+}
+
+function parseDate(s: string, dayFirst: boolean): string | null {
   if (!s) return null;
 
   // Already ISO YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
-  // MM/DD/YYYY or M/D/YYYY
-  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/);
+  // MM/DD/YYYY or MM-DD-YYYY, the other way round in a day-first file.
+  let m = s.match(/^(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})$/);
   if (m) {
-    const [, mo, d, yr] = m;
+    const [, a, , b, yr] = m;
     const y = yr.length === 2 ? (parseInt(yr) >= 70 ? `19${yr}` : `20${yr}`) : yr;
+    const [mo, d] = dayFirst ? [b, a] : [a, b];
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 
-  // MM-DD-YYYY
-  m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  // DD.MM.YYYY: dots are only used day first.
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
   if (m) {
-    const [, mo, d, y] = m;
+    const [, d, mo, y] = m;
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 

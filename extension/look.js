@@ -5,9 +5,10 @@
  * Like page.js, Chrome copies each function across on its own, so none may use
  * anything defined outside itself.
  *
- * These are the only clicks AeroGap makes. `lookUp` presses a search box's own Go
- * button, or a link whose whole text is the number asked for, and nothing else, so
- * it cannot save, sign, close or open a menu. `pageTabs` goes back to a tab of the
+ * These are the only clicks AeroGap makes. `lookUp` presses a search box's own Go or
+ * Search button, Enter in a search box that has neither, or a link whose whole text is
+ * the number asked for, and nothing else, so it cannot save, sign, close or open a menu.
+ * `pageTabs` goes back to a tab of the
  * software that was already open.
  */
 
@@ -19,8 +20,10 @@ export function lookUp(kind, term, press) {
     el.getBoundingClientRect().right + window.scrollX >= 0;
 
   // Someone is part way through an entry. Moving the page could lose it.
-  const editing = [...document.querySelectorAll('textarea')].some(
-    (el) => !el.disabled && !el.readOnly && visible(el)
+  const editing = [...document.querySelectorAll('textarea, [contenteditable]')].some(
+    (el) =>
+      visible(el) &&
+      (el.tagName === 'TEXTAREA' ? !el.disabled && !el.readOnly : el.isContentEditable)
   );
   if (editing) return 'editing';
 
@@ -57,21 +60,51 @@ export function lookUp(kind, term, press) {
   for (const box of document.querySelectorAll('input')) {
     if (!['text', 'search'].includes(box.type) || box.disabled || box.readOnly || !visible(box))
       continue;
-    const hint = `${box.placeholder} ${box.getAttribute('aria-label') || ''}`;
-    if (!/\bsearch\b/i.test(hint) || /article|help/i.test(hint)) continue;
-    let near = box.parentElement;
-    let go;
-    for (let i = 0; i < 12 && near && !go; i += 1, near = near.parentElement) {
-      go = [...near.querySelectorAll('a, button, input[type=button], [role=button]')].find(
-        (el) => visible(el) && /^go$/i.test(clean(el.textContent || el.value))
+    const labels = [...(box.labels ?? [])].map((l) => l.textContent).join(' ');
+    const hint = `${box.placeholder} ${box.getAttribute('aria-label') || ''} ${box.title} ${labels}`;
+    if (box.type !== 'search' && !/\bsearch\b/i.test(hint)) continue;
+    if (/article|help/i.test(hint)) continue;
+    const button = (name, levels) => {
+      for (let i = 0, near = box.parentElement; i < levels && near; i += 1) {
+        const hit = [
+          ...near.querySelectorAll(
+            'a, button, input[type=button], input[type=submit], [role=button]'
+          ),
+        ].find(
+          (el) =>
+            visible(el) &&
+            !el.disabled &&
+            name.test(
+              clean(el.textContent || el.value || el.getAttribute('aria-label') || el.title)
+            )
+        );
+        if (hit) return hit;
+        near = near.parentElement;
+      }
+      return undefined;
+    };
+    // "Search" can also name a menu elsewhere on the page, so it has to be close by.
+    const go = button(/^go$/i, 12) ?? button(/^search$/i, 4);
+    // Enter in a form with anything else in it could send the whole form.
+    const alone =
+      !box.form ||
+      ![...box.form.elements].some(
+        (el) => el !== box && !['hidden', 'button', 'fieldset'].includes(el.type)
       );
-    }
-    if (!go) continue;
+    if (!go && !alone) continue;
     if (press) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, term);
       for (const type of ['input', 'change', 'keyup'])
         box.dispatchEvent(new Event(type, { bubbles: true }));
-      go.click();
+      if (go) go.click();
+      else {
+        const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13 };
+        const ignored = ['keydown', 'keypress', 'keyup'].map((type) =>
+          box.dispatchEvent(new KeyboardEvent(type, { ...enter, bubbles: true, cancelable: true }))
+        );
+        // A plain search form is sent by the browser itself, which only does so for a real key.
+        if (box.form?.method === 'get' && ignored.every(Boolean)) box.form.requestSubmit();
+      }
     }
     return 'ready';
   }

@@ -16,6 +16,45 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — Automatic Avianis sync, more trackers, readable light mode
+
+### Summary
+
+- **Avianis can keep itself up to date.** A switch in Settings, off until someone turns it on,
+  syncs one project every 6 hours. It turns itself off if that person loses the project.
+- **Coming due shows deferrals** by the day they run out. The shared calendar feed leaves them
+  out, because anyone with its link can read it.
+- **Coming due warns when aircraft hours do not match** between a tracker's due list and
+  AeroGap or Avianis, since every "due in" figure depends on them.
+- **Records** takes due lists from Traxxall and CORRIDOR as well as CAMP and Veryon, remembers
+  the columns chosen for a file, and asks which way round the dates are when the file does not say.
+- **Side window 0.7.0** finds more search boxes, fills formatted text boxes, and reads tick boxes.
+- **Light mode is readable.** Pale text written for the dark theme turns dark by itself
+  (`src/config/inkColors.js`), and boxes to type in are white.
+
+**Deploy:** push Convex before the web app (new functions, one optional field, one index), and
+reload the extension.
+
+---
+
+## 2026-12-17 — Fixes from a full test pass
+
+### Summary
+
+- The manuals server dialog opened inside its card, where other cards covered its buttons.
+- Due-list import accepts hours and landings with a unit, reads dates
+  that carry a time, and refuses dates that do not exist (a day-first date became month 25).
+- **Avianis sync** no longer closes open discrepancies when Avianis stops part way, or has more
+  pages than one sync reads, and says so. Missing times no longer erase the saved ones.
+- **Side window** reads split-header tables and grids with no table tags, no longer sends
+  names from split-header lists, offers no mechanic, employee or completion fields, and puts back
+  the old value when the page refuses a new one.
+- New projects without an organization profile no longer get errors in DCT and Entry Review.
+
+**Deploy:** push Convex before the web app, and reload the extension.
+
+---
+
 ## 2026-12-17 — Live records
 
 ### Summary

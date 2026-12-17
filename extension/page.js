@@ -19,6 +19,9 @@ export function readPage(snapshotId) {
   // Signing, certifying and closing stay with the mechanic, so these are never offered.
   const OFF_LIMITS =
     /\b(sign(ed|ature|atures|s)?([ -]?(off|by))?|initials?|certif\w*|cert|licen[sc]e|pass(word|code|phrase)|pin|otp|rts|return(ed)? to service|rel(ease|eased) to service|airworth\w*|approv\w*|accept(ed|ance)?|inspected|inspector|performed by|completed by|closed( by)?|close ?out|technician|c\/w|cw|compl(ied|iance)|social security|ssn|card number|cvv)\b/i;
+  // Who did or checked the work, and when it was finished, are part of signing for it.
+  const WHO_OR_DONE =
+    /\b(mechanic|repairman|employee|user ?(id|name)|authori[sz]ed|released by|verified|checked by|accomplished by|complet(ed|ion)|buy ?back)\b|\ba ?& ?p\b|\bia ?(#|(no|nbr|num|number)\b)/i;
   // Worth knowing, but closing an item is the mechanic's to do.
   const READ_ONLY = /\b(status|disposition)\b/i;
   // The record's own number. Changing it would detach the entry from its record.
@@ -78,6 +81,8 @@ export function readPage(snapshotId) {
         fromIds ||
         textOf(beside) ||
         el.placeholder ||
+        el.getAttribute('aria-placeholder') ||
+        el.dataset.placeholder ||
         el.title ||
         [el.name, el.id].find((name) => name && !GENERATED.test(name))
     )
@@ -87,26 +92,46 @@ export function readPage(snapshotId) {
 
   const fields = [];
   const details = [];
+  let ticks = 0;
   const elements = new Map();
-  for (const el of document.querySelectorAll('input, textarea, select')) {
-    const type =
-      el.tagName === 'INPUT'
+  for (const el of document.querySelectorAll('input, textarea, select, [contenteditable]')) {
+    // A box with formatting buttons is a page element you can type in, not a form field.
+    const rich = !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (rich && (!el.isContentEditable || el.parentElement?.isContentEditable)) continue;
+    const type = rich
+      ? 'textarea'
+      : el.tagName === 'INPUT'
         ? (el.getAttribute('type') || '').toLowerCase()
         : el.tagName.toLowerCase();
-    if (el.tagName === 'INPUT' && !FILLABLE_INPUTS.has(type)) continue;
+    // Tick boxes are read, never ticked.
+    const tick = type === 'checkbox' && (el.labels?.length || el.getAttribute('aria-label'));
+    if (el.tagName === 'INPUT' && !FILLABLE_INPUTS.has(type) && !tick) continue;
     if (!visible(el)) continue;
     const label = labelOf(el);
     const names = [label, el.name, el.id, el.title, el.placeholder, el.autocomplete]
       .join(' ')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/[_.:[\]]+/g, ' ');
-    if (!label || OFF_LIMITS.test(names)) continue;
+    if (!label || OFF_LIMITS.test(names) || WHO_OR_DONE.test(names)) continue;
+    if (tick) {
+      if (ticks < 20 && details.length < 60)
+        details.push({ label, value: el.checked ? 'Yes' : 'No' });
+      ticks += 1;
+      continue;
+    }
     // ExtJS pick lists and calendars hold a code behind the text, so typing is not choosing.
     const trigger = el.parentElement?.querySelector(
       ':scope > .x-form-trigger, :scope > span > .x-form-trigger'
     );
     // ExtJS shows its hint text as the value of an empty field.
-    const value = el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000);
+    const value = rich
+      ? el.innerText
+          .replace(/\u00a0/g, ' ')
+          .trim()
+          .slice(0, 2000)
+      : el.classList.contains('x-form-empty-field')
+        ? ''
+        : el.value.slice(0, 2000);
     if (
       el.disabled ||
       el.readOnly ||
@@ -162,7 +187,7 @@ export function findRows(question, earlier, onlyMatches, asCells) {
   const MAX_CHARS = 9000;
   const MAX_CELL = 250;
   const PEOPLE =
-    /\b(sign(ed|ature|-?off)?|initials?|certif\w*|cert|licen[sc]e|inspect(or|ed)|approved|technician|mechanic|performed by|completed by|closed by|entered by|employee|password|ssn)\b/i;
+    /\b(sign(ed|ature|-?off)?|initials?|certif\w*|cert|licen[sc]e|inspect(or|ed)|approved|technician|mechanic|repairman|authori[sz]ed|verified|checked by|released by|accomplished by|performed by|completed by|closed by|entered by|employee|password|ssn)\b/i;
   const COMMON = new Set(
     'the and for are was this that what when where which who how does did has have with from any all its due next task item work order squawk show tell about there page list open'.split(
       ' '
@@ -191,13 +216,35 @@ export function findRows(question, earlier, onlyMatches, asCells) {
   const overdue = /\b(overdue|past due|late|expired)\b/i.test(question);
   const due = overdue || /\b(due|remain\w*|coming up|expir\w*)\b/i.test(question);
 
+  /**
+   * Kendo, Telerik and DataTables keep the headings in a table of their own just above.
+   * Only a table holding nothing but headings, directly before this one, with the same
+   * number of columns, is sure to belong to it.
+   */
+  const headsAbove = (table, columns) => {
+    for (let el = table.parentElement, i = 0; el && i < 4; el = el.parentElement, i += 1) {
+      const tables = [...el.querySelectorAll('table')];
+      const before = tables[tables.indexOf(table) - 1];
+      if (!before) continue;
+      if (before.contains(table) || before.querySelector('td')) return [];
+      const ths = [...before.querySelectorAll('th')];
+      return ths.length === columns ? ths : [];
+    }
+    return [];
+  };
+
   const found = [];
   const taken = new Set();
-  for (const tr of document.querySelectorAll('tr')) {
+  // Newer products draw lists with no table tags at all, only roles.
+  for (const tr of document.querySelectorAll('tr, [role=row]:not(tr)')) {
     if (!visible(tr) || tr.querySelector('textarea, select, input:not([type=checkbox])')) continue;
     // MyCMP puts a one-row table inside some cells. A cell holding more than that is page layout.
     if (taken.has(tr.parentElement.closest('tr'))) continue;
-    const layout = [...tr.children].some(
+    const all =
+      tr.tagName === 'TR'
+        ? [...tr.children]
+        : [...tr.querySelectorAll('[role=gridcell], [role=cell], [role=rowheader]')];
+    const layout = all.some(
       (td) =>
         td.querySelectorAll('tr').length > 1 &&
         (td.querySelector('th, .x-grid3-hd-inner') || clean(td.textContent).length > 120)
@@ -209,14 +256,16 @@ export function findRows(question, earlier, onlyMatches, asCells) {
     const heads = [
       ...(grid?.querySelectorAll('.x-grid3-hd-inner, .x-column-header, [role=columnheader]') ?? []),
     ];
-    if (!heads.length) heads.push(...(table.querySelector('tr:has(> th)')?.children ?? []));
-    if (tr.querySelector('th, .x-grid3-hd-inner, :scope > td[class*=header]')) continue;
-    const all = [...tr.children];
+    if (!heads.length && table)
+      heads.push(...(table.querySelector('tr:has(> th)')?.children ?? []));
+    if (!heads.length && table) heads.push(...headsAbove(table, all.length));
+    if (tr.querySelector('th, .x-grid3-hd-inner, [role=columnheader], :scope > td[class*=header]'))
+      continue;
     // MyCMP's task page keeps the headings in a table of their own, with other column
     // counts, so there a heading belongs to the cells it stands over.
     let over = [];
     for (
-      let el = table.parentElement, i = 0;
+      let el = table?.parentElement, i = 0;
       !heads.length && el && i < 6;
       el = el.parentElement, i += 1
     ) {
@@ -237,7 +286,13 @@ export function findRows(question, earlier, onlyMatches, asCells) {
     const cells = all
       .map((td, i) => {
         // The heading only counts when every column has one, or it could label the wrong cell.
-        const head = heads.length === all.length ? clean(heads[i].textContent) : headOver(td);
+        const column = td.getAttribute('aria-colindex');
+        const named = column && heads.find((h) => h.getAttribute('aria-colindex') === column);
+        const head = named
+          ? clean(named.textContent)
+          : heads.length === all.length
+            ? clean(heads[i].textContent)
+            : headOver(td);
         return { head, text: visible(td) ? clean(td.textContent) : '' };
       })
       .filter(({ head, text }) => text && text.length <= MAX_CELL && !PEOPLE.test(head));
@@ -247,7 +302,7 @@ export function findRows(question, earlier, onlyMatches, asCells) {
     const title = '.x-panel-header-text, .x-title-text';
     const name = clean(
       tr.closest(`.x-panel:has(${title})`)?.querySelector(title)?.textContent ??
-        table.caption?.textContent
+        table?.caption?.textContent
     ).slice(0, 60);
     const row = name ? `[${name}] ${text}` : text;
     const low = row.toLowerCase();
@@ -329,23 +384,58 @@ export function aircraftOnPage(tails) {
  */
 export function fillFields(snapshotId, items) {
   const snapshot = window.__aerogapSnapshot;
-  return items.map(({ ref, value, expect }) => {
+  // Typing the way a person would, so the editor keeps its own record in step.
+  const fillRich = async (el, ref, value, expect) => {
+    const shown = () => el.innerText.replace(/\u00a0/g, ' ').trim();
+    const flat = (s) => s.replace(/\s+/g, ' ').trim();
+    if (!el.isContentEditable) return { ref, ok: false, reason: 'The field is locked.' };
+    if (shown().slice(0, 2000) !== expect)
+      return { ref, ok: false, reason: 'Someone edited this field.' };
+    const before = flat(shown());
+    el.focus();
+    window.getSelection().selectAllChildren(el);
+    document.execCommand('insertText', false, value);
+    // Editors that keep their own copy of the text can undo a change a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (flat(shown()) === flat(value)) return { ref, ok: true, id: el.id };
+    if (flat(shown()) !== before) document.execCommand('undo');
+    const reason =
+      flat(shown()) === before
+        ? 'The page did not accept this value.'
+        : 'The page changed this text. Check it before saving.';
+    return { ref, ok: false, reason };
+  };
+  const results = items.map(({ ref, value, expect }) => {
     const el = snapshot?.elements.get(ref);
     if (!el || snapshot.id !== snapshotId || snapshot.href !== location.href || !el.isConnected) {
       return { ref, ok: false, reason: 'The page changed.' };
     }
     if (el.disabled || el.readOnly) return { ref, ok: false, reason: 'The field is locked.' };
+    if (!('value' in el)) return fillRich(el, ref, value, expect);
     const current = el.classList.contains('x-form-empty-field') ? '' : el.value.slice(0, 2000);
     if (current !== expect) return { ref, ok: false, reason: 'Someone edited this field.' };
+    const refused = { ref, ok: false, reason: 'The page did not accept this value.' };
+    const same = (a, b) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
     // The native setter, so pages built with React and similar notice the change.
-    const proto = Object.getPrototypeOf(el);
-    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return el.value.replace(/\r\n/g, '\n') === value.replace(/\r\n/g, '\n')
-      ? { ref, ok: true, id: el.id }
-      : { ref, ok: false, reason: 'The page did not accept this value.' };
+    const { set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
+    // A date, number or list field goes blank when given something it cannot hold, so
+    // try the value on a copy first and leave the real one alone.
+    const copy = el.cloneNode(true);
+    set.call(copy, value);
+    if (!same(copy.value, value)) return refused;
+    const before = el.value;
+    const put = (text) => {
+      set.call(el, text);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    put(value);
+    if (same(el.value, value)) return { ref, ok: true, id: el.id };
+    // The page itself changed or cleared it. Put back what was there.
+    put(before);
+    return refused;
   });
+  return results.some((r) => r instanceof Promise) ? Promise.all(results) : results;
 }
 
 /**

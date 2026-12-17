@@ -19,6 +19,7 @@ export interface DueSources {
   scheduleItems: unknown[];
   recurringEntries: unknown[];
   components: unknown[];
+  deferrals?: unknown[];
   externalItems?: ExternalDueRow[];
 }
 
@@ -105,12 +106,16 @@ export function dueOverview(sources: DueSources, today: Date): DueOverview {
     ...sources.scheduleItems,
     ...sources.recurringEntries,
     ...sources.components,
+    ...(sources.deferrals ?? []),
   ] as DueForecastInput[];
   const summary = forecastProject(sources.aircraft, inputs, today);
   const external = sources.externalItems ?? [];
   const reconcile = external.length
     ? reconcileDueLists(
-        summary.items.filter((i) => i.aircraftId && i.bucket !== 'unforecastable'),
+        // Trackers list scheduled work, so a deferral missing from one is not a mismatch.
+        summary.items.filter(
+          (i) => i.aircraftId && i.bucket !== 'unforecastable' && i.source !== 'deferral'
+        ),
         external,
         summary.rates
       )

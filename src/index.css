@@ -84,6 +84,13 @@ button, a, [role="button"] {
     box-shadow: 0 0 0 2px #f8fafc, 0 0 0 4px #0369a1;
   }
 
+  /* Placeholders with no colour of their own. */
+  :where(html.theme-light) input::placeholder,
+  :where(html.theme-light) textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
+
   .logbook-route *:focus-visible:not(.skip-link) {
     outline: none;
     box-shadow: 0 0 0 2px #fff8eb, 0 0 0 4px #0369a1;
@@ -191,31 +198,8 @@ html.theme-light .glass-hover:hover {
   border-color: rgba(3, 105, 161, 0.35);
 }
 
-/* Light theme utility remaps to keep existing dark-first components legible */
-html.theme-light .text-white {
-  color: rgb(15 23 42 / var(--tw-text-opacity, 1)) !important;
-}
-
-html.theme-light .text-white\/90 {
-  color: rgb(15 23 42 / 0.9) !important;
-}
-
-html.theme-light .text-white\/80 {
-  color: rgb(15 23 42 / 0.8) !important;
-}
-
-html.theme-light .text-white\/70 {
-  color: rgb(15 23 42 / 0.7) !important;
-}
-
-html.theme-light .text-white\/60 {
-  color: rgb(15 23 42 / 0.6) !important;
-}
-
-html.theme-light .text-white\/50 {
-  color: rgb(15 23 42 / 0.5) !important;
-}
-
+/* Light theme remaps that keep dark-first components legible: backgrounds, borders and
+   gradients. Text colours are handled in src/config/inkColors.js. */
 html.theme-light .from-white {
   --tw-gradient-from: #0f172a var(--tw-gradient-from-position) !important;
   --tw-gradient-to: rgb(15 23 42 / 0) var(--tw-gradient-to-position) !important;
@@ -234,34 +218,6 @@ html.theme-light .from-navy-900 {
 
 html.theme-light .to-navy-700 {
   --tw-gradient-to: #dbeafe var(--tw-gradient-to-position) !important;
-}
-
-html.theme-light .bg-navy-900 {
-  background-color: #eef2ff !important;
-}
-
-html.theme-light .bg-navy-900\/40 {
-  background-color: rgba(255, 255, 255, 0.72) !important;
-}
-
-html.theme-light .bg-navy-900\/45 {
-  background-color: rgba(255, 255, 255, 0.8) !important;
-}
-
-html.theme-light .bg-navy-900\/50 {
-  background-color: rgba(255, 255, 255, 0.86) !important;
-}
-
-html.theme-light .bg-navy-800\/95 {
-  background-color: rgb(248 250 252 / 0.95) !important;
-}
-
-html.theme-light .bg-navy-800\/70 {
-  background-color: rgba(255, 255, 255, 0.88) !important;
-}
-
-html.theme-light .bg-navy-800\/40 {
-  background-color: rgba(241, 245, 249, 0.74) !important;
 }
 
 html.theme-light .bg-navy-950\/80 {
@@ -336,40 +292,12 @@ html.theme-light .border-white\/5 {
   border-color: rgb(15 23 42 / 0.06) !important;
 }
 
-html.theme-light .text-white\/45 {
-  color: rgb(15 23 42 / 0.5) !important;
-}
-
-html.theme-light .text-white\/40 {
-  color: rgb(15 23 42 / 0.45) !important;
-}
-
-html.theme-light .text-white\/35 {
-  color: rgb(15 23 42 / 0.4) !important;
-}
-
-html.theme-light .text-white\/30 {
-  color: rgb(15 23 42 / 0.35) !important;
-}
-
 /* Gradient-text tails used by page headers (e.g. DCT Compliance) */
 html.theme-light .to-sky-200 {
   --tw-gradient-to: #075985 var(--tw-gradient-to-position) !important;
 }
 
 /* Hover state remaps — Tailwind generates hover\: prefixed class names */
-html.theme-light .hover\:text-white:hover {
-  color: rgb(15 23 42 / var(--tw-text-opacity, 1)) !important;
-}
-
-html.theme-light .hover\:text-white\/80:hover {
-  color: rgb(15 23 42 / 0.8) !important;
-}
-
-html.theme-light .hover\:text-white\/50:hover {
-  color: rgb(15 23 42 / 0.5) !important;
-}
-
 html.theme-light .hover\:bg-white\/5:hover {
   background-color: rgb(15 23 42 / 0.05) !important;
 }
@@ -394,21 +322,18 @@ html.theme-light .hover\:border-white\/30:hover {
   border-color: rgb(15 23 42 / 0.25) !important;
 }
 
-/* Placeholder remaps */
-html.theme-light .placeholder-white\/20::placeholder {
-  color: rgb(15 23 42 / 0.3) !important;
-}
-
-html.theme-light .placeholder-white\/40::placeholder {
-  color: rgb(15 23 42 / 0.45) !important;
-}
-
-html.theme-light .placeholder-white\/45::placeholder {
-  color: rgb(15 23 42 / 0.5) !important;
-}
-
 /* Code block / modal overlay backgrounds — soften in light mode */
+/* Boxes to type in are white; a grey one looks switched off. */
+html.theme-light :is(input, textarea, select):is([class*='bg-white/'], [class*='bg-black/']) {
+  background-color: #ffffff !important;
+}
+
 html.theme-light .bg-black\/20 {
+  background-color: rgb(15 23 42 / 0.06) !important;
+}
+
+html.theme-light .bg-black\/10,
+html.theme-light .bg-black\/30 {
   background-color: rgb(15 23 42 / 0.06) !important;
 }
 
@@ -417,6 +342,9 @@ html.theme-light .bg-black\/40 {
 }
 
 /* AdminPanel option element */
+html.theme-light .bg-slate-900\/95,
+html.theme-light .bg-slate-950\/90,
+html.theme-light .bg-slate-950\/95,
 html.theme-light .bg-slate-900 {
   background-color: #f8fafc !important;
 }

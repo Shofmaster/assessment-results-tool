@@ -58,6 +58,7 @@ export default function FleetAircraftTab({
     const inputs: DueForecastInput[] = [
       ...(dueSources.recurringEntries as DueForecastInput[]),
       ...(dueSources.components as unknown as DueForecastInput[]),
+      ...((dueSources.deferrals ?? []) as DueForecastInput[]),
     ];
     const summary = forecastProject(dueSources.aircraft, inputs, new Date());
     for (const item of summary.items) {

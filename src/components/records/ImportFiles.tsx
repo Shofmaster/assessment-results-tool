@@ -5,7 +5,14 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import type { MappableField, MappedEntry } from '../../services/csvImporter';
-import type { DueListField, DueListProvider } from '../../services/dueListImporter';
+import {
+  DUE_LIST_PROVIDERS,
+  detectDateOrder,
+  dueListProviderLabel,
+  rememberColumns,
+  type DueListField,
+  type DueListProvider,
+} from '../../services/dueListImporter';
 import {
   compareDue,
   fileProblem,
@@ -94,8 +101,8 @@ export default function ImportFiles({
         <div>
           <h2 className="font-semibold text-white">Bring in an export</h2>
           <p className={quiet}>
-            Drop due lists or logbook exports here, from CAMP, Veryon, Bluetail or a spreadsheet.
-            CSV or Excel.
+            Drop due lists or logbook exports here, from CAMP, Veryon, Traxxall, Bluetail or a
+            spreadsheet. CSV or Excel.
           </p>
         </div>
         <Button
@@ -233,6 +240,10 @@ function OneFile({
     [logPlan, storedLog]
   );
   const plan = duePlan ?? logPlan;
+  const datesUnclear = useMemo(
+    () => isDue && detectDateOrder(file.rows, file.headers, file.due).unclear,
+    [isDue, file.rows, file.headers, file.due]
+  );
 
   const save = () =>
     run(async () => {
@@ -246,6 +257,11 @@ function OneFile({
             ...i,
             aircraftId: i.aircraftId as Id<'aircraftAssets'>,
           })),
+        });
+        rememberColumns(file.headers, {
+          provider: file.provider,
+          mapping: { ...file.due, tailNumber: file.tailColumn },
+          dayFirst: file.dayFirst,
         });
         setDone(`Saved: ${r.added} added, ${r.updated} updated, ${r.removed} removed.`);
       } else if (fresh) {
@@ -311,8 +327,11 @@ function OneFile({
                 onChange={(e) => change({ provider: e.target.value as DueListProvider })}
                 className={select}
               >
-                <option value="camp">CAMP</option>
-                <option value="veryon">Veryon</option>
+                {DUE_LIST_PROVIDERS.map((p) => (
+                  <option key={p} value={p}>
+                    {dueListProviderLabel(p)}
+                  </option>
+                ))}
                 <option value="generic">Other</option>
               </select>
             </Labeled>
@@ -324,6 +343,16 @@ function OneFile({
                 onChange={(e) => change({ asOf: e.target.value })}
                 className={select}
               />
+            </Labeled>
+            <Labeled label="Dates are">
+              <select
+                value={file.dayFirst ? 'day' : 'month'}
+                onChange={(e) => change({ dayFirst: e.target.value === 'day' })}
+                className={select}
+              >
+                <option value="month">Month first (12/25/2026)</option>
+                <option value="day">Day first (25/12/2026)</option>
+              </select>
             </Labeled>
           </>
         ) : null}
@@ -365,6 +394,11 @@ function OneFile({
       </details>
 
       {problem ? <p className={amber}>{problem}</p> : null}
+      {datesUnclear ? (
+        <p className={amber}>
+          Dates in this file could be read either way. Check “Dates are” before saving.
+        </p>
+      ) : null}
       {plan ? (
         <div className="space-y-1 text-sm text-white">
           <p>

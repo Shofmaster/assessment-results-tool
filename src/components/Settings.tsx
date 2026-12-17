@@ -26,6 +26,7 @@ import {
   useAvianisStatus,
   useTestAvianisConnection,
   useSyncAvianis,
+  useSetAvianisAutoSync,
 } from '../hooks/useConvexData';
 import { useAppStore } from '../store/appStore';
 import { getSharedGoogleConfig, resolveGoogleConfig } from '../utils/googleConfig';
@@ -70,6 +71,7 @@ export default function Settings() {
   const avianisStatus = useAvianisStatus() as Record<string, any> | undefined | null;
   const testAvianis = useTestAvianisConnection();
   const syncAvianis = useSyncAvianis();
+  const setAvianisAutoSync = useSetAvianisAutoSync();
   const activeProjectId = useAppStore((s) => s.activeProjectId);
 
   const canOpenCompanyAdmin = !!myAdminCompanies?.length || !!projectManageCompanies?.length;
@@ -232,8 +234,10 @@ export default function Settings() {
                 aircraftSynced: number;
                 discrepanciesSynced: number;
               };
+              // What went wrong, if anything, shows below from the saved status.
               return `Synced ${result.aircraftSynced} aircraft, ${result.discrepanciesSynced} discrepancies.`;
             }}
+            onAvianisAutoSync={(projectId) => setAvianisAutoSync({ projectId: projectId as any })}
           />
         ),
       },

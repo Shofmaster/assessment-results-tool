@@ -12,9 +12,11 @@ import {
 } from './csvImporter';
 import {
   autoDetectDueListMapping,
+  detectDateOrder,
   detectDueListProvider,
   mapRowToDueItem,
   normalizeTailNumber,
+  rememberedColumns,
   type DueListColumnMapping,
   type DueListProvider,
   type MappedDueItem,
@@ -37,6 +39,8 @@ export interface RecordFile {
   provider: DueListProvider;
   tailColumn: string | null;
   due: DueListColumnMapping;
+  /** Dates in a due list are written 25/12/2026, not 12/25/2026. */
+  dayFirst: boolean;
   logbook: ColumnMapping;
 }
 
@@ -94,21 +98,20 @@ export async function readRecordFile(file: File): Promise<RecordFile> {
   if (rows.length === 0) throw new Error('No rows were found in this file.');
   const u = understand(headers);
   // The columns may not say which system it is from, when the name or title does.
-  const title = [file.name, ...table.slice(0, at).flat()].join(' ').replace(/_/g, ' ');
-  const named = /\b(camp|mycmp)\b/i.test(title)
-    ? 'camp'
-    : /veryon|flightdocs/i.test(title)
-      ? 'veryon'
-      : 'generic';
+  const title = [file.name, ...table.slice(0, at).flat()].join(' ');
+  const last = rememberedColumns(headers);
+  const due = last?.mapping ?? u.due;
+  const order = detectDateOrder(rows, headers, due);
   return {
     name: file.name,
     asOf: formatDateOnly(new Date(file.lastModified || Date.now())),
     headers,
     rows,
     kind: u.isLogbook && !u.isDue ? 'logbook' : 'due',
-    provider: u.provider === 'generic' ? named : u.provider,
-    tailColumn: u.tailColumn,
-    due: u.due,
+    provider: last?.provider ?? detectDueListProvider(headers, title),
+    tailColumn: last ? due.tailNumber : u.tailColumn,
+    due,
+    dayFirst: order.unclear ? (last?.dayFirst ?? false) : order.dayFirst,
     logbook: u.logbook,
   };
 }
@@ -167,7 +170,12 @@ export function planDue(file: RecordFile, fleet: FleetTail[], picked: string): P
   const headers = ['\u0000tail', ...file.headers];
   const mapping = { ...file.due, tailNumber: '\u0000tail' };
   return eachRow(file, fleet, picked, (row, aircraft) => {
-    const { item, warnings } = mapRowToDueItem([aircraft.tailNumber, ...row], headers, mapping);
+    const { item, warnings } = mapRowToDueItem(
+      [aircraft.tailNumber, ...row],
+      headers,
+      mapping,
+      file.dayFirst
+    );
     if (!item) return { value: null, warnings: [] };
     const { tailNumber: _tail, ...values } = item;
     return { value: { ...values, aircraftId: aircraft._id }, warnings };

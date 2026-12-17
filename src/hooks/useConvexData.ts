@@ -1885,6 +1885,10 @@ export function useSyncAvianis() {
   return useAction(api.avianisIntegration.syncAll);
 }
 
+export function useSetAvianisAutoSync() {
+  return useMutation(api.avianisIntegration.setAutoSync);
+}
+
 export function useCreateManualDiscrepancy() {
   return useMutation(api.avianisIntegration.createManualDiscrepancy);
 }

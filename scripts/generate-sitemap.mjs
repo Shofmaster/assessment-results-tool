@@ -95,7 +95,8 @@ function main() {
   const sitemap = buildSitemap(entries);
 
   if (checkOnly) {
-    const existing = readFileSync(SITEMAP_PATH, 'utf8');
+    // Git checks the file out with CRLF on Windows.
+    const existing = readFileSync(SITEMAP_PATH, 'utf8').replace(/\r\n/g, '\n');
     if (existing !== sitemap) {
       process.stderr.write(
         'Sitemap is out of sync. Run `npm run seo:sitemap:generate` and commit the updated public/sitemap.xml.\n',

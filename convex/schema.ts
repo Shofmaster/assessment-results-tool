@@ -551,6 +551,8 @@ export default defineSchema({
     avianisCachedTokenExpiresAt: v.optional(v.number()),
     avianisLastSyncedAt: v.optional(v.number()),
     avianisLastSyncError: v.optional(v.string()),
+    /** The project kept up to date on a schedule. Unset means automatic sync is off (default). */
+    avianisAutoSyncProjectId: v.optional(v.id("projects")),
     /** Enabled auditor agent IDs — null/undefined = all enabled (default). */
     enabledAgents: v.optional(v.array(v.string())),
     /** Enabled checklist framework IDs — null/undefined = all enabled (default). */
@@ -559,7 +561,9 @@ export default defineSchema({
     enabledFeatures: v.optional(v.array(v.string())),
     entitlementSource: v.optional(v.union(v.literal("billing"), v.literal("manual"))),
     billingPlanId: v.optional(v.string()),
-  }).index("by_userId", ["userId"]),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_avianisAutoSyncProjectId", ["avianisAutoSyncProjectId"]),
 
   /**
    * Per-user Google Drive OAuth refresh tokens (authorization code flow).

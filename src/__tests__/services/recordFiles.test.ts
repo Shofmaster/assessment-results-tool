@@ -8,6 +8,7 @@ import {
   planLogbook,
   readRecordFile,
 } from '../../services/recordFiles';
+import { rememberColumns } from '../../services/dueListImporter';
 
 const fleet = [
   { _id: 'a1', tailNumber: 'N650GA' },
@@ -33,6 +34,29 @@ describe('reading an export', () => {
       { aircraftId: 'a1', title: 'VOR CHECK', nextDueDate: '2026-12-30' },
     ]);
     expect(plan).toMatchObject({ unknownTails: ['N999XX'], skipped: 1 });
+  });
+
+  it('reads day-first dates, and knows the system by the name of the file', async () => {
+    const text = 'Aircraft,Task,Due Date\nN650GA,VOR CHECK,25/12/2026\nN650GA,ELT,03/04/2027\n';
+    const f = await readRecordFile(file('traxxall_due.csv', text));
+    expect(f).toMatchObject({ provider: 'traxxall', dayFirst: true });
+    expect(planDue(f, fleet, '').ready.map((i) => i.nextDueDate)).toEqual(['2026-12-25', '2027-04-03']);
+    // Flightdocs is part of Veryon, so its items must not be kept as a second list.
+    expect((await readRecordFile(file('Flightdocs due.csv', text))).provider).toBe('veryon');
+  });
+
+  it('remembers the choices made for a file with the same columns', async () => {
+    const text = 'Plane,Job,When\nN650GA,VOR CHECK,03/04/2027\n';
+    const first = await readRecordFile(file('a.csv', text));
+    expect(fileProblem(first, '')).not.toBeNull();
+    rememberColumns(first.headers, {
+      provider: 'corridor',
+      mapping: { ...first.due, tailNumber: 'Plane', title: 'Job', nextDueDate: 'When' },
+      dayFirst: true,
+    });
+    const next = await readRecordFile(file('b.csv', text));
+    expect(next).toMatchObject({ kind: 'due', provider: 'corridor', tailColumn: 'Plane' });
+    expect(planDue(next, fleet, '').ready).toMatchObject([{ title: 'VOR CHECK', nextDueDate: '2027-04-03' }]);
   });
 
   it('asks for the aircraft when a logbook file does not name one', async () => {

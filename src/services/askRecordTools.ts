@@ -157,6 +157,7 @@ const DUE_ROUTE: Record<DueRow['source'], string> = {
   schedule: '/schedule',
   logbook: '/logbook',
   component: '/fleet',
+  deferral: '/fleet?tab=discrepancies',
   tracker: '/records',
 };
 
