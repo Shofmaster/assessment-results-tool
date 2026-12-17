@@ -1,7 +1,7 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireProjectAccess } from "./_helpers";
+import { displayName, requireProjectAccess } from "./_helpers";
 
 /**
  * What one shift leaves for the next: the squawks it worked, as they stood, and
@@ -26,6 +26,8 @@ function detailOf(kind: Line["kind"], { flow }: Squawk): string {
   if (kind === "finished") return flow.outcome ? OUTCOME[flow.outcome] : "";
   const checks = flow.checks ?? [];
   return [
+    flow.waiting?.on.trim() &&
+      `Waiting on ${flow.waiting.on.trim()}${flow.waiting.expected ? `, expected ${flow.waiting.expected}` : ""}.`,
     checks.length > 0 && `${checks.filter((c) => c.done).length} of ${checks.length} checks done.`,
     flow.found?.trim() && `Found: ${flow.found.trim()}`,
     flow.done?.trim() && `Done so far: ${flow.done.trim()}`,
@@ -116,7 +118,7 @@ export const add = mutation({
     return await ctx.db.insert("handovers", {
       projectId,
       userId,
-      author: await nameOf(ctx, userId),
+      author: await displayName(ctx, userId),
       note: text,
       lines,
       createdAt: new Date().toISOString(),
@@ -124,14 +126,6 @@ export const add = mutation({
     });
   },
 });
-
-async function nameOf(ctx: QueryCtx | MutationCtx, userId: string) {
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", userId))
-    .first();
-  return user?.name?.trim() || user?.email || "Someone";
-}
 
 const forReader = (row: Doc<"handovers">, userId: string) => ({
   _id: row._id,
@@ -185,7 +179,7 @@ export const markRead = mutation({
   handler: async (ctx, { handoverId }) => {
     const { row, userId } = await load(ctx, handoverId);
     if (row.userId === userId || row.readBy.some((r) => r.userId === userId)) return;
-    const reader = { userId, name: await nameOf(ctx, userId), at: new Date().toISOString() };
+    const reader = { userId, name: await displayName(ctx, userId), at: new Date().toISOString() };
     await ctx.db.patch(handoverId, { readBy: [...row.readBy, reader] });
   },
 });

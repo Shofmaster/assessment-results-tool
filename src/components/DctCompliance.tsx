@@ -65,6 +65,7 @@ import {
   verdictFromStatus,
 } from '../utils/dctCompliancePresenter';
 import type { Id } from '../../convex/_generated/dataModel';
+import { todayIso } from '../utils/dates';
 
 export default function DctCompliance() {
   const ref = useRef<HTMLDivElement>(null);
@@ -758,7 +759,7 @@ export default function DctCompliance() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = todayIso();
       a.download = `${(project?.name ?? 'DCT').replace(/\s+/g, '_')}_DCT_DocumentCheck_${stamp}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
@@ -788,7 +789,7 @@ export default function DctCompliance() {
     ].join('\n');
     await createReport({
       projectId: activeProjectId as Id<'projects'>,
-      title: `DCT Compliance ${new Date().toISOString().slice(0, 10)}`,
+      title: `DCT Compliance ${todayIso()}`,
       verdict: payload.verdict as 'pass' | 'fail' | 'pending' | 'conditional',
       stats: payload.metrics,
       markdownBody: md,

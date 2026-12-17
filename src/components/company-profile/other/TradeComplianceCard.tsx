@@ -31,7 +31,7 @@ export default function TradeComplianceCard({ companyId, profile }: Props) {
         itarRegistered: itar,
         dfarsCompliant: dfars,
         isDefenseContractor: defense,
-      } as any);
+      });
       toast.success("Trade compliance saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
@@ -55,7 +55,12 @@ export default function TradeComplianceCard({ companyId, profile }: Props) {
       </div>
       <div>
         <label className="block text-[10px] text-white/45 mb-1">CMMC level</label>
-        <select className={inputCls} value={cmmcLevel} onChange={(e) => setCmmcLevel(e.target.value)}>
+        <select
+          aria-label="CMMC level"
+          className={inputCls}
+          value={cmmcLevel}
+          onChange={(e) => setCmmcLevel(e.target.value)}
+        >
           <option value="">Not assessed / not applicable</option>
           {CMMC_LEVELS.map((l) => (
             <option key={l.id} value={l.id} className="bg-slate-900">

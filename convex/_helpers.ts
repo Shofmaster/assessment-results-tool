@@ -302,6 +302,12 @@ export async function requireProjectOwner(
   return userId;
 }
 
+/** What to call somebody on screen. */
+export async function displayName(ctx: QueryCtx | MutationCtx, userId: string): Promise<string> {
+  const user = await getCurrentUserRecord(ctx, userId);
+  return user?.name?.trim() || user?.email || "Someone";
+}
+
 /**
  * Allows access to project data for:
  * - the owning customer user

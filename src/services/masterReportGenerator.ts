@@ -3,6 +3,7 @@ import {
   Document, Packer, Paragraph, TextRun, HeadingLevel,
   AlignmentType, PageBreak, Footer, PageNumber, BorderStyle,
 } from 'docx';
+import { isPastDay, showDate } from '../utils/dates';
 
 export interface ReportSections {
   coverPage: boolean;
@@ -247,7 +248,7 @@ export class MasterReportGenerator {
       const overdueCARs = (data.entityIssues ?? []).filter((i: any) => {
         if (!i.dueDate) return false;
         const s = i.status ?? 'open';
-        return s !== 'closed' && s !== 'voided' && new Date(i.dueDate) < new Date();
+        return s !== 'closed' && s !== 'voided' && isPastDay(i.dueDate);
       }).length;
 
       checkSpace(60);
@@ -336,7 +337,7 @@ export class MasterReportGenerator {
         }
         if (issue.owner) {
           checkSpace(12);
-          text(`Owner: ${issue.owner}  ${issue.dueDate ? '  Due: ' + new Date(issue.dueDate).toLocaleDateString() : ''}`, L_MARGIN + 8, y, 8, times, GRAY);
+          text(`Owner: ${issue.owner}  ${issue.dueDate ? '  Due: ' + showDate(issue.dueDate) : ''}`, L_MARGIN + 8, y, 8, times, GRAY);
           y -= 12;
         }
         y -= 16;
@@ -364,7 +365,7 @@ export class MasterReportGenerator {
         y -= 16;
         for (const issue of items) {
           checkSpace(14);
-          const overdue = issue.dueDate && status !== 'closed' && status !== 'voided' && new Date(issue.dueDate) < new Date();
+          const overdue = issue.dueDate && status !== 'closed' && status !== 'voided' && isPastDay(issue.dueDate);
           text(`  ${issue.carNumber ?? '—'} — ${issue.title}${overdue ? '  [OVERDUE]' : ''}`, L_MARGIN + 5, y, 9, times, overdue ? RED : DARK_TEXT);
           y -= 14;
         }
@@ -630,7 +631,7 @@ export class MasterReportGenerator {
           body(issue.description),
           ...(issue.regulationRef ? [body(`Regulation: ${issue.regulationRef}`, false, '555555')] : []),
           ...(issue.correctiveAction ? [body(`Corrective Action: ${issue.correctiveAction}`, false, '15803D')] : []),
-          ...(issue.owner ? [body(`Owner: ${issue.owner}${issue.dueDate ? '   Due: ' + new Date(issue.dueDate).toLocaleDateString() : ''}`, false, '555555')] : []),
+          ...(issue.owner ? [body(`Owner: ${issue.owner}${issue.dueDate ? '   Due: ' + showDate(issue.dueDate) : ''}`, false, '555555')] : []),
         );
       }
       push(pageBreak());
@@ -648,7 +649,7 @@ export class MasterReportGenerator {
           new TextRun({ text: `${status.replace('_', ' ').toUpperCase()} (${items.length})`, bold: true, color: statusColors[status] ?? '333333', font: 'Calibri', size: 20 }),
         ]}));
         for (const issue of items) {
-          const overdue = issue.dueDate && status !== 'closed' && status !== 'voided' && new Date(issue.dueDate) < new Date();
+          const overdue = issue.dueDate && status !== 'closed' && status !== 'voided' && isPastDay(issue.dueDate);
           push(body(`  ${issue.carNumber ?? '—'} — ${issue.title}${overdue ? ' [OVERDUE]' : ''}`, false, overdue ? 'CC3333' : undefined));
         }
       }

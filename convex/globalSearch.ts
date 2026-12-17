@@ -176,7 +176,7 @@ export const search = query({
           aircraftId: String(entry.aircraftId),
           projectId: String(projectId),
           entryDate: entry.entryDate,
-          href: "/logbook",
+          href: `/logbook?tab=search&aircraft=${String(entry.aircraftId)}&entry=${String(entry._id)}`,
         });
       }
 

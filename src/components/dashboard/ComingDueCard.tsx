@@ -13,6 +13,7 @@ import { ageText, isOld } from '../../utils/recordAge';
 import { dueListProviderLabel, type DueListProvider } from '../../services/dueListImporter';
 import { dueListToCsv, downloadCsv } from '../../utils/dueListCsv';
 import { compareTimes, type TimesAircraft } from '../../utils/trackerTimes';
+import { todayIso } from '../../utils/dates';
 
 const SOONEST_LIMIT = 5;
 
@@ -161,7 +162,7 @@ export default function ComingDueCard({
             type="button"
             onClick={() =>
               downloadCsv(
-                `due-list-${new Date().toISOString().slice(0, 10)}.csv`,
+                `due-list-${todayIso()}.csv`,
                 dueListToCsv(computed.summary.items),
               )
             }

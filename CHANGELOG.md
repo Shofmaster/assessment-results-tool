@@ -16,6 +16,35 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — The logbook due list works from scanned pages, and waiting on parts
+
+### Summary
+
+- **Logbook due list fixed.** Reading a logbook page worked out inspections, recurring ADs, next
+  due dates and parts, and then lost all of them on saving. They are now kept, and annuals and
+  transponder, altimeter and ELT checks also reach Coming due on Home and the calendar feed.
+  Inspections and checks already in the logbook count too; recurring ADs and parts from pages
+  saved before this need those pages read again.
+- Only the latest time a job was done counts, so an old annual is not shown as overdue. An annual
+  also counts as a 100-hour inspection.
+- **Waiting on a part or an answer**: a squawk says what it waits for and when that is expected.
+  Home lists it apart from work in hand, and asks about it on the day.
+- A squawk shows **who last worked it**, and what **fixed the same thing on other aircraft of the
+  same model** in the project.
+- The squawk list sorts into open, waiting, deferred and finished, and searches by tail number.
+- A logbook entry found in Search opens that entry on the right aircraft.
+- **Company profile:** the quality standards, trade compliance and ICAO / IS-BAO cards save; before,
+  the server refused them. Emptying a field now sticks, and saving one card no longer wipes what is
+  typed in the others.
+- **Audit simulations** with the public-use auditor, or with a region chosen, can be saved. Project
+  exports carry a simulation's discrepancies, summary and settings.
+- Dates no longer show a day early, and something due today is no longer called overdue. File
+  names and reports use the local day.
+
+**Deploy:** push Convex before the web app. Saving scanned pages fails on the old Convex.
+
+---
+
 ## 2026-12-17 — Shift handover, and search that opens the thing itself
 
 ### Summary

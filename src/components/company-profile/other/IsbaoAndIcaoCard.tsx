@@ -38,7 +38,7 @@ export default function IsbaoAndIcaoCard({ companyId, profile }: Props) {
         isbaoLevel: isbaoLevel || undefined,
         icaoStateOfRegistry: icao.trim() || undefined,
         spacePrograms: nasa.length ? nasa : undefined,
-      } as any);
+      });
       toast.success("ICAO / IS-BAO / programs saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
@@ -62,7 +62,12 @@ export default function IsbaoAndIcaoCard({ companyId, profile }: Props) {
       </div>
       <div>
         <label className="block text-[10px] text-white/45 mb-1">IS-BAO stage</label>
-        <select className={inputCls} value={isbaoLevel} onChange={(e) => setIsbaoLevel(e.target.value)}>
+        <select
+          aria-label="IS-BAO stage"
+          className={inputCls}
+          value={isbaoLevel}
+          onChange={(e) => setIsbaoLevel(e.target.value)}
+        >
           {ISBAO_LEVELS.map((l) => (
             <option key={l.id} value={l.id} className="bg-slate-900">
               {l.label}
@@ -73,6 +78,7 @@ export default function IsbaoAndIcaoCard({ companyId, profile }: Props) {
       <div>
         <label className="block text-[10px] text-white/45 mb-1">ICAO / state-of-registry notes</label>
         <textarea
+          aria-label="ICAO / state-of-registry notes"
           className={inputCls + " min-h-[4rem]"}
           placeholder="Primary registry states, bilateral notes, foreign approvals…"
           value={icao}

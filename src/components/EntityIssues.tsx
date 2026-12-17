@@ -17,6 +17,7 @@ import {
 import { useFocusViewHeading } from '../hooks/useFocusViewHeading';
 import { Button, GlassCard, Select, Badge, PageHeader, ProjectGate } from './ui';
 import { createClaudeMessageStream } from '../services/claudeProxy';
+import { todayIso, isPastDay, showDate } from '../utils/dates';
 
 type EntityIssueSource = 'audit_sim' | 'paperwork_review' | 'analysis' | 'manual';
 type EntityIssueSeverity = 'critical' | 'major' | 'minor' | 'observation';
@@ -68,7 +69,7 @@ function statusLabel(status: CARStatus | undefined): string {
 
 function isOverdue(dueDate: string | undefined, status: CARStatus | undefined): boolean {
   if (!dueDate || status === 'closed' || status === 'voided') return false;
-  return new Date(dueDate) < new Date();
+  return isPastDay(dueDate);
 }
 
 interface CARDrawerProps {
@@ -556,7 +557,7 @@ export default function EntityIssues() {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `aerogap-cars-${new Date().toISOString().slice(0, 10)}.json`;
+                a.download = `aerogap-cars-${todayIso()}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
                 toast.success('CAR export downloaded');
@@ -680,7 +681,7 @@ export default function EntityIssues() {
                       <div className="flex items-center gap-1.5">
                         {issue.dueDate && effectiveStatus !== 'closed' && effectiveStatus !== 'voided' && (
                           <span className={`text-xs ${overdue ? 'text-red-300' : 'text-white/50'}`}>
-                            Due {new Date(issue.dueDate).toLocaleDateString()}
+                            Due {showDate(issue.dueDate)}
                           </span>
                         )}
                         <span className="text-white/40 text-xs">Open CAR →</span>

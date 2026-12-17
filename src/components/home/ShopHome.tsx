@@ -7,6 +7,7 @@ import { FEATURE_KEYS } from '../../config/featureKeys';
 import { useIsFeatureEnabled, useIsLogbookEnabled } from '../../hooks/useConvexData';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { useAppStore } from '../../store/appStore';
+import { MONTH_DAY_YEAR, showDate } from '../../utils/dates';
 import ComingDueCard from '../dashboard/ComingDueCard';
 import UnreadHandovers from '../handover/UnreadHandovers';
 import { Button, GlassCard, Input, PageHeader, ProjectGate } from '../ui';
@@ -15,13 +16,7 @@ import ShopSoftware from './ShopSoftware';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** A stored date is either a plain day or a timestamp; a plain day must not shift time zone. */
-function shortDate(value: string): string {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
+const shortDate = (value: string) => showDate(value, MONTH_DAY_YEAR);
 
 /**
  * What the shop opens in the morning: its software, the aircraft in work, what
@@ -125,7 +120,19 @@ function ShopDay({ projectId }: { projectId: string }) {
           latest: string;
           nextDeferralExpiry: string | null;
         }>;
-        inProgress: Array<{ _id: string; tailNumber: string; description: string }>;
+        inProgress: Array<{
+          _id: string;
+          tailNumber: string;
+          description: string;
+          otherPerson: string | null;
+        }>;
+        waiting: Array<{
+          _id: string;
+          tailNumber: string;
+          description: string;
+          on: string;
+          expected: string;
+        }>;
         issueCount: number;
         issues: Array<{
           _id: string;
@@ -142,7 +149,7 @@ function ShopDay({ projectId }: { projectId: string }) {
       {fleetOn ? (
         <Panel title="Aircraft in work" to="/fleet?tab=discrepancies" linkText="All squawks">
           {day?.inProgress.length ? (
-            <ul aria-label="Squawks you can carry on with" className="mb-2 space-y-2">
+            <ul aria-label="Squawks in work" className="mb-2 space-y-2">
               {day.inProgress.map((s) => (
                 <li key={s._id}>
                   <Link
@@ -150,7 +157,27 @@ function ShopDay({ projectId }: { projectId: string }) {
                     className="block rounded-lg bg-white/5 px-3 py-2.5 transition-colors hover:bg-white/10"
                   >
                     <span className="block text-sm font-semibold text-white">
-                      Carry on with {s.tailNumber}
+                      {s.otherPerson
+                        ? `${s.tailNumber}, last worked by ${s.otherPerson}`
+                        : `Carry on with ${s.tailNumber}`}
+                    </span>
+                    <span className="block truncate text-sm text-white/70">{s.description}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {day?.waiting.length ? (
+            <ul aria-label="Squawks waiting on something" className="mb-2 space-y-2">
+              {day.waiting.map((s) => (
+                <li key={s._id}>
+                  <Link
+                    to={`/squawk/${s._id}`}
+                    className="block rounded-lg border border-dashed border-white/20 px-3 py-2.5 transition-colors hover:bg-white/10"
+                  >
+                    <span className="block text-sm font-semibold text-white">
+                      {s.tailNumber} is waiting on {s.on}
+                      {s.expected ? `, expected ${shortDate(s.expected)}` : ''}
                     </span>
                     <span className="block truncate text-sm text-white/70">{s.description}</span>
                   </Link>

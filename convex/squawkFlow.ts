@@ -1,7 +1,7 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { displayName, requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { flowChanges } from "./lib/squawkFlow";
 
 const MAX_SAVED = 100_000;
@@ -19,7 +19,7 @@ export const get = query({
   handler: async (ctx, { discrepancyId }) => {
     const row = await ctx.db.get(discrepancyId);
     if (!row) return null;
-    await requireProjectAccess(ctx, row.projectId);
+    const userId = await requireProjectAccess(ctx, row.projectId);
     const aircraft = await ctx.db.get(row.aircraftId);
     if (!aircraft) return null;
     return {
@@ -40,6 +40,8 @@ export const get = query({
         serial: aircraft.serial,
       },
       flow: row.flow ?? null,
+      /** Set when it was somebody else who last recorded something. */
+      otherPerson: row.flow?.lastBy && row.flow.lastBy.userId !== userId ? row.flow.lastBy : null,
     };
   },
 });
@@ -68,7 +70,10 @@ export const listOpen = query({
   },
 });
 
-/** Earlier squawks and logbook entries on the same aircraft that read alike. */
+/**
+ * Earlier squawks and logbook entries on the same aircraft that read alike, then
+ * what fixed the same thing on the project's other aircraft of the same model.
+ */
 export const past = query({
   args: { discrepancyId: v.id("aircraftDiscrepancies") },
   handler: async (ctx, { discrepancyId }) => {
@@ -87,6 +92,30 @@ export const past = query({
         q.search("rawText", words).eq("projectId", projectId).eq("aircraftId", aircraftId),
       )
       .take(3);
+    const alike = await ctx.db
+      .query("aircraftDiscrepancies")
+      .withSearchIndex("by_description", (q) =>
+        q.search("description", words).eq("projectId", projectId),
+      )
+      .take(40);
+    const model = (a: { make?: string; model?: string } | null) =>
+      a?.model ? `${a.make ?? ""} ${a.model}`.trim().toLowerCase() : "";
+    const ours = model(await ctx.db.get(aircraftId));
+    const sisters = [];
+    for (const s of ours ? alike : []) {
+      if (sisters.length === 3) break;
+      const fix = s.flow?.finishedAt && s.flow.outcome === "fixed" && s.flow.writeUp?.correctiveAction;
+      if (!fix || s.aircraftId === aircraftId) continue;
+      const aircraft = await ctx.db.get(s.aircraftId);
+      if (!aircraft || model(aircraft) !== ours) continue;
+      sisters.push({
+        id: String(s._id),
+        date: s.flow!.finishedAt!.slice(0, 10),
+        problem: s.description.slice(0, 300),
+        fix: fix.slice(0, 600),
+        otherAircraft: aircraft.tailNumber,
+      });
+    }
     return [
       ...squawks
         .filter((s) => s._id !== discrepancyId && s.flow?.finishedAt)
@@ -103,6 +132,7 @@ export const past = query({
         problem: "",
         fix: (e.workPerformed || e.rawText).slice(0, 600),
       })),
+      ...sisters,
     ];
   },
 });
@@ -111,10 +141,11 @@ export const past = query({
 export const save = mutation({
   args: { discrepancyId: v.id("aircraftDiscrepancies"), changes: flowChanges },
   handler: async (ctx, { discrepancyId, changes }) => {
-    const { squawk } = await loadSquawk(ctx, discrepancyId);
+    const { squawk, userId } = await loadSquawk(ctx, discrepancyId);
     if (squawk.flow?.finishedAt) throw new Error("This squawk is finished. Reopen it to change it.");
     const now = new Date().toISOString();
-    const flow = { startedAt: now, ...squawk.flow, ...changes };
+    const lastBy = { userId, name: await displayName(ctx, userId), at: now };
+    const flow = { startedAt: now, ...squawk.flow, ...changes, lastBy };
     if (JSON.stringify(flow).length > MAX_SAVED) throw new Error("That is too much to save on one squawk.");
     await ctx.db.patch(discrepancyId, { flow, updatedAt: now });
   },
@@ -177,7 +208,7 @@ export const finish = mutation({
     // A synced squawk keeps the status its own system gives it.
     const ours = squawk.source === "manual";
     await ctx.db.patch(discrepancyId, {
-      flow: { ...flow, finishedAt: now, statusBefore: squawk.status },
+      flow: { ...flow, waiting: null, finishedAt: now, statusBefore: squawk.status },
       logbookDraftEntryId: draftId,
       updatedAt: now,
       ...(ours ? { status: deferred ? "deferred" : "resolved" } : {}),

@@ -26,7 +26,8 @@ import {
   type AircraftComponent,
   type ComplianceFinding,
 } from '../types/logbook';
-import { calcTTL, type Tab } from '../utils/logbookUtils';
+import { calcTTL, daysBetween, type Tab } from '../utils/logbookUtils';
+import { formatDateOnly } from '../types/inspectionSchedule';
 import {
   FiPlus,
   FiSearch,
@@ -88,6 +89,15 @@ export default function LogbookManagement() {
   ) {
     setTab(requestedTab);
   }
+
+  // Likewise ?aircraft=, once per link, so another aircraft can still be picked after it.
+  const requestedAircraft = searchParams.get('aircraft');
+  const [followedAircraft, setFollowedAircraft] = useState<string | null>(null);
+  if (requestedAircraft !== followedAircraft) {
+    setFollowedAircraft(requestedAircraft);
+    if (requestedAircraft) setSelectedAircraftId(requestedAircraft);
+  }
+  const requestedEntry = searchParams.get('entry');
 
   const handleTabChange = (nextTab: Tab) => {
     setTab(nextTab);
@@ -179,7 +189,7 @@ export default function LogbookManagement() {
         ) : (
           <>
             {tab === 'library' && <LogbooksLibraryTab projectId={activeProjectId} aircraftId={effectiveAircraftId} />}
-            {tab === 'search' && <LogbookSearchTab projectId={activeProjectId} aircraftId={effectiveAircraftId} aircraft={selectedAircraft} />}
+            {tab === 'search' && <LogbookSearchTab key={requestedEntry ?? ''} openEntryId={requestedEntry} projectId={activeProjectId} aircraftId={effectiveAircraftId} aircraft={selectedAircraft} />}
             {tab === 'schedule' && <InspectionSchedule />}
             {tab === 'due_list' && <LogbookDueListTab projectId={activeProjectId} aircraftId={effectiveAircraftId} currentTT={currentTT} aircraft={selectedAircraft} />}
             {tab === 'configuration' && <LogbookConfigurationTab projectId={activeProjectId} aircraftId={effectiveAircraftId} aircraft={selectedAircraft!} currentTT={currentTT} entries={allEntries} />}
@@ -314,7 +324,7 @@ function AircraftStatusBar({
   // Hourly is plenty for a day count, and keeps this off a per-minute re-render.
   const now = useNow(60 * 60 * 1000);
   const daysSince = lastEntry
-    ? Math.round((now - new Date(lastEntry.entryDate!).getTime()) / 86400000)
+    ? daysBetween(lastEntry.entryDate!, formatDateOnly(new Date(now)))
     : null;
 
   const openFindings = findings.filter((f) => f.status === 'open');

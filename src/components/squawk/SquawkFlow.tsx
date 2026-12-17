@@ -3,12 +3,14 @@ import { useMutation } from 'convex/react';
 import { FiCheck } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { shortTime } from '../../utils/dates';
 import { writeUpText, type Flow } from '../../services/squawkFlow';
 import { Button } from '../ui';
 import CheckStep from './CheckStep';
 import FixStep from './FixStep';
 import { quiet, useRun } from './flowHelpers';
 import { Problem } from './flowUi';
+import WaitingOn from './WaitingOn';
 import { useSquawkFlow } from './useSquawkFlow';
 import WriteUpStep, { type FillInSlot } from './WriteUpStep';
 
@@ -50,6 +52,11 @@ export default function SquawkFlow({
           .join(', ')}
       </p>
       <p className="whitespace-pre-line leading-6 text-white">{squawk.description}</p>
+      {squawk.otherPerson ? (
+        <p className={quiet}>
+          Last worked by {squawk.otherPerson.name}, {shortTime(squawk.otherPerson.at)}
+        </p>
+      ) : null}
     </div>
   );
 
@@ -87,6 +94,7 @@ export default function SquawkFlow({
   return (
     <div className="space-y-4">
       {heading}
+      <WaitingOn state={state} />
       <nav aria-label="Steps" className="flex gap-1 rounded-xl bg-white/5 p-1">
         {STEPS.map((label, i) => (
           <button

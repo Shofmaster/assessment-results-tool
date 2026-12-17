@@ -26,6 +26,7 @@ import {
 } from '../utils/documentExtractedText';
 import { Button, GlassCard, Select, Input, Badge } from './ui';
 import { PageModelSelector } from './PageModelSelector';
+import { todayIso } from '../utils/dates';
 
 export default function AnalysisView() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -263,7 +264,7 @@ export default function AnalysisView() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `audit-report-${assessment.data.companyName.replace(/\s+/g, '-')}-${new Date().toISOString().split('T')[0]}.pdf`;
+      a.download = `audit-report-${assessment.data.companyName.replace(/\s+/g, '-')}-${todayIso()}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

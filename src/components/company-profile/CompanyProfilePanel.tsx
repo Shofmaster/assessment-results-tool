@@ -55,17 +55,19 @@ export default function CompanyProfilePanel({ companyId }: Props) {
     return inferred;
   }, [profile]);
 
+  // A card drawn before the profile arrives would look empty, and saving it would clear everything.
+  if (profile === undefined) return <p className="mt-4 text-sm text-white/70">Loading…</p>;
+
   /**
-   * Identity of the profile revision the cards below are editing. Each card holds a
-   * local draft seeded from `profile`; keying them on this makes React remount and
-   * reseed when a different (or newly saved) profile arrives, which is what the
-   * cards used to do with a hydrating effect.
+   * Each card holds a local draft, reseeded when the fields it edits change on the
+   * server. Saving one card must not throw away what is typed in the others.
    */
-  const profileKey = `${(profile as any)?._id ?? "new"}:${(profile as any)?.updatedAt ?? 0}`;
+  const draftOf = (fields: RegExp) =>
+    JSON.stringify([companyId, ...Object.entries(profile ?? {}).filter(([k]) => fields.test(k)).sort()]);
 
   return (
     <div className="mt-4 space-y-4">
-      <GeneralOrganizationCard key={profileKey} companyId={companyId} profile={profile} />
+      <GeneralOrganizationCard key={draftOf(/^(companyName|legalEntityName|primaryLocation|contact|repairStationType|facility|employeeCount|operationsScope|smsMaturity|hasSms)/)} companyId={companyId} profile={profile} />
 
       <div className="flex flex-wrap gap-2 border-b border-white/10 pb-2">
         <button type="button" className={tabBtn(tab === "us")} onClick={() => setTab("us")}>
@@ -81,34 +83,34 @@ export default function CompanyProfilePanel({ companyId }: Props) {
 
       {tab === "us" ? (
         <div className="space-y-4">
-          <UsCertificateCard key={profileKey} companyId={companyId} profile={profile} />
-          <UsCertificatesHeldCard key={profileKey} companyId={companyId} profile={profile} />
+          <UsCertificateCard key={draftOf(/^faa(CertificateNumber|Chdo|CertificateDate|LastAmendmentDate|PeerGroup)$/)} companyId={companyId} profile={profile} />
+          <UsCertificatesHeldCard key={draftOf(/^faa(CertTypesHeld|CertificateNumber|Part\w+Certificate)$/)} companyId={companyId} profile={profile} />
           <UsClassRatingsGrid companyId={companyId} />
           <UsLimitedRatingsTable companyId={companyId} authority="faa" />
           <UsCapabilityListTable companyId={companyId} />
           {certTypesHeld.map((cp) => (
             <UsFaaAuthChecklist key={cp} companyId={companyId} certPart={cp} />
           ))}
-          <UsPart65Authorizations key={profileKey} companyId={companyId} profile={profile} />
+          <UsPart65Authorizations key={draftOf(/^part65/)} companyId={companyId} profile={profile} />
         </div>
       ) : null}
 
       {tab === "easa" ? (
         <div className="space-y-4">
-          <EasaCertificateCard key={profileKey} companyId={companyId} profile={profile} />
+          <EasaCertificateCard key={draftOf(/^easa(ApprovalRef|CompetentAuthority|Part145Expiry)$/)} companyId={companyId} profile={profile} />
           <EasaScopeMatrix companyId={companyId} />
           <EasaCapabilityList companyId={companyId} />
           <UsLimitedRatingsTable companyId={companyId} authority="easa" />
-          <EasaFormFourPostHolders key={profileKey} companyId={companyId} profile={profile} />
-          <EasaOtherApprovals key={profileKey} companyId={companyId} profile={profile} />
+          <EasaFormFourPostHolders key={draftOf(/^easaForm4/)} companyId={companyId} profile={profile} />
+          <EasaOtherApprovals key={draftOf(/^easa(Part.*Ref|LineMaintenanceBases)$/)} companyId={companyId} profile={profile} />
         </div>
       ) : null}
 
       {tab === "other" ? (
         <div className="space-y-4">
-          <QualityStandardsCard key={profileKey} companyId={companyId} profile={profile} />
-          <TradeComplianceCard key={profileKey} companyId={companyId} profile={profile} />
-          <IsbaoAndIcaoCard key={profileKey} companyId={companyId} profile={profile} />
+          <QualityStandardsCard key={draftOf(/^(qualityStandards|nadcapAccreditations)$/)} companyId={companyId} profile={profile} />
+          <TradeComplianceCard key={draftOf(/^(cmmcLevel|itarRegistered|dfarsCompliant|isDefenseContractor)$/)} companyId={companyId} profile={profile} />
+          <IsbaoAndIcaoCard key={draftOf(/^(isbaoLevel|icaoStateOfRegistry|spacePrograms)$/)} companyId={companyId} profile={profile} />
         </div>
       ) : null}
     </div>

@@ -29,6 +29,7 @@ import {
   type ReportSections,
   type ReportData,
 } from '../services/masterReportGenerator';
+import { todayIso } from '../utils/dates';
 
 interface SectionConfig {
   key: keyof ReportSections;
@@ -177,7 +178,7 @@ export default function ReportBuilder() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${(activeProject?.name ?? 'AeroGap').replace(/\s+/g, '_')}_Audit_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.download = `${(activeProject?.name ?? 'AeroGap').replace(/\s+/g, '_')}_Audit_Report_${todayIso()}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
       track(ANALYTICS_EVENTS.REPORT_EXPORTED, { format: 'pdf' });
@@ -198,7 +199,7 @@ export default function ReportBuilder() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${(activeProject?.name ?? 'AeroGap').replace(/\s+/g, '_')}_Audit_Report_${new Date().toISOString().slice(0, 10)}.docx`;
+      a.download = `${(activeProject?.name ?? 'AeroGap').replace(/\s+/g, '_')}_Audit_Report_${todayIso()}.docx`;
       a.click();
       URL.revokeObjectURL(url);
       track(ANALYTICS_EVENTS.REPORT_EXPORTED, { format: 'docx' });

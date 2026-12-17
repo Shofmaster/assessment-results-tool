@@ -2,6 +2,7 @@ import { createClaudeMessage, type ClaudeMessageParams } from './claudeProxy';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { downloadBlob } from '../utils/downloadBlob';
 import { escapeHtml } from '../utils/printHtml';
+import { todayIso } from '../utils/dates';
 
 export type Form337Status = 'draft' | 'ready_for_review';
 export type RepairOrAlteration = 'repair' | 'alteration';
@@ -642,7 +643,7 @@ Date: ${input.returnToService.approvalDate}`
 
   const bytes = await pdf.save();
   const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-  const date = new Date().toISOString().slice(0, 10);
+  const date = todayIso();
   const safeTitle = (input.title || 'form-337').replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-_]/g, '');
   downloadBlob(blob, `${safeTitle}-${date}.pdf`);
 }

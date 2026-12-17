@@ -71,6 +71,7 @@ import { DOC_TYPE_LABELS, type AuditorCoverageAgentId } from '../config/auditorD
 import type { Id } from '../../convex/_generated/dataModel';
 import type { AuditAgent, SelfReviewMode } from '../types/auditSimulation';
 import type { UploadedDocument } from '../types/document';
+import { todayIso } from '../utils/dates';
 
 const STEPS = [
   { id: 1, title: 'Upload documents', short: 'Upload' },
@@ -241,7 +242,7 @@ export default function GuidedAudit() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `audit-report-${(assessment.data.companyName || 'audit').replace(/\s+/g, '-')}-${new Date().toISOString().split('T')[0]}.pdf`;
+            a.download = `audit-report-${(assessment.data.companyName || 'audit').replace(/\s+/g, '-')}-${todayIso()}.pdf`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -260,7 +261,7 @@ export default function GuidedAudit() {
           const url = URL.createObjectURL(docxBlob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `audit-simulation-${(fullSimResult.assessmentName || 'sim').replace(/\s+/g, '-')}-${new Date().toISOString().split('T')[0]}.docx`;
+          a.download = `audit-simulation-${(fullSimResult.assessmentName || 'sim').replace(/\s+/g, '-')}-${todayIso()}.docx`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);

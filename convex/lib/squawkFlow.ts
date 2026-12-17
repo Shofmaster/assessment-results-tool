@@ -33,6 +33,8 @@ export const flowFields = {
   dataUsed: v.optional(v.string()),
   outcome: v.optional(v.union(v.literal("fixed"), v.literal("no_fault"), v.literal("deferred"))),
   deferral: v.optional(v.object({ item: v.string(), category: v.string(), expires: v.string() })),
+  /** Work has stopped until this arrives or somebody answers. Null once it has. */
+  waiting: v.optional(v.union(v.null(), v.object({ on: v.string(), expected: v.string() }))),
   writeUp: v.optional(
     v.object({
       discrepancy: v.string(),
@@ -50,6 +52,8 @@ export const flowChanges = v.object(flowFields);
 export const squawkFlow = v.object({
   ...flowFields,
   startedAt: v.string(),
+  /** Who last recorded something, so two people do not pick up the same one. */
+  lastBy: v.optional(v.object({ userId: v.string(), name: v.string(), at: v.string() })),
   finishedAt: v.optional(v.string()),
   /** The squawk's status when it was finished, put back if it is reopened. */
   statusBefore: v.optional(v.string()),

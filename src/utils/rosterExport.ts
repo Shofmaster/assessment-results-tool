@@ -21,6 +21,7 @@ import {
 } from "./orgChartLayout";
 import { csvEscape } from "./dueListCsv";
 import { escapeHtml, printHtml } from "./printHtml";
+import { todayIso } from './dates';
 
 export type RosterReportingLineExport = {
   _id?: string;
@@ -57,7 +58,7 @@ type OrgChartRenderData = {
 
 function rosterExportBasename(projectName: string): string {
   const slug = (projectName || "roster").replace(/[^\w-]+/g, "_").slice(0, 60);
-  return `${slug}_roster_${new Date().toISOString().slice(0, 10)}`;
+  return `${slug}_roster_${todayIso()}`;
 }
 
 function personNameById(peopleById: Map<string, RosterPersonRow>, personId?: string): string {
