@@ -16,6 +16,22 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — Shift handover, and search that opens the thing itself
+
+### Summary
+
+- **Hand over shift**, from Home. It lists the squawks still in work (with how far each got),
+  new and finished in the last 8 hours to 3 days. Untick what does not matter, add a note, and
+  everyone else in the shop sees it on Home until they mark it read. The writer sees who has.
+- **Search** finds aircraft by tail or serial number, however it is typed, and finds pages. A
+  squawk opens that squawk and a document opens that document, not the Fleet or Library page.
+  The arrow keys follow the order on screen.
+- Dark mode: the Ask button on Ask an Expert is easier to read.
+
+**Deploy:** push Convex before the web app (a new table and one new index).
+
+---
+
 ## 2026-12-17 — What needs attention, on the home screen
 
 ### Summary

@@ -403,6 +403,11 @@ export type DataModel = {
       by_aircraftId: ["aircraftId", "_creationTime"];
       by_avianisExternalId: ["avianisExternalId", "_creationTime"];
       by_projectId: ["projectId", "_creationTime"];
+      by_projectId_finishedAt: [
+        "projectId",
+        "flow.finishedAt",
+        "_creationTime",
+      ];
       by_projectId_status: ["projectId", "status", "_creationTime"];
     };
     searchIndexes: {
@@ -3071,6 +3076,42 @@ export type DataModel = {
       by_id: ["_id"];
       by_creation_time: ["_creationTime"];
       by_userId: ["userId", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
+  handovers: {
+    document: {
+      author: string;
+      createdAt: string;
+      lines: Array<{
+        detail: string;
+        kind: "started" | "new" | "finished";
+        squawkId: Id<"aircraftDiscrepancies">;
+        tailNumber: string;
+        text: string;
+      }>;
+      note: string;
+      projectId: Id<"projects">;
+      readBy: Array<{ at: string; name: string; userId: string }>;
+      userId: string;
+      _id: Id<"handovers">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "author"
+      | "createdAt"
+      | "lines"
+      | "note"
+      | "projectId"
+      | "readBy"
+      | "userId";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};

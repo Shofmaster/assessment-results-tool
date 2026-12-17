@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { FiCamera, FiMessageSquare, FiPlus } from 'react-icons/fi';
+import { FiCamera, FiMessageSquare, FiPlus, FiSunset } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { FEATURE_KEYS } from '../../config/featureKeys';
@@ -8,6 +8,7 @@ import { useIsFeatureEnabled, useIsLogbookEnabled } from '../../hooks/useConvexD
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { useAppStore } from '../../store/appStore';
 import ComingDueCard from '../dashboard/ComingDueCard';
+import UnreadHandovers from '../handover/UnreadHandovers';
 import { Button, GlassCard, Input, PageHeader, ProjectGate } from '../ui';
 import NeedsAttention from './NeedsAttention';
 import ShopSoftware from './ShopSoftware';
@@ -29,6 +30,7 @@ function shortDate(value: string): string {
 export default function ShopHome() {
   const projectId = useAppStore((s) => s.activeProjectId);
   const fleetOn = useIsLogbookEnabled();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 p-4 sm:p-6 lg:p-8">
       <PageHeader
@@ -39,11 +41,28 @@ export default function ShopHome() {
           day: 'numeric',
         })}
         className="!mb-0"
+        actions={
+          fleetOn && projectId ? (
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              icon={<FiSunset aria-hidden />}
+              onClick={() => void navigate('/handover')}
+            >
+              Hand over shift
+            </Button>
+          ) : null
+        }
       />
       <AskBox />
       {projectId ? (
         <>
-          {fleetOn ? <NeedsAttention key={`attention-${projectId}`} projectId={projectId} /> : null}
+          {fleetOn ? (
+            <>
+              <UnreadHandovers key={`handover-${projectId}`} projectId={projectId} />
+              <NeedsAttention key={`attention-${projectId}`} projectId={projectId} />
+            </>
+          ) : null}
           <ShopSoftware key={projectId} projectId={projectId} />
           <ShopDay projectId={projectId} />
         </>

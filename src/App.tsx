@@ -50,6 +50,7 @@ const Checklists = lazy(() => import('./components/Checklists'));
 const HelpCenter = lazy(() => import('./components/HelpCenter'));
 const ShopHome = lazy(() => import('./components/home/ShopHome'));
 const RecordsPage = lazy(() => import('./components/records/RecordsPage'));
+const HandoverPage = lazy(() => import('./components/handover/HandoverPage'));
 const SquawkPage = lazy(() => import('./components/squawk/SquawkPage'));
 const SplashPage = lazy(() => import('./components/SplashPage'));
 const Roster = lazy(() => import('./components/Roster'));
@@ -345,6 +346,7 @@ function App() {
                 <Route path="/logbook/entry-review" element={<ErrorBoundary><LogbookEntryReviewPage /></ErrorBoundary>} />
                 <Route path="/scan" element={<ErrorBoundary><JobScan /></ErrorBoundary>} />
                 <Route path="/records" element={<ErrorBoundary><RecordsPage /></ErrorBoundary>} />
+                <Route path="/handover" element={<ErrorBoundary><HandoverPage /></ErrorBoundary>} />
                 <Route path="/squawk/new" element={<ErrorBoundary><SquawkPage /></ErrorBoundary>} />
                 <Route path="/squawk/:id" element={<ErrorBoundary><SquawkPage /></ErrorBoundary>} />
                 <Route path="/fleet" element={<ErrorBoundary><FleetView /></ErrorBoundary>} />

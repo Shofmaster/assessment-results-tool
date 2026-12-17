@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from 'convex/react';
-import { FiBook, FiFileText, FiSearch, FiAlertTriangle, FiClipboard, FiX } from 'react-icons/fi';
+import { FiArrowRight, FiBook, FiFileText, FiSend, FiSearch, FiAlertTriangle, FiClipboard, FiX } from 'react-icons/fi';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
 import { useAppStore } from '../store/appStore';
@@ -32,6 +32,14 @@ type GlobalSearchProps = {
 
 type PaletteMode = 'instant' | 'content';
 
+type InstantResult = {
+  type: string;
+  id: string;
+  title: string;
+  snippet: string;
+  href: string;
+};
+
 type NavAction = { label: string; path: string; keywords?: string[] };
 
 function loadRecent(): string[] {
@@ -55,8 +63,16 @@ function saveRecent(query: string) {
   localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 }
 
+/** The order the groups are shown in, which is also the order the arrow keys follow. */
+const GROUPS = ['page', 'aircraft', 'discrepancy', 'logbookEntry', 'document', 'publication'] as const;
+const MAX_PAGES = 4;
+
 function typeIcon(type: string) {
   switch (type) {
+    case 'page':
+      return <FiArrowRight className="shrink-0" />;
+    case 'aircraft':
+      return <FiSend className="shrink-0" />;
     case 'publication':
       return <FiBook className="shrink-0" />;
     case 'logbookEntry':
@@ -70,12 +86,16 @@ function typeIcon(type: string) {
 
 function typeLabel(type: string): string {
   switch (type) {
+    case 'page':
+      return 'Go to';
+    case 'aircraft':
+      return 'Aircraft';
     case 'publication':
       return 'Publication';
     case 'logbookEntry':
       return 'Logbook entry';
     case 'discrepancy':
-      return 'Discrepancy';
+      return 'Squawk';
     case 'document':
       return 'Document';
     default:
@@ -232,13 +252,21 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   }, [debouncedQuery, companyId, scopeProjectId]);
 
   const instantData = useQuery((api as any).globalSearch.search, instantArgs);
-  const instantResults = (instantData?.results ?? []) as Array<{
-    type: string;
-    id: string;
-    title: string;
-    snippet: string;
-    href: string;
-  }>;
+  const instantResults = useMemo(() => {
+    const found = (instantData?.results ?? []) as InstantResult[];
+    const q = debouncedQuery.toLowerCase();
+    const pages = navActions
+      .filter(
+        (a) =>
+          q.length > 1 &&
+          (a.label.toLowerCase().includes(q) ||
+            (a.keywords ?? []).some((k) => k.toLowerCase().startsWith(q))),
+      )
+      .slice(0, MAX_PAGES)
+      .map((a): InstantResult => ({ type: 'page', id: a.path, title: a.label, snippet: '', href: a.path }));
+    const all = [...pages, ...found];
+    return GROUPS.flatMap((type) => all.filter((r) => r.type === type));
+  }, [instantData, debouncedQuery, navActions]);
 
   // Monotonic run id so an older, slower content search can't overwrite the
   // results (or clear the spinner) of a newer one.
@@ -364,14 +392,6 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   if (!open) return null;
 
   const hasScope = Boolean(companyId || scopeProjectId);
-  const grouped = {
-    document: instantResults.filter((r) => r.type === 'document'),
-    publication: instantResults.filter((r) => r.type === 'publication'),
-    logbookEntry: instantResults.filter((r) => r.type === 'logbookEntry'),
-    discrepancy: instantResults.filter((r) => r.type === 'discrepancy'),
-  };
-
-  let rowOffset = 0;
 
   const panelClass = isDarkMode
     ? 'border-white/10 bg-slate-900'
@@ -484,19 +504,17 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
 
           {hasScope && debouncedQuery && mode === 'instant' ? (
             <>
-              {(['document', 'publication', 'logbookEntry', 'discrepancy'] as const).map((groupKey) => {
-                const items = grouped[groupKey];
+              {GROUPS.map((groupKey) => {
+                const items = instantResults.filter((r) => r.type === groupKey);
                 if (items.length === 0) return null;
-                const startOffset = rowOffset;
-                rowOffset += items.length;
                 return (
                   <div key={groupKey} className="mb-2">
                     <div className={`text-xs font-semibold uppercase tracking-wide px-2 py-1 ${sectionLabel}`}>
                       {typeLabel(groupKey)}
                     </div>
                     <ul className="space-y-0.5">
-                      {items.map((item, i) => {
-                        const flatIndex = startOffset + i;
+                      {items.map((item) => {
+                        const flatIndex = instantResults.indexOf(item);
                         return (
                           <li key={`${item.type}-${item.id}`}>
                             <button
@@ -511,9 +529,11 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
                                 <span className="block font-medium truncate">
                                   {highlightSearchTerms(item.title, debouncedQuery)}
                                 </span>
-                                <span className={`block text-xs line-clamp-2 mt-0.5 ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>
-                                  {highlightSearchTerms(item.snippet, debouncedQuery)}
-                                </span>
+                                {item.snippet && item.snippet !== item.title ? (
+                                  <span className={`block text-xs line-clamp-2 mt-0.5 ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>
+                                    {highlightSearchTerms(item.snippet, debouncedQuery)}
+                                  </span>
+                                ) : null}
                               </span>
                             </button>
                           </li>

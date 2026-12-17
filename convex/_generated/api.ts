@@ -2853,6 +2853,49 @@ export const api: {
     hasConnection: FunctionReference<"query", "public", {}, any>;
     probeConnection: FunctionReference<"action", "public", {}, any>;
   };
+  handovers: {
+    add: FunctionReference<
+      "mutation",
+      "public",
+      {
+        leaveOut: Array<Id<"aircraftDiscrepancies">>;
+        note: string;
+        projectId: Id<"projects">;
+        since: string;
+      },
+      any
+    >;
+    draft: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects">; since: string },
+      any
+    >;
+    list: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+    markRead: FunctionReference<
+      "mutation",
+      "public",
+      { handoverId: Id<"handovers"> },
+      any
+    >;
+    remove: FunctionReference<
+      "mutation",
+      "public",
+      { handoverId: Id<"handovers"> },
+      any
+    >;
+    unread: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+  };
   inspectionSchedule: {
     addItems: FunctionReference<
       "mutation",
