@@ -12,12 +12,12 @@ import type { ConvexReactClient } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { ClaudeTool } from './claudeProxy';
 import type { AskRecordSource } from '../types/askSources';
+import { dueOverview, type DueRow, type DueSources } from '../utils/dueRows';
 import {
-  forecastProject,
-  dueInText,
-  type DueForecastInput,
-  type DueForecastItem,
-} from '../utils/dueForecast';
+  dueListProviderLabel,
+  normalizeTailNumber,
+  type DueListProvider,
+} from './dueListImporter';
 
 import { ASK_MAX_TOOL_ROUNDS } from '../utils/askSpendLimits';
 
@@ -76,11 +76,12 @@ export const RECORD_TOOLS: ClaudeTool[] = [
   {
     name: 'list_upcoming_due',
     description:
-      'Maintenance/inspection items coming due (or overdue), forecast from utilization rates across schedule items, recurring logbook requirements, and life-limited components.',
+      'Maintenance/inspection items coming due (or overdue): schedule items, recurring logbook requirements, life-limited components, and the due list last copied from the maintenance tracking software. Tracker items carry the date they were last seen there; say so when it is not today.',
     input_schema: {
       type: 'object',
       properties: {
         horizonDays: { type: 'string', description: 'Look-ahead window in days (default 90).' },
+        tailNumber: { type: 'string', description: 'Limit to one aircraft registration.' },
       },
     },
   },
@@ -149,19 +150,23 @@ export function discrepancySource(row: { recordId: string; status?: string; desc
   };
 }
 
-const DUE_ROUTE: Record<DueForecastItem['source'], string> = {
+/** The most a question may send to AI from the due list. */
+const MAX_DUE_ROWS = 60;
+
+const DUE_ROUTE: Record<DueRow['source'], string> = {
   schedule: '/schedule',
   logbook: '/logbook',
   component: '/fleet',
+  tracker: '/records',
 };
 
-export function dueItemSource(item: DueForecastItem, tag: string): AskRecordSource {
+export function dueItemSource(item: DueRow, tag: string): AskRecordSource {
   return {
     tag,
     kind: 'record',
     table: 'dueForecast',
-    recordId: `${item.source}-${item.sourceId}`,
-    label: `Due item — ${item.title}${item.tailNumber ? ` (${item.tailNumber})` : ''} — ${dueInText(item)}`,
+    recordId: item.key,
+    label: `Due item — ${item.title}${item.tailNumber ? ` (${item.tailNumber})` : ''} — ${item.dueText}`,
     route: DUE_ROUTE[item.source],
   };
 }
@@ -228,41 +233,50 @@ export async function executeRecordTool(
         return { resultForModel: JSON.stringify({ discrepancies: tagged }), sources };
       }
       case 'list_upcoming_due': {
-        const sourcesPayload = (await convex.query(api.dueForecast.sourcesForProject, { projectId: pid })) as {
-          aircraft: never[];
-          scheduleItems: never[];
-          recurringEntries: never[];
-          components: never[];
-        };
+        const payload = (await convex.query(api.dueForecast.sourcesForProject, {
+          projectId: pid,
+        })) as unknown as DueSources;
         const horizon = parseLimit(input.horizonDays) ?? 90;
-        const inputs: DueForecastInput[] = [
-          ...(sourcesPayload.scheduleItems as DueForecastInput[]),
-          ...(sourcesPayload.recurringEntries as DueForecastInput[]),
-          ...(sourcesPayload.components as DueForecastInput[]),
-        ];
-        const summary = forecastProject(sourcesPayload.aircraft, inputs, new Date());
-        const due = summary.items.filter(
-          (i) => i.bucket !== 'unforecastable' && typeof i.days === 'number' && i.days <= horizon,
+        const tail = input.tailNumber ? normalizeTailNumber(input.tailNumber) : '';
+        const { rows: all, undated, summary } = dueOverview(payload, new Date());
+        const due = all.filter(
+          (r) => r.days <= horizon && (!tail || normalizeTailNumber(r.tailNumber ?? '') === tail),
+        );
+        const undatedHere = undated.filter(
+          (i) => !tail || normalizeTailNumber(i.tailNumber ?? '') === tail,
         );
         const sources: AskRecordSource[] = [];
-        const rows = due.map((item) => {
+        const rows = due.slice(0, MAX_DUE_ROWS).map((item) => {
           const tag = nextTag();
           sources.push(dueItemSource(item, tag));
           return {
             cite: tag,
             title: item.title,
+            itemNumber: item.itemNumber,
             tailNumber: item.tailNumber,
-            dueDate: item.dueDate,
-            dueIn: dueInText(item),
-            source: item.source,
-            remainingValue: item.remainingValue,
-            remainingUnit: item.remainingUnit,
+            dueDate: item.native?.dueDate,
+            dueIn: item.dueText,
+            source: item.provider
+              ? dueListProviderLabel(item.provider as DueListProvider)
+              : item.source,
+            lastSeenThere: item.asOf,
+            remainingValue: item.native?.remainingValue,
+            remainingUnit: item.native?.remainingUnit,
           };
         });
         return {
           resultForModel: JSON.stringify({
             horizonDays: horizon,
             items: rows,
+            notShown: due.length - rows.length,
+            noDateKnown: undatedHere.slice(0, 20).map((i) => ({
+              title: i.title,
+              itemNumber: i.itemNumber,
+              tailNumber: i.tailNumber,
+              remaining: i.leftText,
+              lastSeenThere: i.reportAsOfDate,
+            })),
+            noDateKnownCount: undatedHere.length,
             unforecastableCount: summary.counts.unforecastable,
           }),
           sources,

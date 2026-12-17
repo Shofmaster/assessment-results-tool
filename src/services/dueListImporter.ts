@@ -85,7 +85,7 @@ const DUE_FIELD_PATTERNS: Record<DueListField, string[]> = {
     'estimated due cycles',
   ],
   remainingText: [
-    'time remaining', 'remaining', 'days remaining', 'hours remaining',
+    'time remaining', 'remaining', 'remains', 'days remaining', 'hours remaining',
     'remaining time', 'time to go', 'tolerance',
   ],
 };
@@ -148,7 +148,7 @@ export function detectDueListProvider(headers: string[]): DueListProvider {
 export function dueListProviderLabel(provider: DueListProvider): string {
   if (provider === 'camp') return 'CAMP';
   if (provider === 'veryon') return 'Veryon';
-  return 'Generic CSV';
+  return 'Other tracker';
 }
 
 export function autoDetectDueListMapping(

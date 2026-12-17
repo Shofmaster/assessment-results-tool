@@ -7,6 +7,7 @@ A Chrome or Edge extension that opens AeroGap in a movable window, about a quart
 - Read the form on the page, the aircraft it is labelled with, and any text you highlight. It does this when you click its button, and again when you ask a question or tap **Read page** or **Draft entries**.
 - Answer questions about the open work order or squawk. Short values it may not change, such as status, record number and pick lists, are read for this too, and so are the rows of lists on the page (due lists, work orders, squawks) that bear on your question. Long text in a list, and columns naming who signed or inspected, are left out.
 - Look things up to answer a question: type in the software's own search box and press its Go button, or click a task number to view it, then return to the tab you were on. Up to three per question, and none while an entry form is open.
+- Bring AeroGap's due items and aircraft times up to date from the page, when you click **Update AeroGap's records**. This does not use AI, and only AeroGap's own copy changes.
 - Type values you have reviewed into ordinary fields.
 - Open software from AeroGap's home screen with the side window beside it. A second click goes back to the same tab.
 - Tell AeroGap you are still working while the maintenance page is in front and the computer is in use, so you are not signed out after two hours.
@@ -25,7 +26,8 @@ It has no standing access to any site except AeroGap's own pages, where it only 
 ## Limits
 
 - Staying signed in needs the side window open. With it closed, AeroGap signs out after two hours without use.
-- The form's contents, highlighted text and, when you ask a question, up to 60 list rows per question are sent to the AI provider. The rest of the page never leaves the browser.
+- After each read, up to 1,000 list rows and the aircraft's times go to the AeroGap window on your computer, to see whether anything changed. They are saved to your AeroGap account only when you click the button.
+- The form's contents, highlighted text and, when you ask a question, up to 60 list rows per question are sent to the AI provider. Nothing else on the page is sent to AI.
 - A list must be loaded on the page to be read. Rows on its next page are not.
 - Do not highlight manual, service bulletin or parts catalogue text. CAMP's terms (Article II, item 10, read December 2026) do not allow excerpts shown in CAMP to be passed to a third party. Use the manuals linked in AeroGap instead.
 - Get your maintenance vendor's agreement before using it on live records.

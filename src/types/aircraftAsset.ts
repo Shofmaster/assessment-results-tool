@@ -15,6 +15,7 @@ export interface AircraftAsset {
   baselineTotalLandings?: number;
   baselineAsOfDate?: string;
   notes?: string;
+  recordLinks?: Array<{ name: string; url: string }>;
   status?: "active" | "inactive" | "archived";
   /** Avianis sync fields — populated by avianisIntegration.syncAll. */
   avianisAircraftId?: string;

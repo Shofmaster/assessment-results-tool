@@ -23,6 +23,7 @@ import { AircraftSelect, ManualsInUse, PendingAircraft } from '../scan/JobAircra
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
 import FillIn from './FillIn';
+import SavePageRecords from './SavePageRecords';
 import SquawkGuide from './SquawkGuide';
 import SquawkList from './SquawkList';
 
@@ -64,6 +65,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   const [tab, setTab] = useState<'ask' | 'guide' | 'fill' | 'list'>('ask');
   const [pageName, setPageName] = useState('');
   const [reading, setReading] = useState(false);
+  const [reads, setReads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState('');
@@ -81,6 +83,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
       if (abort.signal.aborted) return;
       if (!reply.ok) throw new Error(explainFailure(reply));
       setPageName(reply.page.title || reply.page.host);
+      setReads((n) => n + 1);
       const text = pageText(reply.page);
       const result = text ? await readPageText(text, abort.signal) : coerceReading({});
       if (abort.signal.aborted) return;
@@ -220,6 +223,15 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
           ) : null}
           <PendingAircraft job={job} />
         </div>
+      ) : null}
+
+      {aircraft && !job.pending && reads > 0 ? (
+        <SavePageRecords
+          key={`${aircraft._id}-${reads}`}
+          projectId={projectId}
+          aircraft={aircraft}
+          otherTails={otherTails}
+        />
       ) : null}
 
       {/* All stay mounted, so switching never loses a conversation or a draft. */}

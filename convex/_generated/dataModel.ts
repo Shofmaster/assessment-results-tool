@@ -176,6 +176,7 @@ export type DataModel = {
       notes?: string;
       operator?: string;
       projectId: Id<"projects">;
+      recordLinks?: Array<{ name: string; url: string }>;
       serial?: string;
       status?: string;
       tailNumber: string;
@@ -208,6 +209,7 @@ export type DataModel = {
       | "notes"
       | "operator"
       | "projectId"
+      | "recordLinks"
       | "serial"
       | "status"
       | "tailNumber"
@@ -2961,12 +2963,14 @@ export type DataModel = {
       createdAt: string;
       importBatchId: string;
       intervalText?: string;
+      itemNumber?: string;
       lastDoneCycles?: number;
       lastDoneDate?: string;
       lastDoneHours?: number;
       nextDueCycles?: number;
       nextDueDate?: string;
       nextDueHours?: number;
+      nextDueLandings?: number;
       projectId: Id<"projects">;
       provider: string;
       raw?: any;
@@ -2985,12 +2989,14 @@ export type DataModel = {
       | "createdAt"
       | "importBatchId"
       | "intervalText"
+      | "itemNumber"
       | "lastDoneCycles"
       | "lastDoneDate"
       | "lastDoneHours"
       | "nextDueCycles"
       | "nextDueDate"
       | "nextDueHours"
+      | "nextDueLandings"
       | "projectId"
       | "provider"
       | "raw"

@@ -12,7 +12,7 @@ import {
   MAX_RECORD_TOOL_CALLS,
 } from '../../services/askRecordTools';
 import { createTagAllocator } from '../../types/askSources';
-import type { DueForecastItem } from '../../utils/dueForecast';
+import type { DueRow } from '../../utils/dueRows';
 
 function fakeConvex(query: (fn: unknown, args: unknown) => Promise<unknown>): ConvexReactClient {
   return { query } as unknown as ConvexReactClient;
@@ -63,14 +63,13 @@ describe('source mappers', () => {
   });
 
   it('routes due items by their underlying source', () => {
-    const base: DueForecastItem = {
+    const base: DueRow = {
+      key: 'schedule-s1',
       source: 'schedule',
-      sourceId: 's1',
       title: 'Torque wrench calibration',
-      dueDate: '2026-07-01',
+      dueText: 'due in 21 days',
       days: 21,
       bucket: 'due30',
-      reasons: [],
       stale: false,
     };
     expect(dueItemSource(base, 'S1').route).toBe('/schedule');
@@ -162,6 +161,35 @@ describe('executeRecordTool', () => {
     expect(payload.items[0].cite).toBe('S1');
     expect(payload.items[0].title).toBe('100 hour inspection');
     expect(result.sources[0].route).toBe('/logbook');
+  });
+
+  it('includes the shop tracker list, with the day it was last seen', async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const item = { aircraftId: 'ac1', provider: 'camp', reportAsOfDate: day(-3) };
+    const result = await executeRecordTool(
+      fakeConvex(() =>
+        Promise.resolve({
+          aircraft: [{ aircraftId: 'ac1', tailNumber: 'N650GA' }],
+          scheduleItems: [],
+          recurringEntries: [],
+          components: [],
+          externalItems: [
+            { ...item, sourceId: 'x1', title: 'VOR CHECK', nextDueDate: day(-10) },
+            { ...item, sourceId: 'x2', title: 'FUEL LEAK CHECK', remainingText: '4 MOS' },
+          ],
+        }),
+      ),
+      'p1',
+      'list_upcoming_due',
+      { tailNumber: 'n-650ga' },
+      createTagAllocator(0),
+    );
+    const payload = JSON.parse(result.resultForModel);
+    expect(payload.items).toMatchObject([
+      { title: 'VOR CHECK', tailNumber: 'N650GA', source: 'CAMP', lastSeenThere: day(-3) },
+    ]);
+    expect(payload.noDateKnown).toMatchObject([{ title: 'FUEL LEAK CHECK', remaining: '4 MOS left' }]);
+    expect(result.sources[0].route).toBe('/records');
   });
 });
 

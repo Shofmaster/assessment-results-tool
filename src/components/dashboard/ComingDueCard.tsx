@@ -1,35 +1,25 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMutation } from 'convex/react';
 import { FiCalendar, FiClock, FiDownload, FiRefreshCw, FiSettings, FiTool, FiUpload } from 'react-icons/fi';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { api } from '../../../convex/_generated/api';
 import { useTheme } from '../../context/ThemeContext';
 import { GlassCard } from '../ui';
-import DueListImportModal from './DueListImportModal';
-import {
-  forecastProject,
-  dueInText,
-  daysBetween,
-  parseDateOnly,
-  type DueBucket,
-  type DueForecastInput,
-  type DueForecastItem,
-} from '../../utils/dueForecast';
-import {
-  reconcileDueLists,
-  type ExternalDueRow,
-  type ReconcilePair,
-} from '../../utils/dueListReconcile';
+import type { DueBucket } from '../../utils/dueForecast';
+import type { ExternalDueRow, ReconcilePair } from '../../utils/dueListReconcile';
+import { dueOverview, type DueRow, type DueSources } from '../../utils/dueRows';
+import { ageText, isOld } from '../../utils/recordAge';
 import { dueListProviderLabel, type DueListProvider } from '../../services/dueListImporter';
 import { dueListToCsv, downloadCsv } from '../../utils/dueListCsv';
 
 const SOONEST_LIMIT = 5;
 
-const SOURCE_META: Record<DueForecastItem['source'], { label: string; icon: typeof FiCalendar; path: string }> = {
+const SOURCE_META: Record<DueRow['source'], { label: string; icon: typeof FiCalendar; path: string }> = {
   schedule: { label: 'Schedule', icon: FiCalendar, path: '/schedule' },
   logbook: { label: 'Logbook', icon: FiClock, path: '/logbook' },
   component: { label: 'Component', icon: FiTool, path: '/fleet' },
+  tracker: { label: 'Tracker', icon: FiUpload, path: '/records' },
 };
 
 function bucketChipClass(bucket: DueBucket, isDarkMode: boolean): string {
@@ -44,20 +34,6 @@ function bucketChipClass(bucket: DueBucket, isDarkMode: boolean): string {
       return isDarkMode ? 'bg-white/10 text-white/70' : 'bg-slate-100 text-slate-600';
   }
 }
-
-/** A display row: a native forecast item, optionally corroborated by a tracker. */
-type DueRow = {
-  key: string;
-  title: string;
-  tailNumber?: string;
-  days: number;
-  bucket: DueBucket;
-  dueText: string;
-  providerBadge?: string;
-  navPath: string;
-  icon: typeof FiCalendar;
-  stale: boolean;
-};
 
 /**
  * "Coming due" forecast card for the Quality Command Center: CAMP-style
@@ -76,9 +52,7 @@ export default function ComingDueCard({
   const navigate = useNavigate();
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
-  const [showImport, setShowImport] = useState(false);
   const [showReconcile, setShowReconcile] = useState(false);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
   const [feedMessage, setFeedMessage] = useState<string | null>(null);
   const [feedBusy, setFeedBusy] = useState(false);
   const getOrCreateFeedToken = useMutation(api.calendarFeed.getOrCreateToken);
@@ -118,109 +92,22 @@ export default function ComingDueCard({
 
   const computed = useMemo(() => {
     if (!sources) return null;
-    const today = new Date();
-    const inputs: DueForecastInput[] = [
-      ...(sources.scheduleItems as DueForecastInput[]),
-      ...(sources.recurringEntries as DueForecastInput[]),
-      ...(sources.components as unknown as DueForecastInput[]),
-    ];
-    const summary = forecastProject(sources.aircraft, inputs, today);
-
-    const externalRows = (sources.externalItems ?? []) as ExternalDueRow[];
-    const aircraftTiedNative = summary.items.filter(
-      (i) => i.aircraftId && i.bucket !== 'unforecastable',
+    const overview = dueOverview(sources as unknown as DueSources, new Date());
+    const rows = overview.rows.filter((r) => r.days <= 90);
+    const counts = { overdue: 0, due30: 0, due60: 0, due90: 0 };
+    for (const row of rows) counts[row.bucket as keyof typeof counts] += 1;
+    const unforecastable = overview.summary.items.filter((i) => i.bucket === 'unforecastable');
+    const needsUtilization = unforecastable.filter((i) =>
+      i.reasons.some((r) => r.includes('utilization')),
     );
-    const reconcile =
-      externalRows.length > 0
-        ? reconcileDueLists(aircraftTiedNative, externalRows, summary.rates)
-        : null;
-
-    // Provider corroboration per native item (agrees pairs only).
-    const corroboration = new Map<string, string>();
-    if (reconcile) {
-      for (const pair of reconcile.pairs) {
-        if (pair.status === 'agrees' && pair.native && pair.external) {
-          corroboration.set(
-            `${pair.native.source}-${pair.native.sourceId}`,
-            dueListProviderLabel(pair.external.provider as DueListProvider),
-          );
-        }
-      }
-    }
-
-    const ratesById = new Map(summary.rates.map((r) => [r.aircraftId, r]));
-    const rows: DueRow[] = [];
-    for (const item of summary.items) {
-      if (item.bucket === 'unforecastable' || item.bucket === 'later' || typeof item.days !== 'number') continue;
-      const meta = SOURCE_META[item.source];
-      rows.push({
-        key: `${item.source}-${item.sourceId}`,
-        title: item.title,
-        tailNumber: item.tailNumber,
-        days: item.days,
-        bucket: item.bucket,
-        dueText: dueInText(item),
-        providerBadge: corroboration.get(`${item.source}-${item.sourceId}`),
-        navPath: meta.path,
-        icon: meta.icon,
-        stale: item.stale,
-      });
-    }
-    // Tracker-only rows ("only in CAMP") join the due list with a provider badge.
-    if (reconcile) {
-      for (const pair of reconcile.pairs) {
-        if (pair.status !== 'only_external' || !pair.external) continue;
-        const ext = pair.external;
-        let days: number | undefined;
-        if (ext.nextDueDate) {
-          const due = parseDateOnly(ext.nextDueDate);
-          if (due) days = daysBetween(today, due);
-        } else if (typeof ext.nextDueHours === 'number') {
-          const rates = ratesById.get(ext.aircraftId);
-          const current = rates?.currentTotals.hours;
-          const perDay = rates?.hours?.perDay;
-          if (typeof current === 'number' && perDay) {
-            days = Math.floor((ext.nextDueHours - current) / perDay);
-          }
-        }
-        if (typeof days !== 'number' || days > 90) continue;
-        const bucket: DueBucket = days < 0 ? 'overdue' : days <= 30 ? 'due30' : days <= 60 ? 'due60' : 'due90';
-        rows.push({
-          key: `external-${ext.sourceId}`,
-          title: ext.title,
-          tailNumber: ratesById.get(ext.aircraftId)?.tailNumber,
-          days,
-          bucket,
-          dueText: days < 0 ? `overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}` : days === 0 ? 'due today' : `due in ${days} day${days === 1 ? '' : 's'}`,
-          providerBadge: dueListProviderLabel(ext.provider as DueListProvider),
-          navPath: '/fleet',
-          icon: FiUpload,
-          stale: false,
-        });
-      }
-    }
-    rows.sort((a, b) => a.days - b.days);
-
-    const counts: Record<'overdue' | 'due30' | 'due60' | 'due90', number> = {
-      overdue: 0,
-      due30: 0,
-      due60: 0,
-      due90: 0,
-    };
-    for (const row of rows) {
-      if (row.bucket in counts) counts[row.bucket as keyof typeof counts] += 1;
-    }
-
-    const unforecastable = summary.items.filter((i) => i.bucket === 'unforecastable');
-    const needsUtilization = unforecastable.filter((i) => i.reasons.some((r) => r.includes('utilization')));
+    const lists = (sources.externalItems ?? []) as ExternalDueRow[];
     return {
-      summary,
+      ...overview,
       rows,
       counts,
-      reconcile,
       needsUtilization,
       otherUnforecastable: unforecastable.length - needsUtilization.length,
-      forecastableCount: summary.items.length - unforecastable.length,
+      oldestList: lists.map((i) => i.reportAsOfDate ?? '').sort()[0] || null,
     };
   }, [sources]);
 
@@ -233,7 +120,8 @@ export default function ComingDueCard({
   }
   if (!computed) return null;
 
-  const { rows, counts, reconcile, needsUtilization, otherUnforecastable } = computed;
+  const { rows, counts, reconcile, needsUtilization, otherUnforecastable, undated, oldestList } =
+    computed;
   const soonest = rows.slice(0, SOONEST_LIMIT);
   const anyStaleShown = soonest.some((r) => r.stale);
   const staleAsOf = computed.summary.rates.find((r) => r.stale && r.currentTotals.asOfDate)?.currentTotals.asOfDate;
@@ -305,14 +193,14 @@ export default function ComingDueCard({
           </button>
           <button
             type="button"
-            onClick={() => setShowImport(true)}
+            onClick={() => navigate('/records')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
               isDarkMode
                 ? 'border-white/20 text-white/75 hover:bg-white/5'
                 : 'border-slate-300 text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <FiUpload aria-hidden /> Import tracker report
+            <FiUpload aria-hidden /> Update records
           </button>
         </div>
       </div>
@@ -326,31 +214,30 @@ export default function ComingDueCard({
         ))}
       </div>
 
-      {importMessage ? <p className={`mt-2 text-xs ${muted}`}>{importMessage}</p> : null}
       {feedMessage ? <p className={`mt-2 text-xs ${muted}`}>{feedMessage}</p> : null}
 
       {soonest.length > 0 ? (
         <ul className="mt-3 space-y-0.5">
           {soonest.map((row) => {
-            const Icon = row.icon;
+            const { icon: Icon, path } = SOURCE_META[row.source];
             return (
               <li key={row.key}>
                 <button
                   type="button"
-                  onClick={() => navigate(row.navPath)}
+                  onClick={() => navigate(path)}
                   className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${rowHover}`}
                 >
                   <Icon className={`shrink-0 text-xs ${subhead}`} aria-hidden />
                   <span className={`min-w-0 flex-1 truncate text-xs ${muted}`} title={row.title}>
                     {row.title}
                     {row.tailNumber ? <span className={`ml-1.5 ${subhead}`}>{row.tailNumber}</span> : null}
-                    {row.providerBadge ? (
+                    {row.provider ? (
                       <span
                         className={`ml-1.5 rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
                           isDarkMode ? 'bg-white/10 text-white/60' : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {row.providerBadge}
+                        {dueListProviderLabel(row.provider as DueListProvider)}
                       </span>
                     ) : null}
                   </span>
@@ -440,19 +327,30 @@ export default function ComingDueCard({
         </div>
       ) : null}
 
-      {showImport && sources ? (
-        <DueListImportModal
-          projectId={projectId}
-          aircraft={sources.aircraft.map((a: { aircraftId: string; tailNumber: string }) => ({
-            _id: a.aircraftId,
-            tailNumber: a.tailNumber,
-          }))}
-          isDarkMode={isDarkMode}
-          onClose={() => setShowImport(false)}
-          onImported={({ inserted, provider }) =>
-            setImportMessage(`Imported ${inserted} items from ${dueListProviderLabel(provider)}.`)
-          }
-        />
+      {undated.length > 0 ? (
+        <details className={`mt-2 text-xs ${amber}`}>
+          <summary className="cursor-pointer py-1">
+            {undated.length} more with no date yet
+          </summary>
+          <ul className={`mt-1 max-h-48 space-y-1 overflow-y-auto ${muted}`}>
+            {undated.map((i) => (
+              <li key={i.sourceId} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  {i.title} {i.tailNumber}
+                </span>
+                <span className="shrink-0">{i.leftText}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {isOld(oldestList) ? (
+        <p className={`mt-2 text-xs ${amber}`}>
+          Some due items were last checked {ageText(oldestList)}.{' '}
+          <Link to="/records" className="underline underline-offset-2">
+            See records
+          </Link>
+        </p>
       ) : null}
     </GlassCard>
   );

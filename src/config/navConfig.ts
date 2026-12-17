@@ -400,6 +400,16 @@ export const NAV_ITEMS: NavItemDef[] = [
     requires: ['logbook'],
     primary: true,
   },
+  {
+    id: 'records',
+    label: 'Records',
+    path: '/records',
+    icon: 'layers',
+    keywords: ['import', 'due list', 'logbook', 'camp', 'veryon', 'bluetail', 'times', 'export', 'excel', 'csv'],
+    description: 'How current each aircraft’s records are, and where to update them',
+    requires: ['logbook'],
+    primary: true,
+  },
 
   // Tools
   {

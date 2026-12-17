@@ -21,11 +21,13 @@ export interface ExternalDueRow {
   aircraftId: string;
   provider: string;
   title: string;
+  itemNumber?: string;
   ataChapter?: string;
   intervalText?: string;
   nextDueDate?: string;
   nextDueHours?: number;
   nextDueCycles?: number;
+  nextDueLandings?: number;
   remainingText?: string;
   reportAsOfDate?: string;
 }

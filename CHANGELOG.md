@@ -16,6 +16,35 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — Live records
+
+### Summary
+
+- **Records** (`/records`): for each aircraft, its times, due lists and logbook,
+  where they came from and how old they are, with links to where the originals
+  are kept (Bluetail, CAMP and so on). The shop's own systems stay official.
+- **One place for exports.** Drop several files at once, CSV or Excel. AeroGap
+  works out what each is and shows what is new, changed or gone before saving.
+  This replaces the import window on the Coming due card.
+- **Update from the open page.** The side window reads the due list and times in
+  the shop's software and updates AeroGap's copy in one click, without AI.
+- **Ask** now includes due items from the shop's tracking system, and the day
+  they were last seen there.
+
+### Fixed
+
+- Importing a due list for one aircraft deleted that system's items for every
+  other aircraft in the project.
+- Importing the same logbook file twice added every entry twice.
+- Coming due silently dropped tracker items it could not put a date to. They are
+  now listed with what is left, and items past their hours or cycles show as overdue even when
+  the aircraft's daily use is not known.
+
+**Deploy:** push Convex before the web app (new functions, optional fields).
+The extension is now 0.6.0 and must be reloaded to update from the open page.
+
+---
+
 ## 2026-12-17 — Guided squawks, from first check to write-up
 
 ### Summary

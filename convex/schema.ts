@@ -1738,6 +1738,8 @@ export default defineSchema({
     currentTotalLandings: v.optional(v.number()),
     currentAsOfDate: v.optional(v.string()),
     lastSyncedAt: v.optional(v.number()),
+    /** Where the original records are kept. Addresses only, never sign-ins. */
+    recordLinks: v.optional(v.array(v.object({ name: v.string(), url: v.string() }))),
     // Manual utilization-rate overrides for due-list forecasting (per day).
     // Used when no derived rate exists; a derived rate over a >=30-day window wins.
     estDailyHours: v.optional(v.number()),
@@ -2095,8 +2097,11 @@ export default defineSchema({
     aircraftId: v.id("aircraftAssets"),
     provider: v.string(), // "camp" | "veryon" | "generic"
     importBatchId: v.string(),
+    /** The day this item was last seen in that system. */
     reportAsOfDate: v.optional(v.string()),
     title: v.string(),
+    /** That system's own task number. */
+    itemNumber: v.optional(v.string()),
     ataChapter: v.optional(v.string()),
     intervalText: v.optional(v.string()),
     lastDoneDate: v.optional(v.string()),
@@ -2105,6 +2110,7 @@ export default defineSchema({
     nextDueDate: v.optional(v.string()),
     nextDueHours: v.optional(v.number()),
     nextDueCycles: v.optional(v.number()),
+    nextDueLandings: v.optional(v.number()),
     remainingText: v.optional(v.string()),
     raw: v.optional(v.any()),
     createdAt: v.string(),

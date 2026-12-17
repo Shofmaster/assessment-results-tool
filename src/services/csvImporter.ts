@@ -301,16 +301,18 @@ const MONTH_NAMES: Record<string, string> = {
 };
 
 export function normaliseDate(raw: string): string | null {
-  const s = raw.trim();
+  // Spreadsheets often add a time of day to a plain date.
+  const s = raw.trim().replace(/[T\s]+\d{1,2}:\d{2}.*$/, '');
   if (!s) return null;
 
   // Already ISO YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
   // MM/DD/YYYY or M/D/YYYY
-  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/);
   if (m) {
-    const [, mo, d, y] = m;
+    const [, mo, d, yr] = m;
+    const y = yr.length === 2 ? (parseInt(yr) >= 70 ? `19${yr}` : `20${yr}`) : yr;
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 
