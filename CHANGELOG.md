@@ -44,9 +44,10 @@ to this version.
   origin, so only AeroGap's own pages are allowed.
 - **Desktop installer** removes `libEGL.dll` and `libGLESv2.dll` left by an older
   shell. Electron no longer ships them.
-- **Side window** (PRs #38, #40 and #43): ask about the open work order or squawk,
-  read the lists on the page, work through a pasted squawk list, and say when
-  Chrome is still running an older extension.
+- **Side window** (PRs #38, #40, #43 and #45): ask about the open work order or
+  squawk, read the lists on the page, work through a pasted squawk list, and look
+  things up in the maintenance software to answer a question. It says when Chrome
+  is still running an older extension.
 
 ### Notes
 

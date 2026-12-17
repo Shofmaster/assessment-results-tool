@@ -26,6 +26,8 @@ export interface CmpPage {
   /** List rows that bear on the question asked, closest first, out of `rowsTotal`. */
   rows?: string[];
   rowsTotal?: number;
+  /** The aircraft's current times, such as "Total Time: 4522.2 HRS". */
+  times?: string[];
 }
 
 export interface FillItem {
@@ -50,6 +52,9 @@ export type Failure = {
     | 'tail-missing'
     | 'other-tails'
     | 'failed'
+    | 'unknown'
+    | 'editing'
+    | 'not-found'
     | 'unknown'
     | 'no-extension';
   tails?: string[];
@@ -96,7 +101,10 @@ export function pageText(page: CmpPage): string {
     .filter((f) => f.value.trim())
     .map((f) => `${f.label}: ${f.options?.find((o) => o.value === f.value)?.label ?? f.value}`);
   const details = (page.details ?? []).map((d) => `${d.label}: ${d.value}`);
-  const form = [page.selection, ...details, ...filled].filter(Boolean).join('\n').slice(0, 10_000);
+  const form = [page.selection, ...(page.times ?? []), ...details, ...filled]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 10_000);
   if (!page.rows?.length) return form;
   const lists = [
     `Rows from lists on the page (${page.rows.length} of ${page.rowsTotal ?? page.rows.length}, closest to the question first):`,
@@ -123,6 +131,39 @@ export function readCmpPage(
   } = {}
 ): Promise<ReadReply> {
   return send<ReadReply>({ type: 'read', forFilling: false, ...options });
+}
+
+export type LookKind = 'search' | 'open';
+
+export interface LookPage {
+  title: string;
+  aircraft: { tail: string; serial: string } | null;
+  times: string[];
+  rows: string[];
+  /** False when nothing on the page changed, so the rows were already showing. */
+  changed: boolean;
+}
+
+/** Search the maintenance software, or open a task to view it, and read what matches. */
+export function lookInCmp(
+  kind: LookKind,
+  term: string
+): Promise<{ ok: true; page: LookPage } | Failure> {
+  return send({ type: 'look', kind, term });
+}
+
+/** Why a lookup gave nothing, told to the AI so it can tell the mechanic. */
+export function explainNoLook(failure: Failure): string {
+  switch (failure.error) {
+    case 'editing':
+      return 'Not looked up: an entry form is open, and moving the page could lose it. Ask the mechanic to save or close it and ask again.';
+    case 'not-found':
+      return 'Not looked up: that number, or a search box, is not on the page now. Ask the mechanic to go to their home page in the software.';
+    case 'unknown':
+      return 'Not looked up: the AeroGap extension in Chrome is out of date. Ask the mechanic to reload it at chrome://extensions, using the round arrow on its card.';
+    default:
+      return `Not looked up. ${explainFailure(failure)}`;
+  }
 }
 
 /** Whether someone is at the computer with the maintenance page in front of them. */
