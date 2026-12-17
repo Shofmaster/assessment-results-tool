@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { logbookKey } from "./lib/dueMatch";
 import { assertInProject } from "./lib/tenantScope";
 
 const entryValidator = v.object({
@@ -127,16 +128,30 @@ export const addBatch = mutation({
   args: {
     projectId: v.id("projects"),
     entries: v.array(entryValidator),
+    /** For imports: leave out entries the aircraft already has. */
+    skipExisting: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const userId = await requireProjectAccess(ctx, args.projectId);
+    const have = new Set<string>();
     for (const aircraftId of new Set(args.entries.map((e) => e.aircraftId))) {
       await assertInProject(ctx, args.projectId, aircraftId, "Aircraft");
+      if (!args.skipExisting) continue;
+      const stored = await ctx.db
+        .query("logbookEntries")
+        .withIndex("by_aircraftId", (q) => q.eq("aircraftId", aircraftId))
+        .collect();
+      for (const entry of stored) have.add(`${aircraftId}|${logbookKey(entry)}`);
     }
     const now = new Date().toISOString();
     const ids: string[] = [];
     for (const entry of args.entries) {
+      if (args.skipExisting) {
+        const key = `${entry.aircraftId}|${logbookKey(entry)}`;
+        if (have.has(key)) continue;
+        have.add(key);
+      }
       const id = await ctx.db.insert("logbookEntries", {
         projectId: args.projectId,
         userId,

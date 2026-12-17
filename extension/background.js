@@ -275,6 +275,21 @@ async function handle(message, sender) {
 
   if (message?.type === 'look') return look(message, inPage, cmpTabId);
 
+  // The due list and times on the page as it stands, to bring AeroGap's records up to date.
+  if (message?.type === 'records') {
+    const { open, seen } = await findAircraft(inPage, message.tails ?? []);
+    const lists = await inPage(findRows, ['', '', false, true]);
+    const tab = await chrome.tabs.get(cmpTabId);
+    return {
+      ok: true,
+      host: tab.url ? new URL(tab.url).host : '',
+      // Without a label, a page showing just one known tail can only be about that one.
+      tail: open?.tail ?? (seen.size === 1 ? [...seen][0] : ''),
+      times: await readTimes(inPage),
+      rows: lists.flatMap((f) => f.result ?? []).slice(0, 1000),
+    };
+  }
+
   if (message?.type === 'fill') {
     const { snapshotId, tail, otherTails, confirmedOtherTails, items } = message;
     const { open, seen } = await findAircraft(inPage, [tail, ...otherTails]);

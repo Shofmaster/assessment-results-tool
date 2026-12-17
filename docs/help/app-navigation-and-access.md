@@ -70,3 +70,21 @@ In the side window, **Fill in my open page** puts the write-up into the open for
 **Finish this squawk** marks it finished in AeroGap only. A squawk that came from Avianis stays open until it is closed there. Tick **Also save as a logbook draft** to add it to the aircraft's staged entries in Logbook. **Reopen** undoes finishing, but leaves that draft in place.
 
 Without an AI key you can still do every step by hand.
+
+## Keeping records current
+
+**Records** shows each aircraft's times, due lists and logbook, where each came from and how old it is. Your own systems keep the official records. AeroGap keeps a dated copy to search, forecast and answer from.
+
+Two ways to update:
+
+- **From a file.** Drop one or more exports on the page, CSV or Excel (`.xlsx`). Check what each file is, its date, and what will change, then save. If the file does not name the aircraft, choose it. When a file is only part of a due list, turn off the option to remove items that are not in it.
+- **From your maintenance software.** Open the aircraft's due list, click the AeroGap button in your browser, and choose **Update AeroGap's records** in the side window. It reads only the rows loaded on the page, so nothing is removed for being absent. The button appears only when the page is for the aircraft you chose and something has changed. It needs version 0.6.0 of the extension or newer.
+
+Good to know:
+
+- Older details never replace newer ones.
+- Amber means a date is more than 7 days old.
+- Importing the same logbook file again adds only entries that are not there yet.
+- A due item with only months or hours left, and no date or aircraft total to work from, is kept but has no date. **Coming due** on Home lists these separately, with what is left.
+- Aircraft linked to Avianis take their times from Avianis.
+- Links to originals are addresses only. Never put a password in one.

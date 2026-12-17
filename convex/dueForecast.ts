@@ -119,13 +119,15 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
         sourceId: String(x._id),
         aircraftId: String(x.aircraftId),
         provider: x.provider,
-        reportAsOfDate: x.reportAsOfDate,
+        reportAsOfDate: x.reportAsOfDate ?? x.createdAt.slice(0, 10),
         title: x.title,
+        itemNumber: x.itemNumber,
         ataChapter: x.ataChapter,
         intervalText: x.intervalText,
         nextDueDate: x.nextDueDate,
         nextDueHours: x.nextDueHours,
         nextDueCycles: x.nextDueCycles,
+        nextDueLandings: x.nextDueLandings,
         remainingText: x.remainingText,
       }));
 

@@ -124,6 +124,11 @@ upload it to AeroGap. No partner API agreement required. This extends the existi
 provider detection for `'camp' | 'veryon' | 'bluetail'` header signatures, column auto-mapping,
 and a preview UX — currently targeting logbook entries.
 
+> **Changed 17 December 2026:** imports now live on the Records page (`/records`,
+> `src/services/recordFiles.ts`), accept Excel, and update items in place through
+> `externalDueItems.save` instead of replacing a provider's whole batch. Due items can
+> also come from the page open in the side window (`src/services/cmp/pageRecords.ts`).
+
 ### 4.1 Parser
 
 10. Extend `csvImporter.ts` with a second mapping target, `DueListColumnMapping`: item/task

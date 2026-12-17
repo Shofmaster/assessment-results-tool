@@ -2663,16 +2663,16 @@ export const api: {
     >;
   };
   externalDueItems: {
-    clearProvider: FunctionReference<
-      "mutation",
-      "public",
-      { projectId: Id<"projects">; provider: string },
-      any
-    >;
     listByProject: FunctionReference<
       "query",
       "public",
       { projectId: Id<"projects"> },
+      any
+    >;
+    removeOld: FunctionReference<
+      "mutation",
+      "public",
+      { aircraftId: Id<"aircraftAssets">; before?: string; provider: string },
       any
     >;
     replaceForProvider: FunctionReference<
@@ -2683,18 +2683,46 @@ export const api: {
           aircraftId: Id<"aircraftAssets">;
           ataChapter?: string;
           intervalText?: string;
+          itemNumber?: string;
           lastDoneCycles?: number;
           lastDoneDate?: string;
           lastDoneHours?: number;
           nextDueCycles?: number;
           nextDueDate?: string;
           nextDueHours?: number;
+          nextDueLandings?: number;
           remainingText?: string;
           title: string;
         }>;
         projectId: Id<"projects">;
         provider: string;
         reportAsOfDate?: string;
+      },
+      any
+    >;
+    save: FunctionReference<
+      "mutation",
+      "public",
+      {
+        asOf: string;
+        complete: boolean;
+        items: Array<{
+          aircraftId: Id<"aircraftAssets">;
+          ataChapter?: string;
+          intervalText?: string;
+          itemNumber?: string;
+          lastDoneCycles?: number;
+          lastDoneDate?: string;
+          lastDoneHours?: number;
+          nextDueCycles?: number;
+          nextDueDate?: string;
+          nextDueHours?: number;
+          nextDueLandings?: number;
+          remainingText?: string;
+          title: string;
+        }>;
+        projectId: Id<"projects">;
+        provider: "camp" | "veryon" | "generic";
       },
       any
     >;
@@ -3058,6 +3086,7 @@ export const api: {
           workPerformed?: string;
         }>;
         projectId: Id<"projects">;
+        skipExisting?: boolean;
       },
       any
     >;
@@ -3694,6 +3723,35 @@ export const api: {
   };
   qualityDashboard: {
     getCommandCenterSummary: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+  };
+  records: {
+    setLinks: FunctionReference<
+      "mutation",
+      "public",
+      {
+        aircraftId: Id<"aircraftAssets">;
+        links: Array<{ name: string; url: string }>;
+      },
+      any
+    >;
+    setTimes: FunctionReference<
+      "mutation",
+      "public",
+      {
+        aircraftId: Id<"aircraftAssets">;
+        asOf: string;
+        cycles?: number;
+        hours?: number;
+        landings?: number;
+      },
+      any
+    >;
+    status: FunctionReference<
       "query",
       "public",
       { projectId: Id<"projects"> },
