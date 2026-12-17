@@ -13,22 +13,23 @@
  * pages have no business asking for camera, mic, geolocation, or notifications
  * inside this window.
  *
- * Electron 40+ exposes `fileSystem` on both the request and check handlers;
- * older shells still benefit from granting whatever permission name arrives.
+ * The check handler may be called with no webContents. The requesting origin
+ * Chromium passes alongside it decides in that case, so AeroGap's own pages are
+ * not refused and every other origin still is.
  *
  * @param {import('electron').Session} ses
  * @param {() => string[]} getAllowedOrigins  e.g. loopback app URL + hosted origin
  */
 function allowAppFileSystemAccess(ses, getAllowedOrigins) {
-  const isAppOrigin = (wc) => {
-    if (!wc || typeof wc.getURL !== 'function') return false;
+  const isAllowedUrl = (url) => {
     try {
-      const origin = new URL(wc.getURL()).origin;
+      const { origin } = new URL(url);
       return getAllowedOrigins().some((o) => o && o === origin);
     } catch {
       return false;
     }
   };
+  const isAppOrigin = (wc) => Boolean(wc) && typeof wc.getURL === 'function' && isAllowedUrl(wc.getURL());
 
   ses.setPermissionRequestHandler((webContents, permission, callback) => {
     const onApp = isAppOrigin(webContents);
@@ -44,11 +45,9 @@ function allowAppFileSystemAccess(ses, getAllowedOrigins) {
     callback(onApp);
   });
 
-  ses.setPermissionCheckHandler((webContents, permission) => {
-    const onApp = isAppOrigin(webContents);
-    if (permission === 'fileSystem') return onApp;
-    return onApp;
-  });
+  ses.setPermissionCheckHandler((webContents, _permission, requestingOrigin) =>
+    webContents ? isAppOrigin(webContents) : isAllowedUrl(requestingOrigin),
+  );
 }
 
 module.exports = { allowAppFileSystemAccess };
