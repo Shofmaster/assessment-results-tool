@@ -6,6 +6,8 @@ const SCAN = 200;
 const ISSUES_SHOWN = 5;
 const STARTED_SHOWN = 5;
 const WAITING_SHOWN = 20;
+/** A day over, so every time zone gets its full 30 days. */
+const PEOPLE_DAYS = 31;
 const SEVERITY = ["critical", "major", "minor", "observation"];
 
 /** What the shop's home screen shows: aircraft with open squawks, and open issues. */
@@ -113,7 +115,35 @@ export const today = query({
         SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity),
     );
 
+    // People whose training or authorization has lapsed, or soon will.
+    const horizon = new Date(Date.now() + PEOPLE_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const assignments = await ctx.db
+      .query("rosterAssignments")
+      .withIndex("by_projectId_dueDate", (q) =>
+        q.eq("projectId", projectId).gte("dueDate", "0").lte("dueDate", horizon),
+      )
+      .take(SCAN);
+    const people = (
+      await Promise.all(
+        assignments.map(async (assignment) => {
+          const [person, requirement] = await Promise.all([
+            ctx.db.get(assignment.personId),
+            ctx.db.get(assignment.requirementTypeId),
+          ]);
+          if (!person || !requirement) return null;
+          if (person.isActive === false || requirement.isActive === false) return null;
+          return {
+            _id: assignment._id,
+            person: person.fullName,
+            requirement: requirement.name,
+            dueDate: assignment.dueDate!.slice(0, 10),
+          };
+        }),
+      )
+    ).filter((row) => row !== null);
+
     return {
+      people,
       aircraft,
       inProgress,
       waiting,

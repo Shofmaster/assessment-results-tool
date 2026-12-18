@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { requireProjectAccess } from "./_helpers";
 
@@ -73,7 +73,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.aircraftTypeId);
-    if (!row) throw new Error("Aircraft type not found");
+    if (!row) throw new ConvexError("Aircraft type not found");
     await requireProjectAccess(ctx, row.projectId);
     const { aircraftTypeId, ...updates } = args;
     const patch: Record<string, unknown> = {};
@@ -108,7 +108,7 @@ export const remove = mutation({
   args: { aircraftTypeId: v.id("aircraftTypes") },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.aircraftTypeId);
-    if (!row) throw new Error("Aircraft type not found");
+    if (!row) throw new ConvexError("Aircraft type not found");
     await requireProjectAccess(ctx, row.projectId);
 
     const assets = await ctx.db

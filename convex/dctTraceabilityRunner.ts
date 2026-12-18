@@ -19,7 +19,7 @@
  * cron (`resumeStalledTraceabilityRuns`) and cooperative cancellation work
  * identically; in batch mode a resume simply re-enters the polling loop.
  */
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { resolveAiKeyInAction } from "./aiCredentials";
@@ -935,7 +935,7 @@ export const startTraceabilityRun = action({
   handler: async (ctx, args): Promise<Id<"dctTraceabilityRuns">> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
-      throw new Error("Not authenticated.");
+      throw new ConvexError("Not authenticated.");
     }
     const userId = identity.subject;
     // Before anything else: the key resolved below is paid for by this project's company.
@@ -950,7 +950,7 @@ export const startTraceabilityRun = action({
     );
 
     if (args.comparisonIds.length === 0) {
-      throw new Error("No comparisons selected.");
+      throw new ConvexError("No comparisons selected.");
     }
 
     await ctx.runMutation(internal.dctCompliance._failStaleTraceabilityRunsForProject, {
@@ -990,7 +990,7 @@ export const startTraceabilityRun = action({
       .filter((d) => d.text.length >= 80)
       .map((d) => ({ ...d, text: d.text.slice(0, 50_000) }));
     if (docsForAi.length === 0) {
-      throw new Error("No document extracted text found — extract manuals first.");
+      throw new ConvexError("No document extracted text found — extract manuals first.");
     }
     const corpus = buildCorpus(docsForAi);
     const batchSize = Math.max(1, args.batchSize ?? DEFAULT_BATCH_SIZE);

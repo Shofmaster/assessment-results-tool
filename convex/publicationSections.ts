@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireCompanyOrDelegatedSupportAccess } from "./_helpers";
 
 const sectionInputValidator = v.object({
@@ -66,7 +66,7 @@ export const replaceAll = mutation({
   },
   handler: async (ctx, args) => {
     const pub = await ctx.db.get(args.publicationId);
-    if (!pub || !(await ctx.db.get(pub.projectId))) throw new Error("Publication not found");
+    if (!pub || !(await ctx.db.get(pub.projectId))) throw new ConvexError("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
 
     const existing = await ctx.db
@@ -108,7 +108,7 @@ export const bulkInsert = mutation({
   },
   handler: async (ctx, args) => {
     const pub = await ctx.db.get(args.publicationId);
-    if (!pub || !(await ctx.db.get(pub.projectId))) throw new Error("Publication not found");
+    if (!pub || !(await ctx.db.get(pub.projectId))) throw new ConvexError("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
     const now = new Date().toISOString();
     for (const sec of args.sections) {

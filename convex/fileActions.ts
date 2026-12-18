@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import {
   requireAuth,
@@ -30,7 +30,7 @@ export const deleteStorage = mutation({
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
     if (await isStorageReferenced(ctx, args.storageId)) {
-      throw new Error("Not authorized: storage blob is still referenced");
+      throw new ConvexError("Not authorized: storage blob is still referenced");
     }
 
     await ctx.storage.delete(args.storageId);

@@ -5,7 +5,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { withLiveProject } from "./lib/tenantScope";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectOwner, requireProjectAccess } from "./_helpers";
@@ -541,7 +541,7 @@ export const ingestFromParsedLibrary = mutation({
     const userId = await requireProjectOwner(ctx, projectId);
     const project = await ctx.db.get(projectId);
     if (!project?.companyId) {
-      throw new Error("Project has no company; cannot ingest DCT library.");
+      throw new ConvexError("Project has no company; cannot ingest DCT library.");
     }
     const companyId = project.companyId;
     const now = new Date().toISOString();
@@ -1319,7 +1319,7 @@ export const updateComparison = mutation({
   handler: async (ctx, args) => {
     const userId = await requireProjectOwner(ctx, args.projectId);
     const row = await ctx.db.get(args.comparisonId);
-    if (!row || row.projectId !== args.projectId) throw new Error("Not found");
+    if (!row || row.projectId !== args.projectId) throw new ConvexError("Not found");
     await ctx.db.patch(args.comparisonId, {
       status: args.status,
       underReviewDocumentId: args.underReviewDocumentId,
@@ -1634,13 +1634,13 @@ export const resumeTraceabilityRun = mutation({
   args: { runId: v.id("dctTraceabilityRuns") },
   handler: async (ctx, { runId }) => {
     const run = await ctx.db.get(runId);
-    if (!run) throw new Error("Traceability run not found.");
+    if (!run) throw new ConvexError("Traceability run not found.");
     await requireProjectOwner(ctx, run.projectId);
     if (run.status === "completed" || run.status === "cancelled") {
       return;
     }
     if (run.cancelRequested) {
-      throw new Error("Run was cancelled — start a new traceability run.");
+      throw new ConvexError("Run was cancelled — start a new traceability run.");
     }
     if (run.processed >= run.total) {
       await ctx.db.patch(runId, {
@@ -1664,7 +1664,7 @@ export const cancelTraceabilityRun = mutation({
   args: { runId: v.id("dctTraceabilityRuns") },
   handler: async (ctx, { runId }) => {
     const run = await ctx.db.get(runId);
-    if (!run) throw new Error("Traceability run not found.");
+    if (!run) throw new ConvexError("Traceability run not found.");
     await requireProjectOwner(ctx, run.projectId);
     if (
       run.status === "completed" ||

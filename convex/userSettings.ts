@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAdmin, requireAuth, optionalAuth } from "./_helpers";
 import { maskAvianisSecrets } from "./lib/maskSecrets";
 
@@ -96,11 +96,8 @@ export const upsert = mutation({
     const updates: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(args)) {
       if (val === undefined) continue;
-      if ((key === "activeProjectId" || key === "activeCompanyId") && val === null) {
-        updates[key] = undefined;
-      } else {
-        updates[key] = val;
-      }
+      // Null or an emptied box clears the setting.
+      updates[key] = val === null || val === "" ? undefined : val;
     }
 
     if (existing) {
@@ -117,7 +114,7 @@ export const upsert = mutation({
       selfReviewMode: "off",
       selfReviewMaxIterations: 2,
       forceCompanyContextDefault: false,
-      ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)),
+      ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined && value !== "")),
       activeProjectId: activeProjectId ?? undefined,
       activeCompanyId: activeCompanyId ?? undefined,
       userId,
@@ -133,7 +130,7 @@ export const updateEnabledAgents = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const targetUser = await ctx.db.get(args.targetUserId);
-    if (!targetUser) throw new Error("Target user not found");
+    if (!targetUser) throw new ConvexError("Target user not found");
 
     const existing = await ctx.db
       .query("userSettings")
@@ -166,7 +163,7 @@ export const updateEnabledFrameworks = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const targetUser = await ctx.db.get(args.targetUserId);
-    if (!targetUser) throw new Error("Target user not found");
+    if (!targetUser) throw new ConvexError("Target user not found");
 
     const existing = await ctx.db
       .query("userSettings")
@@ -199,7 +196,7 @@ export const updateEnabledFeatures = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const targetUser = await ctx.db.get(args.targetUserId);
-    if (!targetUser) throw new Error("Target user not found");
+    if (!targetUser) throw new ConvexError("Target user not found");
 
     const existing = await ctx.db
       .query("userSettings")
@@ -238,7 +235,7 @@ export const setLogbookEntitlement = mutation({
     await requireAdmin(ctx);
     const targetUser = await ctx.db.get(args.targetUserId);
     if (!targetUser) {
-      throw new Error("Target user not found");
+      throw new ConvexError("Target user not found");
     }
 
     const existing = await ctx.db

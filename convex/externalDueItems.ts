@@ -1,5 +1,5 @@
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { v, type Infer } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
 import { matchDue } from "./lib/dueMatch";
@@ -34,7 +34,7 @@ type Args = {
 async function saveItems(ctx: MutationCtx, { projectId, provider, asOf, complete, items }: Args) {
   const userId = await requireProjectAccess(ctx, projectId);
   if (items.length > MAX_ITEMS_PER_IMPORT) {
-    throw new Error(`Import too large: ${items.length} rows (max ${MAX_ITEMS_PER_IMPORT}).`);
+    throw new ConvexError(`Import too large: ${items.length} rows (max ${MAX_ITEMS_PER_IMPORT}).`);
   }
   const createdAt = new Date().toISOString();
   const importBatchId = `${provider}_${Date.now().toString(36)}`;
@@ -115,7 +115,7 @@ export const save = mutation({
     items: v.array(itemValidator),
   },
   handler: async (ctx, args) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.asOf)) throw new Error("Give the date of the due list.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.asOf)) throw new ConvexError("Give the date of the due list.");
     return await saveItems(ctx, args);
   },
 });
@@ -155,7 +155,7 @@ export const removeOld = mutation({
   },
   handler: async (ctx, { aircraftId, provider, before }) => {
     const aircraft = await ctx.db.get(aircraftId);
-    if (!aircraft) throw new Error("Aircraft not found");
+    if (!aircraft) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, aircraft.projectId);
     const rows = await ctx.db
       .query("externalDueItems")

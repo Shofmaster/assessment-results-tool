@@ -31,7 +31,7 @@
  * it they would let any user create companies.
  */
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isSelfHostedDeployment, requireAuth, requireCompanyMembership } from "./_helpers";
@@ -140,13 +140,13 @@ export const exportProject = query({
   handler: async (ctx, args) => {
     const userId = await requireAuth(ctx);
     const project = await ctx.db.get(args.projectId);
-    if (!project) throw new Error("Project not found");
+    if (!project) throw new ConvexError("Project not found");
     if (project.companyId) {
       await requireCompanyMembership(ctx, project.companyId);
     } else if (project.userId !== userId) {
       const user = await currentUser(ctx, userId);
       if (user?.role !== "admin" && user?.role !== "aerogap_employee") {
-        throw new Error("Not authorized: not the project owner");
+        throw new ConvexError("Not authorized: not the project owner");
       }
     }
     return await buildProjectBundle(ctx, args.projectId);
@@ -183,7 +183,7 @@ export const status = query({
 
 function requireSelfHosted(): void {
   if (!isSelfHostedDeployment()) {
-    throw new Error("The mirror can only be applied on a self-hosted install.");
+    throw new ConvexError("The mirror can only be applied on a self-hosted install.");
   }
 }
 
@@ -255,7 +255,7 @@ export const applyCompany = mutation({
     assertOrgBundleVersion(bundle.version);
     const bundleCompany = bundle.company as { name?: string; slug?: string } | undefined;
     const name = bundleCompany?.name?.trim();
-    if (!name) throw new Error("The bundle is missing a company name.");
+    if (!name) throw new ConvexError("The bundle is missing a company name.");
 
     const now = new Date().toISOString();
     const existing = await findMirroredCompany(ctx, args.origin, args.originId);
@@ -347,7 +347,7 @@ export const applyProject = mutation({
     let companyId: Id<"companies"> | undefined;
     if (args.companyOriginId) {
       const company = await findMirroredCompany(ctx, args.origin, args.companyOriginId);
-      if (!company) throw new Error("The project's company has not been mirrored yet.");
+      if (!company) throw new ConvexError("The project's company has not been mirrored yet.");
       await requireCompanyMembership(ctx, company._id);
       companyId = company._id;
     }

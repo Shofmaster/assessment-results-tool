@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireAuth, requireCompanyRole } from "../_helpers";
@@ -11,7 +12,7 @@ export async function requireBillingOwnerManageAccess(
   const userId = await requireAuth(ctx);
   if (ownerType === "user") {
     if (ownerId !== userId) {
-      throw new Error("Not authorized: can only manage your own billing.");
+      throw new ConvexError("Not authorized: can only manage your own billing.");
     }
     return userId;
   }

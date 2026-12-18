@@ -586,7 +586,7 @@ function ManualCard({
       await updateRevision({
         revisionId: revisionId as any,
         revisionNumber: changes.revisionNumber || undefined,
-        revisionTitle: changes.revisionTitle || undefined,
+        revisionTitle: changes.revisionTitle,
         sourceDocumentId: changes.sourceDocumentId === null ? null : changes.sourceDocumentId || undefined,
       } as any);
       toast.success('Revision updated');

@@ -1,5 +1,5 @@
 import { query, mutation, type QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
 import { inspectionTitle, recurringWork } from "./lib/recurringWork";
@@ -171,7 +171,7 @@ export const setEstimatedDailyRates = mutation({
   },
   handler: async (ctx, args) => {
     const aircraft = await ctx.db.get(args.aircraftId);
-    if (!aircraft) throw new Error("Aircraft not found");
+    if (!aircraft) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, aircraft.projectId);
     const normalize = (value: number | null | undefined): number | undefined => {
       if (value === null) return undefined; // null clears the override

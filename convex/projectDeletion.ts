@@ -13,7 +13,7 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAuth, requireCompanyRole, requireOwnerOrAerogapPrivileged, requireProjectOwner } from "./_helpers";
 import { peopleForSubjects } from "./lib/resolvePersonLabel";
@@ -252,13 +252,13 @@ export const restore = mutation({
   handler: async (ctx, args): Promise<Id<"projects">> => {
     const userId = await requireAuth(ctx);
     const deletion = await ctx.db.get(args.deletionId);
-    if (!deletion) throw new Error("Deleted project not found");
+    if (!deletion) throw new ConvexError("Deleted project not found");
     if (deletion.project.companyId) {
       await requireCompanyRole(ctx, deletion.project.companyId, ["company_admin", "company_manager"]);
     } else {
       await requireOwnerOrAerogapPrivileged(ctx, userId, deletion.project);
     }
-    if (deletion.status !== "held") throw new Error("This project can no longer be restored");
+    if (deletion.status !== "held") throw new ConvexError("This project can no longer be restored");
 
     const restoredProjectId = await ctx.db.insert("projects", deletion.project);
     await ctx.db.patch(deletion._id, { status: "restoring", restoredProjectId, updatedAt: Date.now() });

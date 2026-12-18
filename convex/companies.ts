@@ -1,5 +1,5 @@
 import { internalQuery, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   checkIsAerogapPrivileged,
   requireAdmin,
@@ -238,7 +238,7 @@ export const removeMember = mutation({
     await requireCompanyRole(ctx, args.companyId, ["company_admin"]);
     const membership = await ctx.db.get(args.membershipId);
     if (!membership || membership.companyId !== args.companyId) {
-      throw new Error("Membership not found for company");
+      throw new ConvexError("Membership not found for company");
     }
     await ctx.db.delete(args.membershipId);
   },
@@ -268,7 +268,7 @@ export const assignSupportUser = mutation({
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.supportUserId))
       .first();
     if (!supportUser || (supportUser.role !== "aerogap_employee" && supportUser.role !== "admin")) {
-      throw new Error("Support user must be an AeroGap employee or admin");
+      throw new ConvexError("Support user must be an AeroGap employee or admin");
     }
 
     const existing = await ctx.db
@@ -308,7 +308,7 @@ export const removeSupportAssignment = mutation({
     await requireCompanyRole(ctx, args.companyId, ["company_admin"]);
     const assignment = await ctx.db.get(args.assignmentId);
     if (!assignment || assignment.companyId !== args.companyId) {
-      throw new Error("Support assignment not found");
+      throw new ConvexError("Support assignment not found");
     }
     await ctx.db.delete(args.assignmentId);
   },

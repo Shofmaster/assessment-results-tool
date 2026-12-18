@@ -33,6 +33,7 @@ export default function NeedsAttention({ projectId }: { projectId: string }) {
           : [],
         waiting: day?.waiting as AttentionSources['waiting'],
         toClose: day?.toClose as AttentionSources['toClose'],
+        people: day?.people,
       }),
     [avianis, records, due, day]
   );

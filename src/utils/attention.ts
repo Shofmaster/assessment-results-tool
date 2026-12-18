@@ -1,5 +1,5 @@
 import { dueListProviderLabel, type DueListProvider } from '../services/dueListImporter';
-import { MONTH_DAY_YEAR, showDate } from './dates';
+import { addDaysIso, MONTH_DAY_YEAR, showDate } from './dates';
 import { formatDateOnly } from './dueForecast';
 import { ageText, isOld } from './recordAge';
 import type { TimesMismatch } from './trackerTimes';
@@ -27,11 +27,14 @@ export interface AttentionSources {
   mismatches?: TimesMismatch[];
   waiting?: Array<{ _id: string; tailNumber: string; on: string; expected: string }>;
   toClose?: Array<{ _id: string; tailNumber: string; description: string; status: string }>;
+  /** Training and authorizations on the roster. */
+  people?: Array<{ _id: string; person: string; requirement: string; dueDate: string }>;
 }
 
 /** Automatic sync runs every 6 hours, so two missed runs mean it has stopped. */
 const SYNC_LATE_MS = 13 * 60 * 60 * 1000;
 const NAMED = 3;
+const PEOPLE_SOON_DAYS = 30;
 
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text);
 
@@ -64,6 +67,31 @@ export function attentionList(from: AttentionSources, now = new Date()): Attenti
   }
 
   const today = formatDateOnly(now);
+  const people = (from.people ?? []).filter((p) => p.dueDate <= addDaysIso(today, PEOPLE_SOON_DAYS));
+  for (const lapsed of [true, false]) {
+    const rows = people.filter((p) => p.dueDate < today === lapsed);
+    if (rows.length > NAMED) {
+      const count = new Set(rows.map((p) => p.person)).size;
+      list.push({
+        key: `people-${lapsed}`,
+        text: `${rows.length} training or authorization items for ${count} ${count === 1 ? 'person' : 'people'} ${
+          lapsed ? 'are past due' : `are due in the next ${PEOPLE_SOON_DAYS} days`
+        }.`,
+        action: 'Open roster',
+        to: '/roster',
+      });
+      continue;
+    }
+    for (const p of rows) {
+      const when = p.dueDate === today ? 'today' : showDate(p.dueDate, MONTH_DAY_YEAR);
+      list.push({
+        key: `person-${p._id}`,
+        text: `${p.person}: ${short(p.requirement)} ${lapsed ? 'was' : 'is'} due ${when}.`,
+        action: 'Open roster',
+        to: '/roster',
+      });
+    }
+  }
   for (const s of from.waiting ?? []) {
     if (!s.expected || s.expected > today) continue;
     const day = s.expected === today ? 'today' : showDate(s.expected, MONTH_DAY_YEAR);

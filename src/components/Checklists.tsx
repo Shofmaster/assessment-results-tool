@@ -245,8 +245,8 @@ export default function Checklists() {
       contactEmail: profile.contactEmail ?? "",
       contactPhone: profile.contactPhone ?? "",
       repairStationType: profile.repairStationType ?? "",
-      facilitySquareFootage: profile.facilitySquareFootage != null ? String(profile.facilitySquareFootage) : "",
-      employeeCount: profile.employeeCount != null ? String(profile.employeeCount) : "",
+      facilitySquareFootage: profile.facilitySquareFootage ? String(profile.facilitySquareFootage) : "",
+      employeeCount: profile.employeeCount ? String(profile.employeeCount) : "",
       operationsScope: profile.operationsScope ?? "",
       smsMaturity: profile.smsMaturity ?? "",
     });
@@ -537,7 +537,7 @@ export default function Checklists() {
     try {
       await updateChecklistItem({
         checklistItemId: itemId as any,
-        notes: notesDraft[itemId] || undefined,
+        notes: notesDraft[itemId] ?? "",
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update checklist notes");
@@ -1135,9 +1135,9 @@ export default function Checklists() {
                       {[profile.contactName, profile.contactEmail].filter(Boolean).join(" · ") || "—"}
                     </p>
                   )}
-                  {(profile.repairStationType || profile.employeeCount != null) && (
+                  {Boolean(profile.repairStationType || profile.employeeCount) && (
                     <p className="text-white/70 text-xs">
-                      {[profile.repairStationType, profile.employeeCount != null ? `${profile.employeeCount} employees` : ""]
+                      {[profile.repairStationType, profile.employeeCount ? `${profile.employeeCount} employees` : ""]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -1176,11 +1176,15 @@ export default function Checklists() {
                 onChange={(e) => setLegacyProfileForm((s) => ({ ...s, repairStationType: e.target.value }))}
               />
               <Input
+                type="number"
+                min={0}
                 placeholder="Facility Sq Ft"
                 value={legacyProfileForm.facilitySquareFootage}
                 onChange={(e) => setLegacyProfileForm((s) => ({ ...s, facilitySquareFootage: e.target.value }))}
               />
               <Input
+                type="number"
+                min={0}
                 placeholder="Employee Count"
                 value={legacyProfileForm.employeeCount}
                 onChange={(e) => setLegacyProfileForm((s) => ({ ...s, employeeCount: e.target.value }))}

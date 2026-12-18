@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { withLiveProject } from "./lib/tenantScope";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -7,7 +7,7 @@ import { requireCompanyOrDelegatedSupportAccess } from "./_helpers";
 
 async function getFolderOrThrow(ctx: { db: any }, folderId: Id<"libraryFolders">) {
   const folder = await ctx.db.get(folderId);
-  if (!folder) throw new Error("Folder not found");
+  if (!folder) throw new ConvexError("Folder not found");
   return folder as Doc<"libraryFolders">;
 }
 
@@ -31,7 +31,7 @@ async function assertUniqueSiblingName(
     if (ignoreFolderId && row._id === ignoreFolderId) return false;
     return row.parentFolderId === parentFolderId && normalizeFolderName(row.name) === normalized;
   });
-  if (conflict) throw new Error("A folder with this name already exists in this location");
+  if (conflict) throw new ConvexError("A folder with this name already exists in this location");
 }
 
 async function assertFolderInCompany(
@@ -42,7 +42,7 @@ async function assertFolderInCompany(
   if (!folderId) return;
   const folder = await ctx.db.get(folderId);
   if (!folder || folder.companyId !== companyId) {
-    throw new Error("Folder does not belong to this company");
+    throw new ConvexError("Folder does not belong to this company");
   }
 }
 
@@ -101,7 +101,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const userId = await requireCompanyOrDelegatedSupportAccess(ctx, args.companyId);
     const trimmed = args.name.trim();
-    if (!trimmed) throw new Error("Folder name is required");
+    if (!trimmed) throw new ConvexError("Folder name is required");
     await assertFolderInCompany(ctx, args.parentFolderId, args.companyId);
     await assertUniqueSiblingName(ctx, args.companyId, args.parentFolderId, trimmed);
     const now = new Date().toISOString();
@@ -125,7 +125,7 @@ export const rename = mutation({
     const folder = await getFolderOrThrow(ctx, args.folderId);
     await requireCompanyOrDelegatedSupportAccess(ctx, folder.companyId);
     const trimmed = args.name.trim();
-    if (!trimmed) throw new Error("Folder name is required");
+    if (!trimmed) throw new ConvexError("Folder name is required");
     await assertUniqueSiblingName(ctx, folder.companyId, folder.parentFolderId, trimmed, folder._id);
     await ctx.db.patch(folder._id, { name: trimmed, updatedAt: new Date().toISOString() });
     return folder._id;
@@ -140,12 +140,12 @@ export const move = mutation({
   handler: async (ctx, args) => {
     const folder = await getFolderOrThrow(ctx, args.folderId);
     await requireCompanyOrDelegatedSupportAccess(ctx, folder.companyId);
-    if (args.newParentFolderId === folder._id) throw new Error("Folder cannot be moved into itself");
+    if (args.newParentFolderId === folder._id) throw new ConvexError("Folder cannot be moved into itself");
     await assertFolderInCompany(ctx, args.newParentFolderId, folder.companyId);
     if (args.newParentFolderId) {
       let cursor: Id<"libraryFolders"> | undefined = args.newParentFolderId;
       while (cursor) {
-        if (cursor === folder._id) throw new Error("Folder cannot be moved into its descendant");
+        if (cursor === folder._id) throw new ConvexError("Folder cannot be moved into its descendant");
         const current: Doc<"libraryFolders"> | null = await ctx.db.get(cursor);
         cursor = current?.parentFolderId;
       }

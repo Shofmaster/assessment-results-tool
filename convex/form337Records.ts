@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { clearable } from "./lib/clearable";
 import { requireProjectAccess } from "./_helpers";
 import { assertInProject } from "./lib/tenantScope";
 
@@ -57,7 +58,7 @@ export const add = mutation({
 export const update = mutation({
   args: {
     recordId: v.id("form337Records"),
-    aircraftId: v.optional(v.id("aircraftAssets")),
+    aircraftId: clearable(v.id("aircraftAssets")),
     title: v.optional(v.string()),
     status: v.optional(v.union(v.literal("draft"), v.literal("ready_for_review"))),
     formData: v.optional(v.any()),
@@ -67,14 +68,14 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const record = await ctx.db.get(args.recordId);
-    if (!record) throw new Error("Form 337 record not found");
+    if (!record) throw new ConvexError("Form 337 record not found");
     await requireProjectAccess(ctx, record.projectId);
     if (args.aircraftId !== record.aircraftId) {
       await assertInProject(ctx, record.projectId, args.aircraftId, "Aircraft");
     }
 
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
-    if (args.aircraftId !== undefined) patch.aircraftId = args.aircraftId;
+    if (args.aircraftId !== undefined) patch.aircraftId = args.aircraftId ?? undefined;
     if (args.title !== undefined) patch.title = args.title;
     if (args.status !== undefined) patch.status = args.status;
     if (args.formData !== undefined) patch.formData = args.formData;
@@ -90,7 +91,7 @@ export const remove = mutation({
   args: { recordId: v.id("form337Records") },
   handler: async (ctx, args) => {
     const record = await ctx.db.get(args.recordId);
-    if (!record) throw new Error("Form 337 record not found");
+    if (!record) throw new ConvexError("Form 337 record not found");
     await requireProjectAccess(ctx, record.projectId);
     await ctx.db.delete(args.recordId);
   },

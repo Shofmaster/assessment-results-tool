@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { withLiveProject } from "./lib/tenantScope";
 import type { Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess } from "./_helpers";
@@ -94,7 +94,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const userId = await requireCompanyOrDelegatedSupportAccess(ctx, args.companyId);
     const trimmedName = args.name.trim();
-    if (!trimmedName) throw new Error("Group name is required");
+    if (!trimmedName) throw new ConvexError("Group name is required");
     const now = new Date().toISOString();
     return await ctx.db.insert("manualGroups", {
       companyId: args.companyId,
@@ -123,19 +123,19 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.groupId);
-    if (!row) throw new Error("Manual group not found");
+    if (!row) throw new ConvexError("Manual group not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, row.companyId);
     const patch: Record<string, unknown> = {};
     if (args.name !== undefined) {
       const trimmed = args.name.trim();
-      if (!trimmed) throw new Error("Group name cannot be empty");
+      if (!trimmed) throw new ConvexError("Group name cannot be empty");
       patch.name = trimmed;
     }
     if (args.publicationType !== undefined) patch.publicationType = args.publicationType;
-    if (args.manufacturer !== undefined) patch.manufacturer = args.manufacturer;
-    if (args.makeModel !== undefined) patch.makeModel = args.makeModel;
-    if (args.revisionNumber !== undefined) patch.revisionNumber = args.revisionNumber;
-    if (args.notes !== undefined) patch.notes = args.notes;
+    if (args.manufacturer !== undefined) patch.manufacturer = args.manufacturer.trim() || undefined;
+    if (args.makeModel !== undefined) patch.makeModel = args.makeModel.trim() || undefined;
+    if (args.revisionNumber !== undefined) patch.revisionNumber = args.revisionNumber.trim() || undefined;
+    if (args.notes !== undefined) patch.notes = args.notes.trim() || undefined;
     if (Object.keys(patch).length === 0) return args.groupId;
     patch.updatedAt = new Date().toISOString();
     await ctx.db.patch(args.groupId, patch);
@@ -175,7 +175,7 @@ export const assignPublications = mutation({
     let targetCompanyId: Id<"companies"> | null = null;
     if (args.groupId) {
       const group = await ctx.db.get(args.groupId);
-      if (!group) throw new Error("Manual group not found");
+      if (!group) throw new ConvexError("Manual group not found");
       await requireCompanyOrDelegatedSupportAccess(ctx, group.companyId);
       targetCompanyId = group.companyId;
     }
@@ -187,7 +187,7 @@ export const assignPublications = mutation({
       if (!pub) continue;
       // If we already validated against a group's company, the publication must match it.
       if (targetCompanyId && pub.companyId !== targetCompanyId) {
-        throw new Error("Publication does not belong to this group's company");
+        throw new ConvexError("Publication does not belong to this group's company");
       }
       // Otherwise (un-group case) we still need access to the publication's company.
       if (!targetCompanyId) {

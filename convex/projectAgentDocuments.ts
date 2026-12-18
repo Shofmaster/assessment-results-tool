@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
 import { assertStorageUsableByTenant } from "./lib/tenantScope";
 
@@ -69,7 +69,7 @@ export const updateRegion = mutation({
   },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectOwner(ctx, doc.projectId);
     await ctx.db.patch(args.documentId, { region: args.region });
   },
@@ -79,7 +79,7 @@ export const remove = mutation({
   args: { documentId: v.id("projectAgentDocuments") },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectOwner(ctx, doc.projectId);
     if (doc.storageId) {
       await ctx.storage.delete(doc.storageId);

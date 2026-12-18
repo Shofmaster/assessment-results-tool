@@ -77,9 +77,7 @@ export default function AircraftIdentityEditor({
         model: form.model.trim(),
         serial: form.serial.trim(),
         operator: form.operator.trim(),
-        // The mutation drops `undefined` keys, so clearing the year needs a 0-free
-        // sentinel; omit it entirely when blank rather than writing NaN.
-        ...(form.year.trim() ? { year: Number(form.year) } : {}),
+        year: form.year.trim() ? Number(form.year) : null,
         aircraftTypeId: (form.aircraftTypeId ? form.aircraftTypeId : null) as never,
       });
     });

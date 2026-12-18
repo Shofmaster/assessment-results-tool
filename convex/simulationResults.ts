@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
 
 const LIST_PAGE_SIZE = 100;
@@ -156,7 +156,7 @@ export const remove = mutation({
   args: { simulationId: v.id("simulationResults") },
   handler: async (ctx, args) => {
     const sim = await ctx.db.get(args.simulationId);
-    if (!sim) throw new Error("Simulation not found");
+    if (!sim) throw new ConvexError("Simulation not found");
     await requireProjectOwner(ctx, sim.projectId);
     await ctx.db.delete(args.simulationId);
     await ctx.db.patch(sim.projectId, { updatedAt: new Date().toISOString() });

@@ -6,7 +6,7 @@
  * are shared with the hosted → desktop mirror (mirror.ts).
  */
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAuth, requireCompanyRole } from "./_helpers";
 import { assertOrgBundleVersion } from "./lib/orgBundle";
 import { buildOrgBundle, insertOrgBundleContents } from "./lib/orgBundleOps";
@@ -44,7 +44,7 @@ export const importOrgBundle = mutation({
 
     const bundleCompany = bundle.company as { name?: string; slug?: string } | undefined;
     if (!bundleCompany?.name?.trim()) {
-      throw new Error("The bundle is missing a company name.");
+      throw new ConvexError("The bundle is missing a company name.");
     }
 
     const userId = await requireAuth(ctx);

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { getConvexErrorMessage } from '../utils/convexError';
 
 type Deleted = {
   deletionId: Id<'projectDeletions'>;
@@ -32,7 +33,7 @@ export function DeletedProjects({ companyId, isDarkMode }: { companyId?: string;
       await restore({ deletionId: row.deletionId });
       toast.success(`"${row.name}" is back. A large project can take a few minutes to fill in.`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Could not restore the project');
+      toast.error(getConvexErrorMessage(err));
     } finally {
       setBusyId(null);
     }

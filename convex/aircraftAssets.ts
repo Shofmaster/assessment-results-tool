@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { clearable, editPatch } from "./lib/clearable";
 import type { Id } from "./_generated/dataModel";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 
@@ -11,7 +12,7 @@ async function assertAircraftTypeInProject(
   if (!aircraftTypeId) return;
   const typeRow = await ctx.db.get(aircraftTypeId);
   if (!typeRow || typeRow.projectId !== projectId) {
-    throw new Error("Aircraft type must belong to the same project");
+    throw new ConvexError("Aircraft type must belong to the same project");
   }
 }
 
@@ -111,31 +112,24 @@ export const update = mutation({
     model: v.optional(v.string()),
     serial: v.optional(v.string()),
     operator: v.optional(v.string()),
-    year: v.optional(v.number()),
-    baselineTotalTime: v.optional(v.number()),
-    baselineTotalCycles: v.optional(v.number()),
-    baselineTotalLandings: v.optional(v.number()),
-    baselineAsOfDate: v.optional(v.string()),
+    year: clearable(v.number()),
+    baselineTotalTime: clearable(v.number()),
+    baselineTotalCycles: clearable(v.number()),
+    baselineTotalLandings: clearable(v.number()),
+    baselineAsOfDate: clearable(v.string()),
     notes: v.optional(v.string()),
     status: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const asset = await ctx.db.get(args.aircraftId);
-    if (!asset) throw new Error("Aircraft not found");
+    if (!asset) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, asset.projectId);
     const { aircraftId, ...updates } = args;
-    if (updates.aircraftTypeId !== undefined) {
-      if (updates.aircraftTypeId === null) {
-        updates.aircraftTypeId = undefined;
-      } else {
-        await assertAircraftTypeInProject(ctx, updates.aircraftTypeId, asset.projectId);
-      }
+    if (updates.aircraftTypeId) {
+      await assertAircraftTypeInProject(ctx, updates.aircraftTypeId, asset.projectId);
     }
-    const patch: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(updates)) {
-      if (val !== undefined) patch[key] = val;
-    }
+    const patch = editPatch(updates);
     if (Object.keys(patch).length === 0) return aircraftId;
     const now = new Date().toISOString();
     patch.updatedAt = now;
@@ -150,7 +144,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const asset = await ctx.db.get(args.aircraftId);
-    if (!asset) throw new Error("Aircraft not found");
+    if (!asset) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, asset.projectId);
     await ctx.db.delete(args.aircraftId);
     await ctx.db.patch(asset.projectId, { updatedAt: new Date().toISOString() });

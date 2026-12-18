@@ -39,8 +39,8 @@ export default function GeneralOrganizationCard({ companyId, profile }: Props) {
       contactPhone: p.contactPhone ?? "",
       repairStationType: p.repairStationType ?? "",
       facilitySquareFootage:
-        p.facilitySquareFootage != null ? String(p.facilitySquareFootage) : "",
-      employeeCount: p.employeeCount != null ? String(p.employeeCount) : "",
+        p.facilitySquareFootage ? String(p.facilitySquareFootage) : "",
+      employeeCount: p.employeeCount ? String(p.employeeCount) : "",
       operationsScope: p.operationsScope ?? "",
       smsMaturity: p.smsMaturity ?? "",
       hasSms: typeof p.hasSms === "boolean" ? p.hasSms : undefined,
@@ -144,12 +144,16 @@ export default function GeneralOrganizationCard({ companyId, profile }: Props) {
         />
         <input
           className={inputCls}
+          type="number"
+          min={0}
           placeholder="Facility sq ft"
           value={form.facilitySquareFootage}
           onChange={(e) => setForm((s) => ({ ...s, facilitySquareFootage: e.target.value }))}
         />
         <input
           className={inputCls}
+          type="number"
+          min={0}
           placeholder="Employee count"
           value={form.employeeCount}
           onChange={(e) => setForm((s) => ({ ...s, employeeCount: e.target.value }))}

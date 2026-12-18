@@ -111,7 +111,7 @@ export default function AddAircraftModal({
         model: form.model || undefined,
         serial: form.serial || undefined,
         operator: form.operator || undefined,
-        year: form.year ? Number(form.year) : undefined,
+        year: Number(form.year) || undefined,
       });
       toast.success(`Aircraft ${form.tailNumber} added`);
       onCreated(String(id));

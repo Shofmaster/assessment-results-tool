@@ -173,8 +173,8 @@ export function IntegrationsSection({
   const handleGoogleSave = () =>
     void googleSave.run(() =>
       upsertSettings({
-        googleClientId: gClientId.trim() || undefined,
-        googleApiKey: gApiKey.trim() || undefined,
+        googleClientId: gClientId.trim(),
+        googleApiKey: gApiKey.trim(),
       }),
     );
 
@@ -182,13 +182,13 @@ export function IntegrationsSection({
     void avianisSave.run(() =>
       upsertSettings({
         avianisAuthMethod: avAuthMethod,
-        avianisBaseUrl: avBaseUrl.trim() || undefined,
-        avianisTenantId: avTenantId.trim() || undefined,
+        avianisBaseUrl: avBaseUrl.trim(),
+        avianisTenantId: avTenantId.trim(),
         avianisApiKey: avAuthMethod === 'api_key' ? avApiKey.trim() || undefined : undefined,
-        avianisClientId: avAuthMethod === 'oauth2' ? avClientId.trim() || undefined : undefined,
+        avianisClientId: avAuthMethod === 'oauth2' ? avClientId.trim() : undefined,
         avianisClientSecret:
           avAuthMethod === 'oauth2' ? avClientSecret.trim() || undefined : undefined,
-        avianisUsername: avAuthMethod === 'password' ? avUsername.trim() || undefined : undefined,
+        avianisUsername: avAuthMethod === 'password' ? avUsername.trim() : undefined,
         avianisPassword: avAuthMethod === 'password' ? avPassword || undefined : undefined,
       }),
     );

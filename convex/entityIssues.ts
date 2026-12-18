@@ -1,6 +1,7 @@
 import { internal } from "./_generated/api";
 import { query, mutation, internalQuery } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { clearable, editPatch } from "./lib/clearable";
 import { withLiveProject } from "./lib/tenantScope";
 import { requireLogbookEnabled, requireProjectOwner, requireProjectAccess } from "./_helpers";
 
@@ -148,44 +149,35 @@ export const update = mutation({
     location: v.optional(v.string()),
     // CAR lifecycle fields
     status: v.optional(statusValidator),
-    owner: v.optional(v.string()),
-    dueDate: v.optional(v.string()),
-    rootCauseCategory: v.optional(rootCauseCategoryValidator),
-    rootCause: v.optional(v.string()),
-    correctiveAction: v.optional(v.string()),
-    preventiveAction: v.optional(v.string()),
-    evidenceOfClosure: v.optional(v.string()),
+    owner: clearable(v.string()),
+    dueDate: clearable(v.string()),
+    rootCauseCategory: clearable(rootCauseCategoryValidator),
+    rootCause: clearable(v.string()),
+    correctiveAction: clearable(v.string()),
+    preventiveAction: clearable(v.string()),
+    evidenceOfClosure: clearable(v.string()),
     closedAt: v.optional(v.string()),
-    verifiedBy: v.optional(v.string()),
-    aiRootCauseAnalysis: v.optional(v.string()),
+    verifiedBy: clearable(v.string()),
+    aiRootCauseAnalysis: clearable(v.string()),
     externalId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const issue = await ctx.db.get(args.issueId);
-    if (!issue) throw new Error("Entity issue not found");
+    if (!issue) throw new ConvexError("Entity issue not found");
     await requireProjectOwner(ctx, issue.projectId);
     const prevStatus = issue.status;
     const { issueId, ...updates } = args;
-    const patch: Record<string, unknown> = {};
-    const fields: (keyof typeof updates)[] = [
-      "severity", "title", "description", "regulationRef", "location",
-      "status", "owner", "dueDate", "rootCauseCategory", "rootCause",
-      "correctiveAction", "preventiveAction", "evidenceOfClosure",
-      "closedAt", "verifiedBy", "aiRootCauseAnalysis", "externalId",
-    ];
-    for (const field of fields) {
-      if (updates[field] !== undefined) {
-        if (field === "externalId") {
-          const trimmedExt = updates.externalId?.trim();
-          patch.externalId = trimmedExt || undefined;
-        } else {
-          patch[field] = updates[field];
-        }
-      }
+    const patch = editPatch(updates);
+    if (updates.externalId !== undefined) {
+      patch.externalId = updates.externalId.trim() || undefined;
     }
     // Auto-set closedAt when transitioning to closed
     if (updates.status === "closed" && !issue.closedAt && !updates.closedAt) {
       patch.closedAt = new Date().toISOString();
+    }
+    // Reopened: the next closing gets its own date.
+    if (updates.status && updates.status !== "closed" && updates.status !== "voided" && issue.closedAt) {
+      patch.closedAt = undefined;
     }
     if (Object.keys(patch).length === 0) return issueId;
     await ctx.db.patch(issueId, patch);
@@ -226,7 +218,7 @@ export const remove = mutation({
   args: { issueId: v.id("entityIssues") },
   handler: async (ctx, args) => {
     const issue = await ctx.db.get(args.issueId);
-    if (!issue) throw new Error("Entity issue not found");
+    if (!issue) throw new ConvexError("Entity issue not found");
     await requireProjectOwner(ctx, issue.projectId);
     await ctx.db.delete(args.issueId);
     await ctx.db.patch(issue.projectId, { updatedAt: new Date().toISOString() });
