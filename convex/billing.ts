@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   internalMutation,
   internalQuery,
@@ -260,7 +260,7 @@ export const internalAssertBillingOwner = internalQuery({
   },
   handler: async (ctx, args) => {
     if (args.ownerType === "user") {
-      if (args.ownerId !== args.userId) throw new Error("Not authorized");
+      if (args.ownerId !== args.userId) throw new ConvexError("Not authorized");
       return true;
     }
     const membership = await ctx.db
@@ -270,10 +270,10 @@ export const internalAssertBillingOwner = internalQuery({
       )
       .first();
     if (!membership || membership.status === "suspended") {
-      throw new Error("Not authorized: company admin required");
+      throw new ConvexError("Not authorized: company admin required");
     }
     if (membership.role !== "company_admin") {
-      throw new Error("Not authorized: company admin required");
+      throw new ConvexError("Not authorized: company admin required");
     }
     return true;
   },
@@ -614,7 +614,7 @@ export const internalApplyStripeSubscription = internalMutation({
     };
 
     const priceId = sub.items?.data?.[0]?.price?.id;
-    if (!priceId) throw new Error("Subscription missing price id");
+    if (!priceId) throw new ConvexError("Subscription missing price id");
     const planId = planIdFromStripePriceId(priceId);
     if (!planId) throw new Error(`Unknown Stripe price id: ${priceId}`);
 

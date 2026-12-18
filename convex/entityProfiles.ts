@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v, type ObjectType } from "convex/values";
+import { ConvexError, v, type ObjectType } from "convex/values";
 import {
   requireAerogapEmployee,
   requireCompanyRole,
@@ -104,12 +104,17 @@ function parseHasSms(value: unknown): boolean | undefined {
   return undefined;
 }
 
-function buildPatch(args: ObjectType<typeof profileFieldArgs>, now: string) {
+function buildPatch(args: ObjectType<typeof profileFieldArgs>, now: string, clear: string[] = []) {
   // Only include fields that were explicitly provided — Convex treats explicit
   // `undefined` in a patch as "unset this field", which would wipe data
   // managed by other tabs (EASA, cert holdings, etc.) when one tab saves.
-  const given = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
-  return { ...(given as typeof args), lastSyncedAt: now, updatedAt: now };
+  const given = Object.fromEntries(
+    Object.entries(args).filter(([, value]) => value !== undefined && !Number.isNaN(value)),
+  );
+  const emptied = Object.fromEntries(
+    clear.filter((field) => field in profileFieldArgs).map((field) => [field, undefined]),
+  );
+  return { ...emptied, ...(given as typeof args), lastSyncedAt: now, updatedAt: now };
 }
 
 export const getByProject = query({
@@ -145,15 +150,17 @@ export const getByCompany = query({
 export const upsert = mutation({
   args: {
     projectId: v.id("projects"),
+    /** Fields the person emptied. A field that is only missing is left alone. */
+    clear: v.optional(v.array(v.string())),
     ...profileFieldArgs,
   },
   handler: async (ctx, args) => {
-    const { projectId, ...fields } = args;
+    const { projectId, clear, ...fields } = args;
     const userId = await requireProjectOwner(ctx, projectId);
     const project = await ctx.db.get(projectId);
-    if (!project) throw new Error("Project not found");
+    if (!project) throw new ConvexError("Project not found");
     const now = new Date().toISOString();
-    const patch = buildPatch(fields, now);
+    const patch = buildPatch(fields, now, clear);
 
     if (project.companyId) {
       const existing = await ctx.db
@@ -203,20 +210,16 @@ export const upsertByCompany = mutation({
     ...profileFieldArgs,
   },
   handler: async (ctx, args) => {
-    const { companyId, clear = [], ...fields } = args;
+    const { companyId, clear, ...fields } = args;
     const userId = await requireCompanyRole(ctx, companyId, ["company_admin", "company_manager"]);
     const now = new Date().toISOString();
-    const patch = buildPatch(fields, now);
+    const patch = buildPatch(fields, now, clear);
     const existing = await ctx.db
       .query("entityProfiles")
       .withIndex("by_companyId", (q) => q.eq("companyId", companyId))
       .unique();
     if (existing) {
-      const emptied = clear.filter((field) => field in profileFieldArgs);
-      await ctx.db.patch(existing._id, {
-        ...Object.fromEntries(emptied.map((field) => [field, undefined])),
-        ...patch,
-      });
+      await ctx.db.patch(existing._id, patch);
       return existing._id;
     }
     return await ctx.db.insert("entityProfiles", {
@@ -236,10 +239,10 @@ export const importFromAssessment = mutation({
   handler: async (ctx, args) => {
     const userId = await requireProjectOwner(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
-    if (!project) throw new Error("Project not found");
+    if (!project) throw new ConvexError("Project not found");
     const assessment = await ctx.db.get(args.assessmentId);
     if (!assessment || assessment.projectId !== args.projectId) {
-      throw new Error("Assessment not found for this project");
+      throw new ConvexError("Assessment not found for this project");
     }
     const data = (assessment.data ?? {}) as Record<string, unknown>;
     const now = new Date().toISOString();

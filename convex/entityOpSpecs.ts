@@ -1,6 +1,6 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAerogapEmployee, requireCompanyRole, requireProjectOwner, requireProjectAccess } from "./_helpers";
 import {
   ensureProfileForCompany,
@@ -392,7 +392,7 @@ export const addOrUpdate = mutation({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (args.projectId) {
@@ -490,7 +490,7 @@ export const remove = mutation({
   },
   handler: async (ctx, { projectId, companyId, opSpecId }) => {
     if (!projectId && !companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (projectId) {
@@ -503,7 +503,7 @@ export const remove = mutation({
     const row = await ctx.db.get(opSpecId);
     if (!row) return;
     if (String(row.entityProfileId) !== String(profile._id)) {
-      throw new Error("OpSpec does not belong to this profile");
+      throw new ConvexError("OpSpec does not belong to this profile");
     }
     await ctx.db.delete(opSpecId);
   },

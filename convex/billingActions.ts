@@ -1,6 +1,6 @@
 "use node";
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { BillingOwnerType, BillingPlanId } from "./lib/billingPlans";
@@ -30,7 +30,7 @@ async function requireActionBillingAuth(
   ownerId: string,
 ) {
   const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
+  if (!identity) throw new ConvexError("Not authenticated");
   await ctx.runQuery(internal.billing.internalAssertBillingOwner, {
     ownerType,
     ownerId,
@@ -181,7 +181,7 @@ export const createSetupIntentForPaymentMethod = action({
       payment_method_types: ["card"],
     });
     if (!setupIntent.client_secret) {
-      throw new Error("Failed to create setup intent.");
+      throw new ConvexError("Failed to create setup intent.");
     }
     return { clientSecret: setupIntent.client_secret };
   },
@@ -200,12 +200,12 @@ export const changeSubscriptionPlan = action({
       ownerType: args.ownerType,
       ownerId: args.ownerId,
     });
-    if (!subId) throw new Error("No active subscription to change.");
+    if (!subId) throw new ConvexError("No active subscription to change.");
 
     const stripe = getStripeClient();
     const sub = await stripe.subscriptions.retrieve(subId);
     const itemId = sub.items.data[0]?.id;
-    if (!itemId) throw new Error("Subscription has no items.");
+    if (!itemId) throw new ConvexError("Subscription has no items.");
 
     const newPriceId = getStripePriceIdForPlan(args.planId as BillingPlanId);
     await stripe.subscriptions.update(subId, {
@@ -231,7 +231,7 @@ export const cancelSubscription = action({
       ownerType: args.ownerType,
       ownerId: args.ownerId,
     });
-    if (!subId) throw new Error("No subscription found.");
+    if (!subId) throw new ConvexError("No subscription found.");
 
     const stripe = getStripeClient();
     if (args.cancelAtPeriodEnd !== false) {
@@ -255,7 +255,7 @@ export const reactivateSubscription = action({
       ownerType: args.ownerType,
       ownerId: args.ownerId,
     });
-    if (!subId) throw new Error("No subscription found.");
+    if (!subId) throw new ConvexError("No subscription found.");
 
     const stripe = getStripeClient();
     await stripe.subscriptions.update(subId, { cancel_at_period_end: false });

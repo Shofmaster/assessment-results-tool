@@ -1,5 +1,5 @@
 import { query, mutation, internalMutation, internalQuery } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   isSelfHostedDeployment,
@@ -118,7 +118,7 @@ export const upsertFromClerk = mutation({
     // anyone with the deployment URL could rewrite arbitrary user records.
     const callerId = await requireAuth(ctx);
     if (callerId !== args.clerkUserId) {
-      throw new Error("Not authorized: cannot upsert a different user's profile");
+      throw new ConvexError("Not authorized: cannot upsert a different user's profile");
     }
 
     const existing = await ctx.db
@@ -257,7 +257,7 @@ export const relinkToLocalIdentity = internalMutation({
   args: { email: v.string(), subject: v.string() },
   handler: async (ctx, args) => {
     if (!args.subject.startsWith("local|")) {
-      throw new Error('subject must be a locally-issued identity (starts with "local|")');
+      throw new ConvexError('subject must be a locally-issued identity (starts with "local|")');
     }
 
     const email = args.email.trim().toLowerCase();
@@ -265,7 +265,7 @@ export const relinkToLocalIdentity = internalMutation({
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", email))
       .first();
-    if (!user) throw new Error(`No user with email ${email}`);
+    if (!user) throw new ConvexError(`No user with email ${email}`);
 
     if (user.clerkUserId.startsWith("local|")) {
       if (user.clerkUserId === args.subject) return { alreadyLinked: true };
@@ -305,7 +305,7 @@ export const setApprovalStatus = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     if (args.status !== "approved" && args.status !== "rejected") {
-      throw new Error("Invalid approval status");
+      throw new ConvexError("Invalid approval status");
     }
     await ctx.db.patch(args.targetUserId, {
       approvalStatus: args.status,
@@ -327,7 +327,7 @@ export const setRole = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     if (args.role !== "user" && args.role !== "admin" && args.role !== "aerogap_employee") {
-      throw new Error("Invalid role");
+      throw new ConvexError("Invalid role");
     }
     await ctx.db.patch(args.targetUserId, { role: args.role });
   },
@@ -346,7 +346,7 @@ export const internalAssertPlatformStaff = internalQuery({
       .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", args.userId))
       .first();
     if (!user || (user.role !== "admin" && user.role !== "aerogap_employee")) {
-      throw new Error("Not authorized: AeroGap employee or admin role required");
+      throw new ConvexError("Not authorized: AeroGap employee or admin role required");
     }
   },
 });
@@ -416,7 +416,7 @@ export const promoteToAdmin = internalMutation({
       .withIndex("by_email", (q) => q.eq("email", normalized))
       .first();
     if (!user) {
-      throw new Error(`No user found with email ${normalized}. Sign in once first, then re-run.`);
+      throw new ConvexError(`No user found with email ${normalized}. Sign in once first, then re-run.`);
     }
     await ctx.db.patch(user._id, {
       role: "admin",

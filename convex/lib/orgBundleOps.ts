@@ -7,6 +7,7 @@
  *
  * Authorisation is the CALLER's job: these functions assume it has been done.
  */
+import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { ORG_BUNDLE_VERSION, ORG_BUNDLE_SCOPE } from "./orgBundle";
@@ -32,7 +33,7 @@ async function collectForProfiles(
 /** Everything the bundle carries about a company. Pure read. */
 export async function buildOrgBundle(ctx: QueryCtx | MutationCtx, companyId: Id<"companies">) {
   const company = await ctx.db.get(companyId);
-  if (!company) throw new Error("Company not found");
+  if (!company) throw new ConvexError("Company not found");
 
   const entityProfiles = await ctx.db
     .query("entityProfiles")

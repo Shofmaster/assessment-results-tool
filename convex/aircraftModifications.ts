@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { assertInProject } from "./lib/tenantScope";
@@ -81,7 +81,7 @@ const modFieldValidators = {
 
 async function getAircraftOrThrow(ctx: { db: any }, aircraftId: Id<"aircraftAssets">) {
   const aircraft = await ctx.db.get(aircraftId);
-  if (!aircraft) throw new Error("Aircraft not found");
+  if (!aircraft) throw new ConvexError("Aircraft not found");
   return aircraft;
 }
 
@@ -249,12 +249,12 @@ export const update = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const mod = await ctx.db.get(args.modId);
-    if (!mod) throw new Error("Modification not found");
+    if (!mod) throw new ConvexError("Modification not found");
     await requireProjectAccess(ctx, mod.projectId);
     if (args.supersededByModId) {
       const target = await ctx.db.get(args.supersededByModId);
       if (!target || target.aircraftId !== mod.aircraftId) {
-        throw new Error("Superseding modification must belong to the same aircraft");
+        throw new ConvexError("Superseding modification must belong to the same aircraft");
       }
     }
     if (args.form337RecordId !== mod.form337RecordId) {
@@ -281,7 +281,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const mod = await ctx.db.get(args.modId);
-    if (!mod) throw new Error("Modification not found");
+    if (!mod) throw new ConvexError("Modification not found");
     await requireProjectAccess(ctx, mod.projectId);
     const now = new Date().toISOString();
     // Cascade: delete edges touching this mod (indexed by endpoint — no full
@@ -315,12 +315,12 @@ async function requireEdgeEndpoints(
   fromModId: Id<"aircraftModifications">,
   toModId: Id<"aircraftModifications">,
 ) {
-  if (fromModId === toModId) throw new Error("A modification cannot relate to itself");
+  if (fromModId === toModId) throw new ConvexError("A modification cannot relate to itself");
   const fromMod = await ctx.db.get(fromModId);
   const toMod = await ctx.db.get(toModId);
-  if (!fromMod || !toMod) throw new Error("Modification not found");
+  if (!fromMod || !toMod) throw new ConvexError("Modification not found");
   if (fromMod.aircraftId !== toMod.aircraftId) {
-    throw new Error("Both modifications must belong to the same aircraft");
+    throw new ConvexError("Both modifications must belong to the same aircraft");
   }
   return fromMod;
 }
@@ -345,7 +345,7 @@ export const addEdge = mutation({
     const duplicate = existing.some(
       (e: any) => e.toModId === args.toModId && e.kind === args.kind,
     );
-    if (duplicate) throw new Error("This relationship already exists");
+    if (duplicate) throw new ConvexError("This relationship already exists");
     const now = new Date().toISOString();
     const id = await ctx.db.insert("aircraftModificationEdges", {
       projectId: fromMod.projectId,
@@ -375,7 +375,7 @@ export const updateEdge = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const edge = await ctx.db.get(args.edgeId);
-    if (!edge) throw new Error("Relationship not found");
+    if (!edge) throw new ConvexError("Relationship not found");
     await requireProjectAccess(ctx, edge.projectId);
     const patch: Record<string, unknown> = {};
     if (args.kind !== undefined) patch.kind = args.kind;
@@ -395,7 +395,7 @@ export const removeEdge = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const edge = await ctx.db.get(args.edgeId);
-    if (!edge) throw new Error("Relationship not found");
+    if (!edge) throw new ConvexError("Relationship not found");
     await requireProjectAccess(ctx, edge.projectId);
     await ctx.db.delete(args.edgeId);
     await ctx.db.patch(edge.projectId, { updatedAt: new Date().toISOString() });

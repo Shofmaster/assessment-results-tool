@@ -1,6 +1,6 @@
 import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectOwner, requireAuth, requireProjectAccess } from "./_helpers";
 import { sharedDocVisibleForCompany } from "./sharedDocVisibility";
 import { assertInProject, assertStorageUsableByTenant } from "./lib/tenantScope";
@@ -233,7 +233,7 @@ export const listItemsByRun = query({
   args: { checklistRunId: v.id("auditChecklistRuns") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     await requireProjectAccess(ctx, run.projectId);
     return await ctx.db
       .query("auditChecklistItems")
@@ -623,7 +623,7 @@ export const updateRun = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     await requireProjectOwner(ctx, run.projectId);
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.status !== undefined) patch.status = args.status;
@@ -663,13 +663,13 @@ export const deleteRun = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     await requireProjectOwner(ctx, run.projectId);
 
     if (run.checklistOccurrenceId) {
       const occ = await ctx.db.get(run.checklistOccurrenceId);
       if (occ?.closedAt) {
-        throw new Error(
+        throw new ConvexError(
           "This run is part of a closed checklist cycle and cannot be deleted (preserves audit history).",
         );
       }
@@ -716,7 +716,7 @@ export const updateItem = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     const userId = await requireProjectOwner(ctx, item.projectId);
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.title !== undefined && args.title.trim()) patch.title = args.title.trim();
@@ -805,7 +805,7 @@ export const updateItem = mutation({
         .withIndex("by_checklistItemId", (q) => q.eq("checklistItemId", args.checklistItemId))
         .collect();
       if (evidenceCount.length === 0) {
-        throw new Error("This item requires evidence — attach at least one file before marking it complete or pass.");
+        throw new ConvexError("This item requires evidence — attach at least one file before marking it complete or pass.");
       }
     }
 
@@ -854,7 +854,7 @@ export const deleteItem = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     await requireProjectOwner(ctx, item.projectId);
     await ctx.db.delete(args.checklistItemId);
     const now = new Date().toISOString();
@@ -886,7 +886,7 @@ export const addManualItem = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     const userId = await requireProjectOwner(ctx, run.projectId);
     const now = new Date().toISOString();
     const itemId = await ctx.db.insert("auditChecklistItems", {
@@ -930,7 +930,7 @@ export const escalateItemToIssue = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     await requireProjectOwner(ctx, item.projectId);
     if (item.linkedIssueId) return item.linkedIssueId;
     const run = await ctx.db.get(item.checklistRunId);
@@ -1018,9 +1018,9 @@ export const addItemComment = mutation({
   },
   handler: async (ctx, args) => {
     const body = args.body.trim();
-    if (!body) throw new Error("Comment cannot be empty");
+    if (!body) throw new ConvexError("Comment cannot be empty");
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     const userId = await requireProjectOwner(ctx, item.projectId);
     const authorName = await resolveAuthorName(ctx, userId);
     const now = new Date().toISOString();
@@ -1043,10 +1043,10 @@ export const deleteItemComment = mutation({
   args: { commentId: v.id("checklistItemComments") },
   handler: async (ctx, args) => {
     const comment = await ctx.db.get(args.commentId);
-    if (!comment) throw new Error("Comment not found");
+    if (!comment) throw new ConvexError("Comment not found");
     const userId = await requireAuth(ctx);
     await requireProjectOwner(ctx, comment.projectId);
-    if (comment.userId !== userId) throw new Error("You can only delete your own comments");
+    if (comment.userId !== userId) throw new ConvexError("You can only delete your own comments");
     await ctx.db.delete(args.commentId);
     return args.commentId;
   },
@@ -1061,7 +1061,7 @@ export const updateSectionOrder = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     await requireProjectOwner(ctx, run.projectId);
     const now = new Date().toISOString();
     await ctx.db.patch(args.checklistRunId, { sectionOrder: args.sectionOrder, updatedAt: now });
@@ -1079,7 +1079,7 @@ export const renameSection = mutation({
     const newName = args.newName.trim();
     if (!newName || newName === args.oldName) return;
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     await requireProjectOwner(ctx, run.projectId);
     const now = new Date().toISOString();
     const items = await ctx.db
@@ -1107,9 +1107,9 @@ export const moveItemToSection = mutation({
   },
   handler: async (ctx, args) => {
     const section = args.section.trim();
-    if (!section) throw new Error("Section name cannot be empty");
+    if (!section) throw new ConvexError("Section name cannot be empty");
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     await requireProjectOwner(ctx, item.projectId);
     const now = new Date().toISOString();
     await ctx.db.patch(args.checklistItemId, { section, updatedAt: now });
@@ -1145,7 +1145,7 @@ export const saveEvidenceFile = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     const userId = await requireProjectOwner(ctx, item.projectId);
     await assertStorageUsableByTenant(ctx, { projectId: item.projectId }, args.storageId);
     const authorName = await resolveAuthorName(ctx, userId);
@@ -1173,7 +1173,7 @@ export const deleteEvidenceFile = mutation({
   args: { evidenceId: v.id("checklistItemEvidence") },
   handler: async (ctx, args) => {
     const evidence = await ctx.db.get(args.evidenceId);
-    if (!evidence) throw new Error("Evidence not found");
+    if (!evidence) throw new ConvexError("Evidence not found");
     await requireProjectOwner(ctx, evidence.projectId);
     await ctx.storage.delete(evidence.storageId);
     await ctx.db.delete(args.evidenceId);
@@ -1209,7 +1209,7 @@ export const updateItemRequiresEvidence = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Checklist item not found");
+    if (!item) throw new ConvexError("Checklist item not found");
     await requireProjectOwner(ctx, item.projectId);
     const now = new Date().toISOString();
     await ctx.db.patch(args.checklistItemId, { requiresEvidence: args.requiresEvidence, updatedAt: now });
@@ -1226,7 +1226,7 @@ export const setApprovalRequired = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Run not found");
+    if (!run) throw new ConvexError("Run not found");
     await requireProjectOwner(ctx, run.projectId);
     await ctx.db.patch(args.checklistRunId, {
       approvalRequired: args.approvalRequired,
@@ -1239,7 +1239,7 @@ export const requestApproval = mutation({
   args: { checklistRunId: v.id("auditChecklistRuns") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Run not found");
+    if (!run) throw new ConvexError("Run not found");
     await requireProjectOwner(ctx, run.projectId);
     await ctx.db.patch(args.checklistRunId, {
       approvalStatus: "pending",
@@ -1261,7 +1261,7 @@ export const resolveApproval = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Run not found");
+    if (!run) throw new ConvexError("Run not found");
     const userId = await requireProjectOwner(ctx, run.projectId);
     const resolvedByName = await resolveAuthorName(ctx, userId);
     await ctx.db.patch(args.checklistRunId, {
@@ -1285,7 +1285,7 @@ export const setItemCondition = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.checklistItemId);
-    if (!item) throw new Error("Item not found");
+    if (!item) throw new ConvexError("Item not found");
     await requireProjectOwner(ctx, item.projectId);
     await assertInProject(ctx, item.projectId, args.conditionItemId, "Condition item");
     await ctx.db.patch(args.checklistItemId, {

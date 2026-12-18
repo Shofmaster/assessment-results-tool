@@ -570,15 +570,15 @@ export default function Roster() {
       await updateRequirement({
         requirementTypeId: editingRequirementId as any,
         name: editingRequirement.name.trim(),
-        category: editingRequirement.category.trim() || undefined,
-        defaultRecurrenceDays: editingRequirement.recurrenceDays ? Number(editingRequirement.recurrenceDays) : undefined,
-        defaultGraceDays: editingRequirement.graceDays ? Number(editingRequirement.graceDays) : undefined,
+        category: editingRequirement.category.trim(),
+        defaultRecurrenceDays: editingRequirement.recurrenceDays ? Number(editingRequirement.recurrenceDays) : null,
+        defaultGraceDays: editingRequirement.graceDays ? Number(editingRequirement.graceDays) : null,
         dueDateStrategy: editingRequirement.dueDateStrategy as any,
-        defaultIntervalValue: editingRequirement.intervalValue ? Number(editingRequirement.intervalValue) : undefined,
+        defaultIntervalValue: editingRequirement.intervalValue ? Number(editingRequirement.intervalValue) : null,
         defaultIntervalUnit: editingRequirement.intervalUnit as any,
         defaultCalendarMonths: editingRequirement.calendarMonths
           ? Number(editingRequirement.calendarMonths)
-          : undefined,
+          : null,
       });
       setEditingRequirementId(null);
       toast.success("Requirement updated");
@@ -615,13 +615,13 @@ export default function Roster() {
       await updatePerson({
         personId: editingPersonId as any,
         fullName: editingPerson.fullName.trim(),
-        roleTitle: editingPerson.roleTitle.trim() || undefined,
-        department: editingPerson.department.trim() || undefined,
-        managementLevel: editingPerson.managementLevel.trim() || undefined,
+        roleTitle: editingPerson.roleTitle.trim(),
+        department: editingPerson.department.trim(),
+        managementLevel: editingPerson.managementLevel.trim(),
         reportsToPersonId: editingPerson.reportsToPersonId
           ? (editingPerson.reportsToPersonId as any)
           : null,
-        jobDescription: editingPerson.jobDescription.trim() || undefined,
+        jobDescription: editingPerson.jobDescription.trim(),
         capabilities,
       });
       setEditingPersonId(null);
@@ -652,7 +652,9 @@ export default function Roster() {
     try {
       await updateAssignment({
         assignmentId: editingAssignmentId as any,
-        dueDate: editingAssignment.dueDate || undefined,
+        dueDate: editingAssignment.dueDate || null,
+        clearRecurrenceOverrides:
+          !editingAssignment.recurrenceDaysOverride && !editingAssignment.recurrenceIntervalValue,
         recurrenceDaysOverride: editingAssignment.recurrenceDaysOverride
           ? Number(editingAssignment.recurrenceDaysOverride)
           : undefined,
@@ -664,8 +666,8 @@ export default function Roster() {
           : undefined,
         graceDaysOverride: editingAssignment.graceDaysOverride
           ? Number(editingAssignment.graceDaysOverride)
-          : undefined,
-        notes: editingAssignment.notes.trim() || undefined,
+          : null,
+        notes: editingAssignment.notes.trim(),
         evidence: ev,
       });
       const currentAssignment = assignments.find((a: any) => a._id === editingAssignmentId);

@@ -1,6 +1,6 @@
 import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { api, internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import OpenAI from "openai";
 import { normalizeText } from "./_textUtils";
@@ -157,7 +157,7 @@ async function embedTextsVoyage(
     data?: Array<{ embedding?: number[] }>;
   };
   if (!Array.isArray(payload.data)) {
-    throw new Error("Voyage embeddings response is missing data array.");
+    throw new ConvexError("Voyage embeddings response is missing data array.");
   }
   return payload.data.map((row) => row.embedding || []);
 }
@@ -411,7 +411,7 @@ async function resolveEmbeddingKey(
     const { apiKey } = await resolveAiKeyInAction(ctx, EMBEDDING_PROVIDER, { companyId });
     return apiKey;
   } catch {
-    throw new Error(
+    throw new ConvexError(
       "INDEXING_UNAVAILABLE: no " +
         EMBEDDING_PROVIDER +
         " API key is configured. A company admin can add one in Settings" +
@@ -482,7 +482,7 @@ export const assertSearchAccess = internalQuery({
       await requireProjectAccess(ctx, args.projectId);
       return;
     }
-    throw new Error("projectId or companyId is required for document search.");
+    throw new ConvexError("projectId or companyId is required for document search.");
   },
 });
 
@@ -1120,7 +1120,7 @@ export const search = action({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required for document search.");
+      throw new ConvexError("projectId or companyId is required for document search.");
     }
     const companyScope = Boolean(args.companyId);
     await ctx.runQuery(internal.documentChunks.assertSearchAccess, {
@@ -1363,7 +1363,7 @@ export const backfillAll = action({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required for backfill.");
+      throw new ConvexError("projectId or companyId is required for backfill.");
     }
     // Pre-flight only: the actual embedding happens inside indexDocument, which
     // resolves its own key. Failing fast here keeps the old UX of telling the
@@ -1459,7 +1459,7 @@ export const indexSummary = action({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required for index summary.");
+      throw new ConvexError("projectId or companyId is required for index summary.");
     }
     const companyScope = Boolean(args.companyId);
 

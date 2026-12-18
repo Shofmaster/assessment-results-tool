@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -19,7 +19,7 @@ async function assertAircraftTypesInProject(
   for (const tid of aircraftTypeIds) {
     const row = await ctx.db.get(tid);
     if (!row || row.projectId !== projectId) {
-      throw new Error("Each linked aircraft type must belong to the same project");
+      throw new ConvexError("Each linked aircraft type must belong to the same project");
     }
   }
 }
@@ -38,9 +38,9 @@ async function assertProjectBelongsToCompany(
   companyId: Id<"companies">,
 ) {
   const project = await ctx.db.get(projectId);
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new ConvexError("Project not found");
   if (project.companyId !== companyId) {
-    throw new Error("Project must belong to the same company as the publication");
+    throw new ConvexError("Project must belong to the same company as the publication");
   }
 }
 
@@ -50,9 +50,9 @@ async function assertDocumentInProject(
   projectId: Id<"projects">,
 ) {
   const doc = await ctx.db.get(documentId);
-  if (!doc) throw new Error("Document not found");
+  if (!doc) throw new ConvexError("Document not found");
   if (doc.projectId !== projectId) {
-    throw new Error("Document does not belong to this project");
+    throw new ConvexError("Document does not belong to this project");
   }
 }
 
@@ -185,7 +185,7 @@ export const listByAircraft = query({
     await requireProjectAccess(ctx, args.projectId);
     const aircraft = await ctx.db.get(args.aircraftId);
     if (!aircraft || aircraft.projectId !== args.projectId) {
-      throw new Error("Aircraft not found in this project");
+      throw new ConvexError("Aircraft not found in this project");
     }
     const project = await ctx.db.get(args.projectId);
     if (!project?.companyId) return [];
@@ -214,7 +214,7 @@ export const listOtherAircraftDocumentIds = query({
     await requireProjectAccess(ctx, args.projectId);
     const aircraft = await ctx.db.get(args.aircraftId);
     if (!aircraft || aircraft.projectId !== args.projectId) {
-      throw new Error("Aircraft not found in this project");
+      throw new ConvexError("Aircraft not found in this project");
     }
     const project = await ctx.db.get(args.projectId);
     if (!project?.companyId) return [];
@@ -259,7 +259,7 @@ export const create = mutation({
     if (args.folderId) {
       const folder = await ctx.db.get(args.folderId);
       if (!folder || folder.companyId !== args.companyId) {
-        throw new Error("Folder does not belong to this company");
+        throw new ConvexError("Folder does not belong to this company");
       }
     }
 
@@ -280,7 +280,7 @@ export const create = mutation({
       for (const aid of args.aircraftIds) {
         const ac = await ctx.db.get(aid);
         if (!ac || ac.projectId !== args.projectId) {
-          throw new Error("Each linked aircraft must belong to the same project");
+          throw new ConvexError("Each linked aircraft must belong to the same project");
         }
       }
     }
@@ -330,7 +330,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.publicationId);
-    if (!row) throw new Error("Publication not found");
+    if (!row) throw new ConvexError("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, row.companyId);
     const { publicationId, ...updates } = args;
     const patch: Record<string, unknown> = {};
@@ -346,7 +346,7 @@ export const update = mutation({
       for (const aid of updates.aircraftIds) {
         const ac = await ctx.db.get(aid);
         if (!ac || ac.projectId !== row.projectId) {
-          throw new Error("Each linked aircraft must belong to the publication's project");
+          throw new ConvexError("Each linked aircraft must belong to the publication's project");
         }
       }
       patch.aircraftIds = updates.aircraftIds.length ? updates.aircraftIds : undefined;
@@ -362,7 +362,7 @@ export const update = mutation({
       } else {
         const folder = await ctx.db.get(updates.folderId);
         if (!folder || folder.companyId !== row.companyId) {
-          throw new Error("Folder does not belong to this company");
+          throw new ConvexError("Folder does not belong to this company");
         }
         patch.folderId = updates.folderId;
       }
@@ -383,11 +383,11 @@ export const linkAircraftType = mutation({
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.publicationId);
-    if (!row) throw new Error("Publication not found");
+    if (!row) throw new ConvexError("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, row.companyId);
     const typeRow = await ctx.db.get(args.aircraftTypeId);
     if (!typeRow || typeRow.projectId !== row.projectId) {
-      throw new Error("Aircraft type not in publication project");
+      throw new ConvexError("Aircraft type not in publication project");
     }
     const current = row.aircraftTypeIds ?? [];
     let next: Id<"aircraftTypes">[];
@@ -416,11 +416,11 @@ export const linkAircraft = mutation({
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.publicationId);
-    if (!row) throw new Error("Publication not found");
+    if (!row) throw new ConvexError("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, row.companyId);
     const ac = await ctx.db.get(args.aircraftId);
     if (!ac || ac.projectId !== row.projectId) {
-      throw new Error("Aircraft not in publication project");
+      throw new ConvexError("Aircraft not in publication project");
     }
     const current = row.aircraftIds ?? [];
     let next: Id<"aircraftAssets">[];

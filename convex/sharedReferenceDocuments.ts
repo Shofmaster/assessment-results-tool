@@ -1,5 +1,5 @@
 import { query, mutation, internalMutation, type MutationCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
@@ -57,7 +57,7 @@ async function beginDctBulkDeleteJobForProject(
 ): Promise<Id<"dctBulkDeleteJobs">> {
   const project = await ctx.db.get(args.projectId);
   if (!project?.companyId) {
-    throw new Error("Project has no company; attach the project to a company to manage DCT library files.");
+    throw new ConvexError("Project has no company; attach the project to a company to manage DCT library files.");
   }
   const companyId = project.companyId as Id<"companies">;
   const recent = await ctx.db
@@ -67,7 +67,7 @@ async function beginDctBulkDeleteJobForProject(
     .take(8);
   for (const j of recent) {
     if (j.status === "queued" || j.status === "running") {
-      throw new Error(
+      throw new ConvexError(
         "A DCT bulk delete is already in progress for this project. Wait for it to finish or refresh the page.",
       );
     }
@@ -217,7 +217,7 @@ export const addDctXmlFromProject = mutation({
     const userId = await requireProjectAccess(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
     if (!project?.companyId) {
-      throw new Error("Project has no company; attach the project to a company to store DCT library files.");
+      throw new ConvexError("Project has no company; attach the project to a company to store DCT library files.");
     }
     const companyId = project.companyId as Id<"companies">;
     await assertStorageUsableByTenant(ctx, { companyId }, args.storageId);
@@ -240,10 +240,10 @@ export const addDctXmlFromProject = mutation({
     if (args.parsed) {
       const ch = String(args.parsed.contentHash ?? "").trim();
       if (!ch) {
-        throw new Error("parsed.contentHash is required when passing parsed payload");
+        throw new ConvexError("parsed.contentHash is required when passing parsed payload");
       }
       if (args.contentHash && String(args.contentHash).trim() !== ch) {
-        throw new Error("contentHash must match parsed.contentHash");
+        throw new ConvexError("contentHash must match parsed.contentHash");
       }
       const now = new Date().toISOString();
       const existing = await ctx.db
@@ -312,7 +312,7 @@ export const remove = mutation({
   args: { documentId: v.id("sharedReferenceDocuments") },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireRemoveSharedRef(ctx, doc);
     if (doc.storageId) await ctx.storage.delete(doc.storageId);
     await ctx.db.delete(args.documentId);
@@ -365,7 +365,7 @@ export const clearDctXmlFromProject = mutation({
     const userId = await requireProjectAccess(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
     if (!project?.companyId) {
-      throw new Error("Project has no company; attach the project to a company to manage DCT library files.");
+      throw new ConvexError("Project has no company; attach the project to a company to manage DCT library files.");
     }
     const companyId = project.companyId as Id<"companies">;
     const docs = await ctx.db

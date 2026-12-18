@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireCompanyRole, requireProjectOwner, requireProjectAccess } from "./_helpers";
 import {
   collectFieldTokens,
@@ -87,7 +87,7 @@ export const add = mutation({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (args.projectId) {
@@ -150,7 +150,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (args.projectId) {
@@ -161,9 +161,9 @@ export const update = mutation({
       profile = await ensureProfileForCompany(ctx, args.companyId!, userId);
     }
     const row = await ctx.db.get(args.ratingId);
-    if (!row) throw new Error("Limited rating not found");
+    if (!row) throw new ConvexError("Limited rating not found");
     if (String(row.entityProfileId) !== String(profile._id)) {
-      throw new Error("Limited rating does not belong to this profile");
+      throw new ConvexError("Limited rating does not belong to this profile");
     }
     const next = {
       authority: args.authority ?? row.authority ?? "faa",
@@ -204,7 +204,7 @@ export const remove = mutation({
   },
   handler: async (ctx, { projectId, companyId, ratingId }) => {
     if (!projectId && !companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (projectId) {
@@ -217,7 +217,7 @@ export const remove = mutation({
     const row = await ctx.db.get(ratingId);
     if (!row) return;
     if (String(row.entityProfileId) !== String(profile._id)) {
-      throw new Error("Limited rating does not belong to this profile");
+      throw new ConvexError("Limited rating does not belong to this profile");
     }
     await ctx.db.delete(ratingId);
   },

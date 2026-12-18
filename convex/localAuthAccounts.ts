@@ -12,7 +12,7 @@
  * yields the ability to attempt a sign-in, which is what a login form already
  * offers, rather than the hashes themselves.
  */
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 
 /**
@@ -87,7 +87,7 @@ export const _create = internalMutation({
       .query("localAuthAccounts")
       .withIndex("by_email", (q) => q.eq("email", email))
       .first();
-    if (existing) throw new Error("An account with that email address already exists.");
+    if (existing) throw new ConvexError("An account with that email address already exists.");
 
     return await ctx.db.insert("localAuthAccounts", {
       subject: args.subject,
@@ -146,7 +146,7 @@ export const _setPassword = internalMutation({
       .query("localAuthAccounts")
       .withIndex("by_subject", (q) => q.eq("subject", args.subject))
       .first();
-    if (!account) throw new Error("No such account.");
+    if (!account) throw new ConvexError("No such account.");
     await ctx.db.patch(account._id, {
       passwordHash: args.passwordHash,
       failedAttempts: 0,

@@ -15,7 +15,7 @@
  * left in "Testing" invalidate refresh tokens after ~7 days, forcing reconnect.
  */
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { requireAuth } from "./_helpers";
 
@@ -147,12 +147,12 @@ export const exchangeCode = action({
   args: { code: v.string() },
   handler: async (ctx, args): Promise<{ accessToken: string; expiresIn: number }> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    if (!identity) throw new ConvexError("Not authenticated");
     const userId = identity.subject;
     const { clientId, clientSecret } = requireGoogleOAuthEnv();
 
     const code = args.code.trim();
-    if (!code) throw new Error("Missing authorization code");
+    if (!code) throw new ConvexError("Missing authorization code");
 
     const data = await postToken({
       code,
@@ -163,7 +163,7 @@ export const exchangeCode = action({
     });
 
     if (!data.access_token || !data.expires_in) {
-      throw new Error("Google did not return an access token");
+      throw new ConvexError("Google did not return an access token");
     }
 
     // Refresh tokens are only returned on first consent (or re-consent). If
@@ -176,7 +176,7 @@ export const exchangeCode = action({
     } else {
       const existing = await ctx.runQuery(internal.googleDriveAuth._getRefreshToken, { userId });
       if (!existing) {
-        throw new Error(
+        throw new ConvexError(
           "Google did not return a refresh token. Disconnect Drive in Settings, then connect again and accept the consent screen.",
         );
       }
@@ -198,7 +198,7 @@ export const getAccessToken = action({
   args: {},
   handler: async (ctx): Promise<{ accessToken: string; expiresIn: number } | null> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    if (!identity) throw new ConvexError("Not authenticated");
     const userId = identity.subject;
 
     const refreshToken = await ctx.runQuery(internal.googleDriveAuth._getRefreshToken, { userId });
@@ -214,7 +214,7 @@ export const getAccessToken = action({
         grant_type: "refresh_token",
       });
       if (!data.access_token || !data.expires_in) {
-        throw new Error("Google token refresh returned no access token");
+        throw new ConvexError("Google token refresh returned no access token");
       }
 
       // Google occasionally rotates the refresh token on refresh.
@@ -255,7 +255,7 @@ export const probeConnection = action({
     ctx,
   ): Promise<{ status: DriveConnectionStatus; detail?: string }> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error('Not authenticated');
+    if (!identity) throw new ConvexError('Not authenticated');
     const userId = identity.subject;
 
     const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();

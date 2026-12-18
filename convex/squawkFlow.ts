@@ -1,5 +1,5 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { displayName, requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { flowChanges } from "./lib/squawkFlow";
@@ -8,7 +8,7 @@ const MAX_SAVED = 100_000;
 
 async function loadSquawk(ctx: QueryCtx | MutationCtx, id: Id<"aircraftDiscrepancies">) {
   const squawk = await ctx.db.get(id);
-  if (!squawk) throw new Error("Squawk not found");
+  if (!squawk) throw new ConvexError("Squawk not found");
   const userId = await requireProjectAccess(ctx, squawk.projectId);
   return { squawk, userId };
 }
@@ -142,11 +142,11 @@ export const save = mutation({
   args: { discrepancyId: v.id("aircraftDiscrepancies"), changes: flowChanges },
   handler: async (ctx, { discrepancyId, changes }) => {
     const { squawk, userId } = await loadSquawk(ctx, discrepancyId);
-    if (squawk.flow?.finishedAt) throw new Error("This squawk is finished. Reopen it to change it.");
+    if (squawk.flow?.finishedAt) throw new ConvexError("This squawk is finished. Reopen it to change it.");
     const now = new Date().toISOString();
     const lastBy = { userId, name: await displayName(ctx, userId), at: now };
     const flow = { startedAt: now, ...squawk.flow, ...changes, lastBy };
-    if (JSON.stringify(flow).length > MAX_SAVED) throw new Error("That is too much to save on one squawk.");
+    if (JSON.stringify(flow).length > MAX_SAVED) throw new ConvexError("That is too much to save on one squawk.");
     await ctx.db.patch(discrepancyId, { flow, updatedAt: now });
   },
 });
@@ -168,13 +168,13 @@ export const finish = mutation({
     const flow = squawk.flow;
     if (flow?.finishedAt) return;
     const writeUp = flow?.writeUp;
-    if (!flow || !writeUp?.correctiveAction.trim()) throw new Error("Write it up first.");
-    if (!flow.outcome) throw new Error("Say how it ended first: fixed, no fault found or deferred.");
+    if (!flow || !writeUp?.correctiveAction.trim()) throw new ConvexError("Write it up first.");
+    if (!flow.outcome) throw new ConvexError("Say how it ended first: fixed, no fault found or deferred.");
     const deferred = flow.outcome === "deferred";
     if (deferred && !flow.deferral?.item.trim()) {
-      throw new Error("Enter the MEL item or other authority for the deferral first.");
+      throw new ConvexError("Enter the MEL item or other authority for the deferral first.");
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error("Invalid date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new ConvexError("Invalid date");
 
     const now = new Date().toISOString();
     let draftId = squawk.logbookDraftEntryId;

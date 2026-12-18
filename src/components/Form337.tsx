@@ -258,13 +258,17 @@ export default function Form337() {
         narrativeDraftOutput,
         logbookEntryOutput,
         status: draftStatus,
-        aircraftId: (selectedAircraftId || undefined) as any,
       };
+      const aircraftId = selectedAircraftId as any;
       if (recordId) {
-        await updateRecord({ recordId: recordId as any, ...payload });
+        await updateRecord({ recordId: recordId as any, ...payload, aircraftId: aircraftId || null });
         toast.success('Form 337 draft updated');
       } else {
-        const insertedId = await addRecord({ projectId: activeProjectId as any, ...payload });
+        const insertedId = await addRecord({
+          projectId: activeProjectId as any,
+          ...payload,
+          aircraftId: aircraftId || undefined,
+        });
         setRecordId(insertedId as string);
         toast.success('Form 337 draft saved');
       }

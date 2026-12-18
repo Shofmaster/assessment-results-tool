@@ -313,8 +313,16 @@ export function useEntityProfile(projectId: string | undefined) {
   );
 }
 
+/** Undefined is dropped on the way to the server, so emptied fields are named. */
+const emptiedFields = (fields: object) =>
+  Object.entries(fields).flatMap(([key, value]) => (value === undefined ? [key] : []));
+
 export function useUpsertEntityProfile() {
-  return useMutation(api.entityProfiles.upsert);
+  const upsert = useMutation(api.entityProfiles.upsert);
+  return useCallback(
+    (fields: Parameters<typeof upsert>[0]) => upsert({ ...fields, clear: emptiedFields(fields) }),
+    [upsert]
+  );
 }
 
 export function useImportEntityProfileFromAssessment() {
@@ -331,13 +339,7 @@ export function useEntityProfileByCompany(companyId: string | undefined) {
 export function useUpsertEntityProfileByCompany() {
   const upsert = useMutation(api.entityProfiles.upsertByCompany);
   return useCallback(
-    (fields: Parameters<typeof upsert>[0]) => {
-      // Undefined is dropped on the way to the server, so an emptied field is named.
-      const clear = Object.entries(fields).flatMap(([key, value]) =>
-        value === undefined ? [key] : []
-      );
-      return upsert({ ...fields, clear });
-    },
+    (fields: Parameters<typeof upsert>[0]) => upsert({ ...fields, clear: emptiedFields(fields) }),
     [upsert]
   );
 }

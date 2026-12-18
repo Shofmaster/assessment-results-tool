@@ -1,5 +1,5 @@
 import { type ActionCtx, action, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAuth, requireProjectAccess, userCanAccessProject } from "./_helpers";
@@ -391,7 +391,7 @@ export const createManualDiscrepancy = mutation({
     const userId = await requireProjectAccess(ctx, args.projectId);
     const aircraft = await ctx.db.get(args.aircraftId);
     if (!aircraft || aircraft.projectId !== args.projectId) {
-      throw new Error("Aircraft does not belong to this project");
+      throw new ConvexError("Aircraft does not belong to this project");
     }
     const nowIso = new Date().toISOString();
     return await ctx.db.insert("aircraftDiscrepancies", {
@@ -480,10 +480,10 @@ async function resolveBearerToken(
 ): Promise<string> {
   const method = settings.avianisAuthMethod;
   const baseUrl = settings.avianisBaseUrl;
-  if (!method || !baseUrl) throw new Error("Avianis is not configured");
+  if (!method || !baseUrl) throw new ConvexError("Avianis is not configured");
 
   if (method === "api_key") {
-    if (!settings.avianisApiKey) throw new Error("Avianis API key missing");
+    if (!settings.avianisApiKey) throw new ConvexError("Avianis API key missing");
     return settings.avianisApiKey;
   }
 
@@ -493,7 +493,7 @@ async function resolveBearerToken(
 
   if (method === "oauth2") {
     if (!settings.avianisClientId || !settings.avianisClientSecret) {
-      throw new Error("Avianis OAuth client credentials missing");
+      throw new ConvexError("Avianis OAuth client credentials missing");
     }
     const { token, expiresAtMs } = await exchangeClientCredentials(
       baseUrl,
@@ -513,7 +513,7 @@ async function resolveBearerToken(
 
   if (method === "password") {
     if (!settings.avianisUsername || !settings.avianisPassword) {
-      throw new Error("Avianis username/password missing");
+      throw new ConvexError("Avianis username/password missing");
     }
     // Avianis has no username/password login endpoint — map username/password
     // to OAuth2 client_credentials (client_id / client_secret).
@@ -544,7 +544,7 @@ async function avianisFetch(
   retry = true,
 ): Promise<Response> {
   const baseUrl = settings.avianisBaseUrl;
-  if (!baseUrl) throw new Error("Avianis baseUrl not set");
+  if (!baseUrl) throw new ConvexError("Avianis baseUrl not set");
   const token = await resolveBearerToken(ctx, settings);
 
   const headers: Record<string, string> = {
@@ -822,7 +822,7 @@ export const syncAll = action({
       userId,
     })) as AvianisSettings | null;
     if (!settings?.avianisAuthMethod || !settings.avianisBaseUrl) {
-      throw new Error("Avianis is not configured");
+      throw new ConvexError("Avianis is not configured");
     }
 
     return await syncProject(ctx, settings, args.projectId);
@@ -844,7 +844,7 @@ export const setAutoSync = mutation({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .unique();
     if (args.projectId && !(settings?.avianisAuthMethod && settings.avianisBaseUrl)) {
-      throw new Error("Avianis is not configured");
+      throw new ConvexError("Avianis is not configured");
     }
     if (settings) {
       await ctx.db.patch(settings._id, { avianisAutoSyncProjectId: args.projectId ?? undefined });

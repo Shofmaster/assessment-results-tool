@@ -1,5 +1,5 @@
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { requireAuth, requireProjectAccess } from "./_helpers";
@@ -40,7 +40,7 @@ async function applyFindings(
 ): Promise<{ inserted: number; updated: number; skipped: number }> {
   const aircraft = await ctx.db.get(args.aircraftId);
   if (!aircraft || String(aircraft.projectId) !== String(args.projectId)) {
-    throw new Error("Aircraft does not belong to this project");
+    throw new ConvexError("Aircraft does not belong to this project");
   }
 
   // Logbook cross-reference: every normalized AD number that appears in this
@@ -161,7 +161,7 @@ export const internalUpsertFindings = internalMutation({
   },
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
-    if (!project) throw new Error("Project not found");
+    if (!project) throw new ConvexError("Project not found");
     return applyFindings(ctx, { ...args, userId: project.userId });
   },
 });
@@ -174,7 +174,7 @@ export const setStatus = mutation({
   handler: async (ctx, args) => {
     await requireAuth(ctx);
     const finding = await ctx.db.get(args.findingId);
-    if (!finding) throw new Error("Finding not found");
+    if (!finding) throw new ConvexError("Finding not found");
     await requireProjectAccess(ctx, finding.projectId);
     await ctx.db.patch(args.findingId, { status: args.status, updatedAt: new Date().toISOString() });
   },

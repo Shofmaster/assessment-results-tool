@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { assertInProject } from "./lib/tenantScope";
 
@@ -110,7 +110,7 @@ export const updateStatus = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const finding = await ctx.db.get(args.findingId);
-    if (!finding) throw new Error("Finding not found");
+    if (!finding) throw new ConvexError("Finding not found");
     const userId = await requireProjectAccess(ctx, finding.projectId);
     const now = new Date().toISOString();
     const patch: Record<string, unknown> = {
@@ -137,7 +137,7 @@ export const convertToIssue = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const finding = await ctx.db.get(args.findingId);
-    if (!finding) throw new Error("Finding not found");
+    if (!finding) throw new ConvexError("Finding not found");
     await requireProjectAccess(ctx, finding.projectId);
     await assertInProject(ctx, finding.projectId, args.issueId, "Issue");
     await ctx.db.patch(args.findingId, {
@@ -152,7 +152,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const finding = await ctx.db.get(args.findingId);
-    if (!finding) throw new Error("Finding not found");
+    if (!finding) throw new ConvexError("Finding not found");
     await requireProjectAccess(ctx, finding.projectId);
     await ctx.db.delete(args.findingId);
   },

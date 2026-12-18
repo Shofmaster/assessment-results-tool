@@ -1,12 +1,12 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess } from "./_helpers";
 
 const AUTH_TYPES = ["none", "bearer", "basic", "apiKey"] as const;
 
 function assertAuthType(authType: string) {
   if (!(AUTH_TYPES as readonly string[]).includes(authType)) {
-    throw new Error(`Invalid auth type: ${authType}`);
+    throw new ConvexError(`Invalid auth type: ${authType}`);
   }
 }
 
@@ -45,7 +45,7 @@ export const add = mutation({
     assertAuthType(args.authType);
     const baseUrl = args.baseUrl.trim();
     if (!/^https?:\/\//i.test(baseUrl)) {
-      throw new Error("Server URL must start with http:// or https://");
+      throw new ConvexError("Server URL must start with http:// or https://");
     }
     return await ctx.db.insert("documentSources", {
       projectId: args.projectId,
@@ -71,13 +71,13 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const source = await ctx.db.get(args.sourceId);
-    if (!source) throw new Error("Document source not found");
+    if (!source) throw new ConvexError("Document source not found");
     await requireProjectAccess(ctx, source.projectId);
     const patch: Record<string, unknown> = {};
     if (args.label !== undefined) patch.label = args.label.trim() || source.baseUrl;
     if (args.baseUrl !== undefined) {
       const baseUrl = args.baseUrl.trim();
-      if (!/^https?:\/\//i.test(baseUrl)) throw new Error("Server URL must start with http:// or https://");
+      if (!/^https?:\/\//i.test(baseUrl)) throw new ConvexError("Server URL must start with http:// or https://");
       patch.baseUrl = baseUrl;
     }
     if (args.authType !== undefined) {

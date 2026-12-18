@@ -1,3 +1,5 @@
+import { ConvexError } from "convex/values";
+
 /**
  * Portable organization bundle format for sharing company-level data
  * (entity profiles, certificates, roster, ratings) between installations.
@@ -33,7 +35,7 @@ export const ORG_BUNDLE_SCOPE = {
 
 export function assertOrgBundleVersion(version: unknown): void {
   if (version !== ORG_BUNDLE_VERSION) {
-    throw new Error(
+    throw new ConvexError(
       `Unsupported organization bundle version "${String(version)}". Expected ${ORG_BUNDLE_VERSION}.`,
     );
   }

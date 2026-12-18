@@ -1,6 +1,6 @@
 import { query, mutation, internalMutation, type MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   requireAuth,
   requirePlatformStaff,
@@ -136,7 +136,7 @@ export const updateRegion = mutation({
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
     if (!doc) {
-      throw new Error(
+      throw new ConvexError(
         "Knowledge base document not found. It may have been removed already — refresh the list."
       );
     }
@@ -150,7 +150,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
     if (!doc) {
-      throw new Error(
+      throw new ConvexError(
         "Knowledge base document not found. It may have been removed already — refresh the list."
       );
     }

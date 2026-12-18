@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
 
 const LIST_PAGE_SIZE = 50;
@@ -106,7 +106,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const check = await ctx.db.get(args.checkId);
-    if (!check) throw new Error("DCT document check not found");
+    if (!check) throw new ConvexError("DCT document check not found");
     await requireProjectOwner(ctx, check.projectId);
     const { checkId, ...updates } = args;
     const filtered = Object.fromEntries(Object.entries(updates).filter(([, val]) => val !== undefined));
@@ -122,7 +122,7 @@ export const remove = mutation({
   args: { checkId: v.id("dctDocumentChecks") },
   handler: async (ctx, args) => {
     const check = await ctx.db.get(args.checkId);
-    if (!check) throw new Error("DCT document check not found");
+    if (!check) throw new ConvexError("DCT document check not found");
     await requireProjectOwner(ctx, check.projectId);
     await ctx.db.delete(args.checkId);
   },

@@ -796,8 +796,8 @@ export default function PaperworkReview() {
       await updateReview({
         reviewId: currentReviewId,
         findings: serializeFindings(findings),
-        reviewScope: reviewScope.trim() || undefined,
-        notes: notes || undefined,
+        reviewScope: reviewScope.trim(),
+        notes,
       });
     } catch (e: any) {
       toast.error(getConvexErrorMessage(e) || 'Failed to save draft');
@@ -818,8 +818,8 @@ export default function PaperworkReview() {
         status: 'completed',
         verdict,
         findings: serializeFindings(findings),
-        reviewScope: reviewScope.trim() || undefined,
-        notes: notes || undefined,
+        reviewScope: reviewScope.trim(),
+        notes,
       });
       const remaining = reviewBatchIds.filter((id) => id !== currentReviewId);
       if (remaining.length > 0) {
@@ -1781,8 +1781,8 @@ export default function PaperworkReview() {
                           await updateReview({
                             reviewId: currentReviewId,
                             findings: serializeFindings(findings),
-                            reviewScope: reviewScope.trim() || undefined,
-                            notes: notes || undefined,
+                            reviewScope: reviewScope.trim(),
+                            notes,
                           });
                         } catch {
                           /* keep editing current on save error */

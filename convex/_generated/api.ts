@@ -172,10 +172,10 @@ export const api: {
       {
         aircraftId: Id<"aircraftAssets">;
         aircraftTypeId?: Id<"aircraftTypes"> | null;
-        baselineAsOfDate?: string;
-        baselineTotalCycles?: number;
-        baselineTotalLandings?: number;
-        baselineTotalTime?: number;
+        baselineAsOfDate?: string | null;
+        baselineTotalCycles?: number | null;
+        baselineTotalLandings?: number | null;
+        baselineTotalTime?: number | null;
         make?: string;
         model?: string;
         notes?: string;
@@ -183,7 +183,7 @@ export const api: {
         serial?: string;
         status?: string;
         tailNumber?: string;
-        year?: number;
+        year?: number | null;
       },
       any
     >;
@@ -2347,19 +2347,19 @@ export const api: {
       "mutation",
       "public",
       {
-        aiRootCauseAnalysis?: string;
+        aiRootCauseAnalysis?: string | null;
         closedAt?: string;
-        correctiveAction?: string;
+        correctiveAction?: string | null;
         description?: string;
-        dueDate?: string;
-        evidenceOfClosure?: string;
+        dueDate?: string | null;
+        evidenceOfClosure?: string | null;
         externalId?: string;
         issueId: Id<"entityIssues">;
         location?: string;
-        owner?: string;
-        preventiveAction?: string;
+        owner?: string | null;
+        preventiveAction?: string | null;
         regulationRef?: string;
-        rootCause?: string;
+        rootCause?: string | null;
         rootCauseCategory?:
           | "training"
           | "procedure"
@@ -2367,7 +2367,8 @@ export const api: {
           | "human_error"
           | "process"
           | "material"
-          | "management";
+          | "management"
+          | null;
         severity?: "critical" | "major" | "minor" | "observation";
         status?:
           | "open"
@@ -2376,7 +2377,7 @@ export const api: {
           | "closed"
           | "voided";
         title?: string;
-        verifiedBy?: string;
+        verifiedBy?: string | null;
       },
       any
     >;
@@ -2531,6 +2532,7 @@ export const api: {
       {
         aircraftCategories?: Array<string>;
         certifications?: Array<string>;
+        clear?: Array<string>;
         cmmcLevel?: string;
         companyName?: string;
         contactEmail?: string;
@@ -2830,7 +2832,7 @@ export const api: {
       "mutation",
       "public",
       {
-        aircraftId?: Id<"aircraftAssets">;
+        aircraftId?: Id<"aircraftAssets"> | null;
         fieldMappedOutput?: any;
         formData?: any;
         logbookEntryOutput?: string;
@@ -4058,10 +4060,10 @@ export const api: {
         assignedDate?: string;
         assignmentId: Id<"rosterAssignments">;
         clearRecurrenceOverrides?: boolean;
-        dueDate?: string;
+        dueDate?: string | null;
         evidence?: Record<string, string>;
         evidenceLink?: string;
-        graceDaysOverride?: number;
+        graceDaysOverride?: number | null;
         lastCompletedDate?: string;
         notes?: string;
         recurrenceDaysOverride?: number;
@@ -4114,11 +4116,11 @@ export const api: {
       "public",
       {
         category?: string;
-        defaultCalendarMonths?: number;
-        defaultGraceDays?: number;
+        defaultCalendarMonths?: number | null;
+        defaultGraceDays?: number | null;
         defaultIntervalUnit?: "days" | "months" | "years";
-        defaultIntervalValue?: number;
-        defaultRecurrenceDays?: number;
+        defaultIntervalValue?: number | null;
+        defaultRecurrenceDays?: number | null;
         description?: string;
         dueDateStrategy?:
           | "fixed_days"

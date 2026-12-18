@@ -71,10 +71,10 @@ export default function AircraftTypesPanel({
         await updateType({
           aircraftTypeId: editingId as any,
           name: form.name,
-          manufacturer: form.manufacturer || undefined,
-          model: form.model || undefined,
-          variant: form.variant || undefined,
-          notes: form.notes || undefined,
+          manufacturer: form.manufacturer,
+          model: form.model,
+          variant: form.variant,
+          notes: form.notes,
         });
         toast.success('Aircraft type updated');
       } else {
