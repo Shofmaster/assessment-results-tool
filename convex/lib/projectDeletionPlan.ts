@@ -108,6 +108,7 @@ export const PROJECT_TABLES: ProjectTable[] = [
   { table: "certificateProfiles", companyRowsStay: true },
   { table: "entityProfiles", companyRowsStay: true },
   { table: "shopApps", companyRowsStay: true },
+  { table: "handovers" },
 ];
 
 /** Tables that point at a project and are kept on purpose, with the reason. */

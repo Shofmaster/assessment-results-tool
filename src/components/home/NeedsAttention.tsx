@@ -31,6 +31,7 @@ export default function NeedsAttention({ projectId }: { projectId: string }) {
               (due.externalItems ?? []) as ExternalDueRow[]
             )
           : [],
+        waiting: day?.waiting as AttentionSources['waiting'],
         toClose: day?.toClose as AttentionSources['toClose'],
       }),
     [avianis, records, due, day]

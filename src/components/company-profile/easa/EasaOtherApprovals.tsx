@@ -66,7 +66,7 @@ export default function EasaOtherApprovals({ companyId, profile }: Props) {
         easaPart147Ref: form.easaPart147Ref.trim() || undefined,
         easaPart21Ref: form.easaPart21Ref.trim() || undefined,
         easaLineMaintenanceBases: lines.length ? lines : undefined,
-      } as any);
+      });
       toast.success("EASA approvals saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");
@@ -177,6 +177,7 @@ export default function EasaOtherApprovals({ companyId, profile }: Props) {
         <div className="sm:col-span-2">
           <label className="block text-[10px] text-white/45 mb-1">Line maintenance bases (one per line)</label>
           <textarea
+            aria-label="Line maintenance bases (one per line)"
             className={inputCls + " min-h-[4rem]"}
             placeholder="ICAO location codes or station names…"
             value={form.lineBases}

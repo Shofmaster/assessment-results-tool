@@ -63,6 +63,14 @@ describe('what needs attention', () => {
     ).toEqual([]);
   });
 
+  it('asks about a part on the day it is expected, not before', () => {
+    const part = (expected: string) => ({ _id: 's', tailNumber: 'N1', on: 'O-ring kit', expected });
+    const text = (expected: string) => attentionList({ waiting: [part(expected)] }, now).map((i) => i.text);
+    expect(text('2026-12-17')).toEqual(['N1: O-ring kit is expected today.']);
+    expect(text('2026-12-15')).toEqual(['N1: O-ring kit was expected Dec 15, 2026.']);
+    expect([text('2026-12-18'), text('')]).toEqual([[], []]);
+  });
+
   it('sums up a fleet of old lists in one line', () => {
     const records = ['N1', 'N2', 'N3', 'N4'].map((t) => plane(t, '2026-11-01'));
     expect(attentionList({ records }, now).map((i) => i.text)).toEqual([

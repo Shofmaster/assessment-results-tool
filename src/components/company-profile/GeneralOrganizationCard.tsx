@@ -65,7 +65,7 @@ export default function GeneralOrganizationCard({ companyId, profile }: Props) {
         operationsScope: form.operationsScope.trim() || undefined,
         smsMaturity: form.smsMaturity.trim() || undefined,
         hasSms: form.hasSms,
-      } as any);
+      });
       toast.success("Organization details saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");

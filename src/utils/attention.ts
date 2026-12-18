@@ -1,4 +1,6 @@
 import { dueListProviderLabel, type DueListProvider } from '../services/dueListImporter';
+import { MONTH_DAY_YEAR, showDate } from './dates';
+import { formatDateOnly } from './dueForecast';
 import { ageText, isOld } from './recordAge';
 import type { TimesMismatch } from './trackerTimes';
 
@@ -23,6 +25,7 @@ export interface AttentionSources {
     due: Array<{ provider: string; newest: string }>;
   }> | null;
   mismatches?: TimesMismatch[];
+  waiting?: Array<{ _id: string; tailNumber: string; on: string; expected: string }>;
   toClose?: Array<{ _id: string; tailNumber: string; description: string; status: string }>;
 }
 
@@ -57,6 +60,18 @@ export function attentionList(from: AttentionSources, now = new Date()): Attenti
         : 'Avianis has not synced by itself for over 12 hours.',
       action: 'Open Avianis settings',
       to: '/settings#integrations',
+    });
+  }
+
+  const today = formatDateOnly(now);
+  for (const s of from.waiting ?? []) {
+    if (!s.expected || s.expected > today) continue;
+    const day = s.expected === today ? 'today' : showDate(s.expected, MONTH_DAY_YEAR);
+    list.push({
+      key: `waiting-${s._id}`,
+      text: `${s.tailNumber}: ${short(s.on)} ${s.expected === today ? 'is' : 'was'} expected ${day}.`,
+      action: 'Open squawk',
+      to: `/squawk/${s._id}`,
     });
   }
 

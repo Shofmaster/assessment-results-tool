@@ -65,6 +65,10 @@ export async function buildProjectBundle(ctx: QueryCtx | MutationCtx, projectId:
       agentIds: s.agentIds, totalRounds: s.totalRounds,
       messages: s.messages, createdAt: s.createdAt,
       thinkingEnabled: s.thinkingEnabled, selfReviewMode: s.selfReviewMode,
+      faaConfig: s.faaConfig, isbaoStage: s.isbaoStage,
+      publicUseConfig: s.publicUseConfig, region: s.region,
+      isPaused: s.isPaused, currentRound: s.currentRound,
+      discrepancies: s.discrepancies, dataSummary: s.dataSummary,
     })),
     documentRevisions: documentRevisions.map((r) => ({
       originalId: r.originalId, documentName: r.documentName,
@@ -200,6 +204,19 @@ export async function insertProjectBundleContents(
       createdAt: String(sim.createdAt || now),
       thinkingEnabled: Boolean(sim.thinkingEnabled),
       selfReviewMode: String(sim.selfReviewMode || "off"),
+      faaConfig: sim.faaConfig ?? undefined,
+      isbaoStage: typeof sim.isbaoStage === "number" ? sim.isbaoStage : undefined,
+      publicUseConfig: sim.publicUseConfig
+        ? {
+            entityType: String(sim.publicUseConfig.entityType),
+            auditFocus: String(sim.publicUseConfig.auditFocus),
+          }
+        : undefined,
+      region: sim.region ? String(sim.region) : undefined,
+      isPaused: sim.isPaused === true ? true : undefined,
+      currentRound: typeof sim.currentRound === "number" ? sim.currentRound : undefined,
+      discrepancies: sim.discrepancies ?? undefined,
+      dataSummary: sim.dataSummary ?? undefined,
     });
     counts.simulationResults += 1;
   }

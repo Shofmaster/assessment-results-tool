@@ -150,6 +150,16 @@ describe('suggested checks', () => {
     ).rejects.toThrow(/No usable suggestions/);
     expect(mocks.sent).toContain('Look at the brake line fitting Result: wet');
   });
+
+  it('says which fix was on another aircraft, and does not trust its figures here', async () => {
+    const past = { id: 'a', date: '2026-11-02', problem: 'Leak', fix: 'Torqued fitting to 45 in-lb' };
+    mocks.reply = JSON.stringify({ checks: [{ text: 'Torque the fitting to 45 in-lb', refs: [] }] });
+    const ask = (otherAircraft?: string) =>
+      suggestChecks({ squawk, passages: [], past: [{ ...past, otherAircraft }], done: [] });
+    expect((await ask()).checks).toHaveLength(1);
+    await expect(ask('N2')).rejects.toThrow(/No usable suggestions/);
+    expect(mocks.sent).toContain('On N2, another aircraft');
+  });
 });
 
 describe('placeTexts', () => {

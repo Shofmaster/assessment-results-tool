@@ -6,6 +6,7 @@ import {
   type Form337GeneratedOutput,
   type Form337Input,
 } from './form337Service';
+import { todayIso } from '../utils/dates';
 
 /**
  * Fills the official FAA Form 337 (10/06) fillable PDF shipped at
@@ -246,7 +247,7 @@ export async function fillOfficialForm337Pdf(
   const templateBytes = await response.arrayBuffer();
   const bytes = await buildOfficialForm337PdfBytes(input, output, templateBytes);
   const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-  const date = new Date().toISOString().slice(0, 10);
+  const date = todayIso();
   const safeTitle = (input.title || 'form-337').replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-_]/g, '');
   downloadBlob(blob, `FAA-337-${safeTitle}-${date}.pdf`);
 }

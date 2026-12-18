@@ -20,6 +20,7 @@ import { filterAdminKbReferenceUploadFiles, fileDisplayPathForUpload } from '../
 import { getConvexErrorMessage } from '../utils/convexError';
 import { pickFoldersAccumulate } from '../utils/folderPicker';
 import { useConfirmDialog } from './confirm/ConfirmDialogProvider';
+import { todayIso } from '../utils/dates';
 
 function asConvexArray<T = any>(v: T[] | undefined | null | unknown): T[] {
   return Array.isArray(v) ? v : [];
@@ -149,7 +150,7 @@ export default function AdminKbTab({ adminScopeCompanyId, isStaff }: Props) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `kb-${agentId}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `kb-${agentId}-${todayIso()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -181,7 +182,7 @@ export default function AdminKbTab({ adminScopeCompanyId, isStaff }: Props) {
 
   return (
     <div {...getRootProps()} className="relative">
-      <input {...getInputProps()} />
+      <input {...getInputProps({ 'aria-label': 'Choose files to upload' })} />
 
       {isDragActive && (
         <div className="absolute inset-0 z-20 bg-sky/10 border-2 border-dashed border-sky-light/50 rounded-xl flex items-center justify-center backdrop-blur-sm">

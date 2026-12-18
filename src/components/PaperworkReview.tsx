@@ -77,6 +77,7 @@ import {
   reviewToPdfItem,
 } from './paperwork/paperworkReviewHelpers';
 import type { PaperworkReviewForPdf } from '../services/paperworkReviewPdfGenerator';
+import { todayIso } from '../utils/dates';
 
 export type {
   ReviewVerdict,
@@ -879,7 +880,7 @@ export default function PaperworkReview() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = todayIso();
       const label = ((currentReview as any).name ?? docIdToName.get((currentReview as any).underReviewDocumentId) ?? 'review').replace(/[^a-zA-Z0-9-_]/g, '_').slice(0, 40);
       a.download = `paperwork-review-draft-${label}-${dateStr}.pdf`;
       a.click();
@@ -1044,7 +1045,7 @@ export default function PaperworkReview() {
     const blob = new Blob([aiReportDraft], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = todayIso();
     const label = (underReviewDoc?.name ?? 'paperwork-review').replace(/[^a-zA-Z0-9-_]/g, '_').slice(0, 40);
     a.href = url;
     a.download = `paperwork-ai-report-${label}-${dateStr}.md`;
@@ -2379,7 +2380,7 @@ export default function PaperworkReview() {
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `paperwork-reviews-${new Date().toISOString().slice(0, 10)}.pdf`;
+                  a.download = `paperwork-reviews-${todayIso()}.pdf`;
                   a.click();
                   URL.revokeObjectURL(url);
                   toast.success('Reviews exported as PDF (includes drafts and completed)');
@@ -2419,7 +2420,7 @@ export default function PaperworkReview() {
                           const url = URL.createObjectURL(blob);
                           const a = document.createElement('a');
                           a.href = url;
-                          a.download = `paperwork-reviews-batch-${new Date().toISOString().slice(0, 10)}.pdf`;
+                          a.download = `paperwork-reviews-batch-${todayIso()}.pdf`;
                           a.click();
                           URL.revokeObjectURL(url);
                           toast.success(`Batch exported as one PDF (${batchReviews.length} reviews)`);

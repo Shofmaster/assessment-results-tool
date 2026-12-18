@@ -27,7 +27,7 @@ export default function UsPart65Authorizations({ companyId, profile }: Props) {
       await upsert({
         companyId: companyId as any,
         part65Authorizations: selected.length ? selected : undefined,
-      } as any);
+      });
       toast.success("Part 65 selections saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");

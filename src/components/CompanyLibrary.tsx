@@ -1912,7 +1912,7 @@ export default function CompanyLibrary() {
 
   return (
     <div {...getRootProps()} className="w-full min-w-0 h-full min-h-0 overflow-auto relative">
-      <input {...getInputProps()} />
+      <input {...getInputProps({ 'aria-label': 'Choose files to upload' })} />
 
       {isDragActive && dropzoneActive && (
         <div className="fixed inset-0 z-30 bg-sky/10 border-2 border-dashed border-sky-light/50 flex items-center justify-center backdrop-blur-sm pointer-events-none">

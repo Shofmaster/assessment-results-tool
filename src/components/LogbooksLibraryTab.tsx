@@ -20,7 +20,7 @@ import {
 } from '../hooks/useConvexData';
 import { api } from '../../convex/_generated/api';
 import { getConvexErrorMessage } from '../utils/convexError';
-import { parseLogbookText, userFacingParseError } from '../services/logbookEntryParser';
+import { detailsFromText, parseLogbookText, userFacingParseError } from '../services/logbookEntryParser';
 import type { LogbookParseDiagnostics } from '../services/logbookEntryParser';
 import { DocumentExtractor, userFacingExtractionError } from '../services/documentExtractor';
 import type { OcrExtractionResult } from '../services/documentExtractor';
@@ -583,6 +583,14 @@ export default function LogbooksLibraryTab({ projectId, aircraftId }: { projectI
               entryType: e.entryType,
               confidence: e.confidence,
               fieldConfidence: e.fieldConfidence,
+              adComplianceDetails: e.adComplianceDetails,
+              sbComplianceDetails: e.sbComplianceDetails,
+              componentMentions: e.componentMentions,
+              regulatoryBasis: e.regulatoryBasis,
+              inspectionType: e.inspectionType,
+              nextDueDate: e.nextDueDate,
+              recurrenceInterval: e.recurrenceInterval,
+              recurrenceUnit: e.recurrenceUnit,
             }));
             try {
               await addDraftEntries({
@@ -2030,6 +2038,8 @@ function AddManualEntryModal({
       if (form.returnToServiceStatement.trim())
         entry.returnToServiceStatement = form.returnToServiceStatement.trim();
       entry.hasReturnToService = form.hasReturnToService;
+
+      Object.assign(entry, detailsFromText(entry as Parameters<typeof detailsFromText>[0]));
 
       await onAdd({ projectId: projectId as any, entries: [entry] });
       // Persist signer for quick-fill

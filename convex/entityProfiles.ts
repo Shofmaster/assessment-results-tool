@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { v, type ObjectType } from "convex/values";
 import {
   requireAerogapEmployee,
   requireCompanyRole,
@@ -80,6 +80,10 @@ const profileFieldArgs = {
   itarRegistered: v.optional(v.boolean()),
   dfarsCompliant: v.optional(v.boolean()),
   icaoStateOfRegistry: v.optional(v.string()),
+  nadcapAccreditations: v.optional(v.array(v.string())),
+  cmmcLevel: v.optional(v.string()),
+  spacePrograms: v.optional(v.array(v.string())),
+  isDefenseContractor: v.optional(v.boolean()),
 } as const;
 
 function toNumber(value: unknown): number | undefined {
@@ -100,127 +104,12 @@ function parseHasSms(value: unknown): boolean | undefined {
   return undefined;
 }
 
-type ProfilePatchInput = {
-  companyName?: string;
-  legalEntityName?: string;
-  primaryLocation?: string;
-  contactName?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  repairStationType?: string;
-  facilitySquareFootage?: number;
-  employeeCount?: number;
-  operationsScope?: string;
-  certifications?: string[];
-  aircraftCategories?: string[];
-  servicesOffered?: string[];
-  hasSms?: boolean;
-  smsMaturity?: string;
-  faaCertificateNumber?: string;
-  faaChdo?: string;
-  faaCertificateDate?: string;
-  faaLastAmendmentDate?: string;
-  faaPeerGroup?: "F" | "G" | "H";
-  faaPart121Certificate?: string;
-  faaPart135Certificate?: string;
-  faaPart125Certificate?: string;
-  faaPart129Certificate?: string;
-  faaPart133Certificate?: string;
-  faaPart137Certificate?: string;
-  faaPart141Certificate?: string;
-  faaPart142Certificate?: string;
-  faaPart147Certificate?: string;
-  faaPart91KCertificate?: string;
-  faaCertTypesHeld?: Array<
-    | "145"
-    | "121"
-    | "125"
-    | "129"
-    | "133"
-    | "135"
-    | "137"
-    | "141"
-    | "142"
-    | "147"
-    | "91K"
-    | "91LOA"
-  >;
-  part65Authorizations?: string[];
-  easaApprovalRef?: string;
-  easaCompetentAuthority?: string;
-  easaPart145Expiry?: string;
-  easaPartCamoRef?: string;
-  easaPartCaoRef?: string;
-  easaPart147Ref?: string;
-  easaPart21Ref?: string;
-  easaLineMaintenanceBases?: string[];
-  easaForm4PostHolders?: Array<{ roleId: string; name: string; email?: string }>;
-  qualityStandards?: string[];
-  isbaoLevel?: string;
-  itarRegistered?: boolean;
-  dfarsCompliant?: boolean;
-  icaoStateOfRegistry?: string;
-};
-
-function buildPatch(args: ProfilePatchInput, now: string) {
+function buildPatch(args: ObjectType<typeof profileFieldArgs>, now: string) {
   // Only include fields that were explicitly provided — Convex treats explicit
   // `undefined` in a patch as "unset this field", which would wipe data
   // managed by other tabs (EASA, cert holdings, etc.) when one tab saves.
-  const full: Record<string, unknown> = {
-    companyName: args.companyName,
-    legalEntityName: args.legalEntityName,
-    primaryLocation: args.primaryLocation,
-    contactName: args.contactName,
-    contactEmail: args.contactEmail,
-    contactPhone: args.contactPhone,
-    repairStationType: args.repairStationType,
-    facilitySquareFootage: args.facilitySquareFootage,
-    employeeCount: args.employeeCount,
-    operationsScope: args.operationsScope,
-    certifications: args.certifications,
-    aircraftCategories: args.aircraftCategories,
-    servicesOffered: args.servicesOffered,
-    hasSms: args.hasSms,
-    smsMaturity: args.smsMaturity,
-    faaCertificateNumber: args.faaCertificateNumber,
-    faaChdo: args.faaChdo,
-    faaCertificateDate: args.faaCertificateDate,
-    faaLastAmendmentDate: args.faaLastAmendmentDate,
-    faaPeerGroup: args.faaPeerGroup,
-    faaPart121Certificate: args.faaPart121Certificate,
-    faaPart135Certificate: args.faaPart135Certificate,
-    faaPart125Certificate: args.faaPart125Certificate,
-    faaPart129Certificate: args.faaPart129Certificate,
-    faaPart133Certificate: args.faaPart133Certificate,
-    faaPart137Certificate: args.faaPart137Certificate,
-    faaPart141Certificate: args.faaPart141Certificate,
-    faaPart142Certificate: args.faaPart142Certificate,
-    faaPart147Certificate: args.faaPart147Certificate,
-    faaPart91KCertificate: args.faaPart91KCertificate,
-    faaCertTypesHeld: args.faaCertTypesHeld,
-    part65Authorizations: args.part65Authorizations,
-    easaApprovalRef: args.easaApprovalRef,
-    easaCompetentAuthority: args.easaCompetentAuthority,
-    easaPart145Expiry: args.easaPart145Expiry,
-    easaPartCamoRef: args.easaPartCamoRef,
-    easaPartCaoRef: args.easaPartCaoRef,
-    easaPart147Ref: args.easaPart147Ref,
-    easaPart21Ref: args.easaPart21Ref,
-    easaLineMaintenanceBases: args.easaLineMaintenanceBases,
-    easaForm4PostHolders: args.easaForm4PostHolders,
-    qualityStandards: args.qualityStandards,
-    isbaoLevel: args.isbaoLevel,
-    itarRegistered: args.itarRegistered,
-    dfarsCompliant: args.dfarsCompliant,
-    icaoStateOfRegistry: args.icaoStateOfRegistry,
-    lastSyncedAt: now,
-    updatedAt: now,
-  };
-  // updatedAt and lastSyncedAt are always set above; assert their presence so
-  // TS sees them when this patch is spread into a `db.insert`.
-  return Object.fromEntries(
-    Object.entries(full).filter(([, v]) => v !== undefined),
-  ) as Record<string, unknown> & { updatedAt: string; lastSyncedAt: string };
+  const given = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
+  return { ...(given as typeof args), lastSyncedAt: now, updatedAt: now };
 }
 
 export const getByProject = query({
@@ -309,10 +198,12 @@ export const upsert = mutation({
 export const upsertByCompany = mutation({
   args: {
     companyId: v.id("companies"),
+    /** Fields the person emptied. A field that is only missing is left alone. */
+    clear: v.optional(v.array(v.string())),
     ...profileFieldArgs,
   },
   handler: async (ctx, args) => {
-    const { companyId, ...fields } = args;
+    const { companyId, clear = [], ...fields } = args;
     const userId = await requireCompanyRole(ctx, companyId, ["company_admin", "company_manager"]);
     const now = new Date().toISOString();
     const patch = buildPatch(fields, now);
@@ -321,7 +212,11 @@ export const upsertByCompany = mutation({
       .withIndex("by_companyId", (q) => q.eq("companyId", companyId))
       .unique();
     if (existing) {
-      await ctx.db.patch(existing._id, patch);
+      const emptied = clear.filter((field) => field in profileFieldArgs);
+      await ctx.db.patch(existing._id, {
+        ...Object.fromEntries(emptied.map((field) => [field, undefined])),
+        ...patch,
+      });
       return existing._id;
     }
     return await ctx.db.insert("entityProfiles", {

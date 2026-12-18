@@ -1916,7 +1916,7 @@ export default function SplashPage() {
               disabled={isLoading}
               className={`w-full shrink-0 rounded-xl px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 md:w-auto ${
                 isDarkMode
-                  ? 'bg-sky hover:bg-sky-light'
+                  ? 'bg-sky-700 hover:bg-sky-600'
                   : 'bg-sky-600 hover:bg-sky-700 shadow-sm shadow-sky-700/25'
               }`}
             >
@@ -2266,7 +2266,7 @@ export default function SplashPage() {
                       aria-pressed={reportScope === 'latest'}
                       className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         reportScope === 'latest'
-                          ? 'bg-sky text-white'
+                          ? 'bg-sky-700 text-white'
                           : isDarkMode
                             ? 'bg-white/5 text-white/70 hover:bg-white/10'
                             : 'bg-white text-slate-600 hover:bg-slate-100'
@@ -2280,7 +2280,7 @@ export default function SplashPage() {
                       aria-pressed={reportScope === 'all'}
                       className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         reportScope === 'all'
-                          ? 'bg-sky text-white'
+                          ? 'bg-sky-700 text-white'
                           : isDarkMode
                             ? 'bg-white/5 text-white/70 hover:bg-white/10'
                             : 'bg-white text-slate-600 hover:bg-slate-100'
@@ -2373,7 +2373,7 @@ export default function SplashPage() {
                       type="button"
                       onClick={handleCreateChecklistFromAnswer}
                       disabled={isCreatingChecklist}
-                      className="rounded-lg bg-sky px-3 py-2 text-xs font-semibold text-white hover:bg-sky-light disabled:cursor-not-allowed disabled:opacity-60"
+                      className="rounded-lg bg-sky-700 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isCreatingChecklist ? 'Creating checklist...' : 'Create checklist'}
                     </button>

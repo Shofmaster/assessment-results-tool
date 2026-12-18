@@ -116,6 +116,9 @@ export const add = mutation({
     selfReviewMode: v.string(),
     faaConfig: v.optional(v.any()),
     isbaoStage: v.optional(v.number()),
+    publicUseConfig: v.optional(v.object({ entityType: v.string(), auditFocus: v.string() })),
+    /** Which region's reference documents were used. */
+    region: v.optional(v.string()),
     isPaused: v.optional(v.boolean()),
     currentRound: v.optional(v.number()),
     discrepancies: v.optional(v.any()),
@@ -139,6 +142,8 @@ export const add = mutation({
       selfReviewMode: args.selfReviewMode,
       faaConfig: args.faaConfig,
       isbaoStage: args.isbaoStage,
+      publicUseConfig: args.publicUseConfig,
+      region: args.region,
       isPaused: args.isPaused,
       currentRound: args.currentRound,
       discrepancies: args.discrepancies,

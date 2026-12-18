@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
+import { logbookDetails } from "./lib/logbookDetails";
 import { assertInProject } from "./lib/tenantScope";
 
 const draftEntryValidator = v.object({
@@ -25,6 +26,7 @@ const draftEntryValidator = v.object({
   fieldConfidence: v.optional(v.any()),
   userVerified: v.optional(v.boolean()),
   bookVolume: v.optional(v.string()),
+  ...logbookDetails,
 });
 
 export const listByAircraft = query({
@@ -152,31 +154,11 @@ export const importSelected = mutation({
       if (draft.projectId !== args.projectId) continue;
       if (draft.aircraftId !== args.aircraftId) continue;
 
+      // Everything read from the page goes with it, not a list that can fall behind.
+      const { _id, _creationTime, sourceDiscrepancyId: _squawk, ...entry } = draft;
       const entryId = await ctx.db.insert("logbookEntries", {
-        projectId: draft.projectId,
+        ...entry,
         userId,
-        aircraftId: draft.aircraftId,
-        sourceDocumentId: draft.sourceDocumentId,
-        sourcePage: draft.sourcePage,
-        rawText: draft.rawText,
-        entryDate: draft.entryDate,
-        workPerformed: draft.workPerformed,
-        ataChapter: draft.ataChapter,
-        adReferences: draft.adReferences,
-        sbReferences: draft.sbReferences,
-        adSbReferences: draft.adSbReferences,
-        totalTimeAtEntry: draft.totalTimeAtEntry,
-        totalCyclesAtEntry: draft.totalCyclesAtEntry,
-        totalLandingsAtEntry: draft.totalLandingsAtEntry,
-        signerName: draft.signerName,
-        signerCertNumber: draft.signerCertNumber,
-        signerCertType: draft.signerCertType,
-        returnToServiceStatement: draft.returnToServiceStatement,
-        hasReturnToService: draft.hasReturnToService,
-        entryType: draft.entryType,
-        confidence: draft.confidence,
-        fieldConfidence: draft.fieldConfidence,
-        userVerified: draft.userVerified,
         createdAt: now,
         updatedAt: now,
       });

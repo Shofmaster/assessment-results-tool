@@ -322,6 +322,7 @@ export type DataModel = {
         done?: string;
         finishedAt?: string;
         found?: string;
+        lastBy?: { at: string; name: string; userId: string };
         outcome?: "fixed" | "no_fault" | "deferred";
         parts?: Array<{
           description: string;
@@ -332,6 +333,7 @@ export type DataModel = {
         }>;
         startedAt: string;
         statusBefore?: string;
+        waiting?: null | { expected: string; on: string };
         writeUp?: {
           basis: string;
           correctiveAction: string;
@@ -377,10 +379,17 @@ export type DataModel = {
       | "flow.done"
       | "flow.finishedAt"
       | "flow.found"
+      | "flow.lastBy"
+      | "flow.lastBy.at"
+      | "flow.lastBy.name"
+      | "flow.lastBy.userId"
       | "flow.outcome"
       | "flow.parts"
       | "flow.startedAt"
       | "flow.statusBefore"
+      | "flow.waiting"
+      | "flow.waiting.expected"
+      | "flow.waiting.on"
       | "flow.writeUp"
       | "flow.writeUp.basis"
       | "flow.writeUp.correctiveAction"
@@ -404,6 +413,11 @@ export type DataModel = {
       by_aircraftId: ["aircraftId", "_creationTime"];
       by_avianisExternalId: ["avianisExternalId", "_creationTime"];
       by_projectId: ["projectId", "_creationTime"];
+      by_projectId_finishedAt: [
+        "projectId",
+        "flow.finishedAt",
+        "_creationTime",
+      ];
       by_projectId_status: ["projectId", "status", "_creationTime"];
     };
     searchIndexes: {
@@ -3078,6 +3092,42 @@ export type DataModel = {
     searchIndexes: {};
     vectorIndexes: {};
   };
+  handovers: {
+    document: {
+      author: string;
+      createdAt: string;
+      lines: Array<{
+        detail: string;
+        kind: "started" | "new" | "finished";
+        squawkId: Id<"aircraftDiscrepancies">;
+        tailNumber: string;
+        text: string;
+      }>;
+      note: string;
+      projectId: Id<"projects">;
+      readBy: Array<{ at: string; name: string; userId: string }>;
+      userId: string;
+      _id: Id<"handovers">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "author"
+      | "createdAt"
+      | "lines"
+      | "note"
+      | "projectId"
+      | "readBy"
+      | "userId";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
   inspectionScheduleItems: {
     document: {
       ataChapter?: string | null;
@@ -4433,6 +4483,8 @@ export type DataModel = {
       name: string;
       originalId: string;
       projectId: Id<"projects">;
+      publicUseConfig?: { auditFocus: string; entityType: string };
+      region?: string;
       selfReviewMode: string;
       thinkingEnabled: boolean;
       totalRounds: number;
@@ -4457,6 +4509,10 @@ export type DataModel = {
       | "name"
       | "originalId"
       | "projectId"
+      | "publicUseConfig"
+      | "publicUseConfig.auditFocus"
+      | "publicUseConfig.entityType"
+      | "region"
       | "selfReviewMode"
       | "thinkingEnabled"
       | "totalRounds"

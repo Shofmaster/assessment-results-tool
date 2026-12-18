@@ -5,13 +5,14 @@ import { requireProjectAccess } from "./_helpers";
 const SCAN = 200;
 const ISSUES_SHOWN = 5;
 const STARTED_SHOWN = 5;
+const WAITING_SHOWN = 20;
 const SEVERITY = ["critical", "major", "minor", "observation"];
 
 /** What the shop's home screen shows: aircraft with open squawks, and open issues. */
 export const today = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, { projectId }) => {
-    await requireProjectAccess(ctx, projectId);
+    const userId = await requireProjectAccess(ctx, projectId);
 
     const squawks = (
       await Promise.all(
@@ -30,15 +31,21 @@ export const today = query({
     const started = squawks.filter((s) => s.flow && !s.flow.finishedAt);
     started.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const inProgress = [];
+    const waiting = [];
     for (const squawk of started) {
-      if (inProgress.length === STARTED_SHOWN) break;
+      const stopped = squawk.flow?.waiting?.on.trim() ? squawk.flow.waiting : null;
+      if (stopped ? waiting.length === WAITING_SHOWN : inProgress.length === STARTED_SHOWN) continue;
       const plane = await ctx.db.get(squawk.aircraftId);
       if (!plane || (plane.status ?? "active") !== "active") continue;
-      inProgress.push({
+      const row = {
         _id: squawk._id,
         tailNumber: plane.tailNumber,
         description: squawk.description.slice(0, 200),
-      });
+        otherPerson:
+          squawk.flow?.lastBy && squawk.flow.lastBy.userId !== userId ? squawk.flow.lastBy.name : null,
+      };
+      if (stopped) waiting.push({ ...row, on: stopped.on.trim(), expected: stopped.expected });
+      else inProgress.push(row);
     }
 
     // Finished here, but a sync since then still lists it as needing work. A squawk
@@ -109,6 +116,7 @@ export const today = query({
     return {
       aircraft,
       inProgress,
+      waiting,
       toClose,
       issueCount: issues.length,
       issues: issues.slice(0, ISSUES_SHOWN).map((i) => ({

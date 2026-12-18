@@ -288,6 +288,26 @@ export default defineSchema({
     .index("by_companyId", ["companyId"])
     .index("by_projectId", ["projectId"]),
 
+  /** What one shift leaves for the next (convex/handovers.ts). */
+  handovers: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    author: v.string(),
+    note: v.string(),
+    /** The squawks as they stood when it was written. */
+    lines: v.array(
+      v.object({
+        squawkId: v.id("aircraftDiscrepancies"),
+        kind: v.union(v.literal("started"), v.literal("new"), v.literal("finished")),
+        tailNumber: v.string(),
+        text: v.string(),
+        detail: v.string(),
+      }),
+    ),
+    createdAt: v.string(),
+    readBy: v.array(v.object({ userId: v.string(), name: v.string(), at: v.string() })),
+  }).index("by_projectId", ["projectId"]),
+
   projects: defineTable({
     userId: v.string(),
     companyId: v.optional(v.id("companies")),
@@ -497,6 +517,9 @@ export default defineSchema({
     selfReviewMode: v.string(),
     faaConfig: v.optional(v.any()),
     isbaoStage: v.optional(v.number()),
+    publicUseConfig: v.optional(v.object({ entityType: v.string(), auditFocus: v.string() })),
+    /** Which region's reference documents were used. */
+    region: v.optional(v.string()),
     isPaused: v.optional(v.boolean()),
     currentRound: v.optional(v.number()),
     discrepancies: v.optional(v.any()),
@@ -1831,6 +1854,7 @@ export default defineSchema({
     .index("by_aircraftId", ["aircraftId"])
     .index("by_avianisExternalId", ["avianisExternalId"])
     .index("by_projectId_status", ["projectId", "status"])
+    .index("by_projectId_finishedAt", ["projectId", "flow.finishedAt"])
     .searchIndex("by_description", {
       searchField: "description",
       filterFields: ["projectId", "aircraftId", "status"],

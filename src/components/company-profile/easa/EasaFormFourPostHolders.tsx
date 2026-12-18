@@ -54,7 +54,7 @@ export default function EasaFormFourPostHolders({ companyId, profile }: Props) {
       await upsert({
         companyId: companyId as any,
         easaForm4PostHolders: payload.length ? payload : undefined,
-      } as any);
+      });
       toast.success("Form 4 post-holders saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed");

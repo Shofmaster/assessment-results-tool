@@ -3,6 +3,7 @@
  */
 
 import { downloadBlob } from './downloadBlob';
+import { todayIso } from './dates';
 
 export interface AssessmentExportItem {
   data: Record<string, unknown>;
@@ -17,7 +18,7 @@ export function downloadAssessmentJson(
 ): void {
   const companyName = (options?.companyName ?? (data.companyName as string) ?? 'assessment').toString();
   const safeName = companyName.replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
-  const date = new Date().toISOString().split('T')[0];
+  const date = todayIso();
   const filename = options?.filename ?? `assessment-${safeName}-${date}.json`;
   const json = JSON.stringify(data, null, 2);
   downloadBlob(new Blob([json], { type: 'application/json' }), filename);
@@ -25,7 +26,7 @@ export function downloadAssessmentJson(
 
 /** Trigger browser download of all assessments as a single JSON file. */
 export function downloadAssessmentsExport(items: AssessmentExportItem[]): void {
-  const date = new Date().toISOString().split('T')[0];
+  const date = todayIso();
   const filename = `assessments-export-${date}.json`;
   const payload = items.map(({ data, companyName, importedAt }) => ({
     data,

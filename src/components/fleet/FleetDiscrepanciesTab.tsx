@@ -3,11 +3,23 @@ import { Link } from 'react-router';
 import { FiAlertTriangle, FiSearch } from 'react-icons/fi';
 import type { AircraftAsset } from '../../types/aircraftAsset';
 import type { AircraftDiscrepancy } from '../../types/discrepancy';
+import { MONTH_DAY_YEAR, showDate } from '../../utils/dates';
 import DiscrepancyResearchModal from '../DiscrepancyResearchModal';
 import { GlassCard } from '../ui';
 
-const STATUS_FILTERS = ['all', 'open', 'deferred', 'resolved'] as const;
+const STATUS_FILTERS = ['all', 'open', 'waiting', 'deferred', 'finished'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+/**
+ * Where a squawk stands for the shop. Avianis says when one is closed there; one
+ * finished here is finished work, even while Avianis still lists it as open.
+ */
+function stateOf(d: AircraftDiscrepancy): Exclude<StatusFilter, 'all'> {
+  if (d.status === 'resolved' || d.status === 'closed') return 'finished';
+  if (d.status === 'deferred') return 'deferred';
+  if (d.flow?.finishedAt) return 'finished';
+  return d.flow?.waiting?.on.trim() ? 'waiting' : 'open';
+}
 
 function statusColor(status: string): string {
   switch (status) {
@@ -15,25 +27,12 @@ function statusColor(status: string): string {
       return 'bg-rose-500/20 text-rose-300';
     case 'deferred':
       return 'bg-amber-500/20 text-amber-300';
-    case 'resolved':
-    case 'closed':
+    case 'waiting':
+      return 'bg-sky/20 text-sky-lighter';
+    case 'finished':
       return 'bg-green-500/20 text-green-300';
     default:
       return 'bg-white/10 text-white/70';
-  }
-}
-
-/** Sort key: open first, then deferred, then everything closed out. */
-function statusOrder(s: string): number {
-  switch (s) {
-    case 'open':
-      return 0;
-    case 'deferred':
-      return 1;
-    case 'resolved':
-      return 2;
-    default:
-      return 3;
   }
 }
 
@@ -63,7 +62,7 @@ export default function FleetDiscrepanciesTab({
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: discrepancies.length };
-    for (const d of discrepancies) c[d.status] = (c[d.status] ?? 0) + 1;
+    for (const d of discrepancies) c[stateOf(d)] = (c[stateOf(d)] ?? 0) + 1;
     return c;
   }, [discrepancies]);
 
@@ -71,18 +70,18 @@ export default function FleetDiscrepanciesTab({
     const q = search.trim().toLowerCase();
     return discrepancies
       .filter((d) => {
-        if (status !== 'all' && d.status !== status) return false;
+        if (status !== 'all' && stateOf(d) !== status) return false;
         if (tailId && d.aircraftId !== tailId) return false;
-        if (q && !d.description.toLowerCase().includes(q) && !(d.ataChapter ?? '').includes(q))
-          return false;
-        return true;
+        return [d.description, d.ataChapter, d.flow?.waiting?.on, tailById.get(d.aircraftId)].some(
+          (text) => text?.toLowerCase().includes(q)
+        );
       })
       .sort((a, b) => {
-        const diff = statusOrder(a.status) - statusOrder(b.status);
+        const diff = STATUS_FILTERS.indexOf(stateOf(a)) - STATUS_FILTERS.indexOf(stateOf(b));
         if (diff !== 0) return diff;
         return (b.discoveredAt ?? '').localeCompare(a.discoveredAt ?? '');
       });
-  }, [discrepancies, status, tailId, search]);
+  }, [discrepancies, status, tailId, search, tailById]);
 
   return (
     <div className="space-y-4">
@@ -139,7 +138,7 @@ export default function FleetDiscrepanciesTab({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search description or ATA chapter"
+            placeholder="Search description, tail number or ATA chapter"
             className="w-full rounded-xl border border-white/20 bg-white/10 py-2.5 pl-10 pr-3 focus:border-sky-light focus:outline-none"
           />
         </div>
@@ -157,18 +156,28 @@ export default function FleetDiscrepanciesTab({
             {filtered.map((d) => (
               <li key={d._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${statusColor(d.status)}`}
+                  className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${statusColor(stateOf(d))}`}
                 >
-                  {d.status}
+                  {stateOf(d)}
                 </span>
                 <span className="font-display text-sm font-bold text-white">
                   {tailById.get(d.aircraftId) ?? '—'}
                 </span>
                 {d.ataChapter && <span className="text-xs text-white/50">ATA {d.ataChapter}</span>}
-                <span className="min-w-[200px] flex-1 text-sm">{d.description}</span>
+                <span className="min-w-[200px] flex-1 text-sm">
+                  {d.description}
+                  {stateOf(d) === 'waiting' ? (
+                    <span className="block text-white/70">
+                      Waiting on {d.flow?.waiting?.on}
+                      {d.flow?.waiting?.expected
+                        ? `, expected ${showDate(d.flow.waiting.expected, MONTH_DAY_YEAR)}`
+                        : ''}
+                    </span>
+                  ) : null}
+                </span>
                 {d.discoveredAt && (
                   <span className="text-xs text-white/50">
-                    {new Date(d.discoveredAt).toLocaleDateString()}
+                    {showDate(d.discoveredAt)}
                   </span>
                 )}
                 <Link

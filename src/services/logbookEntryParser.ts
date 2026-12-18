@@ -9,6 +9,7 @@ import type {
   ComponentMention,
   InspectionSubType,
 } from '../types/logbook';
+import { inferInspectionType, inferRegulatoryBasis } from '../../convex/lib/recurringWork';
 
 // ─── Document classification ──────────────────────────────────────────────────
 
@@ -1003,6 +1004,24 @@ function normalizeEntry(raw: Record<string, unknown>): ParsedLogEntry {
   return enrichEntry(entry);
 }
 
+/** The same reading of the words, for an entry somebody typed in. Adds only what it lacks. */
+export function detailsFromText(entry: Pick<ParsedLogEntry, 'rawText' | 'workPerformed' | 'entryType'>) {
+  const read = enrichEntry({ ...entry, confidence: 1, fieldConfidence: {} });
+  return Object.fromEntries(
+    (
+      [
+        'adComplianceDetails',
+        'sbComplianceDetails',
+        'componentMentions',
+        'regulatoryBasis',
+        'inspectionType',
+        'recurrenceInterval',
+        'recurrenceUnit',
+      ] as const
+    ).flatMap((key) => (read[key] === undefined ? [] : [[key, read[key]]])),
+  );
+}
+
 /**
  * Apply deterministic post-processing to fill gaps Claude may have left.
  * This catches things the LLM might miss and validates/corrects its output.
@@ -1375,43 +1394,6 @@ function extractPartNumbersFromText(text: string): string[] {
     results.push(match[1]);
   }
   return Array.from(new Set(results));
-}
-
-/**
- * Infer inspection sub-type from text.
- */
-function inferInspectionType(textLower: string): InspectionSubType | undefined {
-  if (/\bannual\s*(?:inspection|insp)\b/i.test(textLower)) return 'annual';
-  if (/\b100[\s-]*(?:hr|hour)\s*(?:inspection|insp)\b/i.test(textLower)) return '100_hour';
-  if (/\bprogressive\s*(?:inspection|insp)\b/i.test(textLower)) return 'progressive';
-  if (/\bcondition\s*(?:inspection|insp)\b/i.test(textLower)) return 'condition';
-  if (/\bphase\s*\d+\s*(?:inspection|insp)\b/i.test(textLower)) return 'phase';
-  if (/\b(?:ICA|continued\s*airworthiness)\s*(?:inspection|insp)\b/i.test(textLower)) return 'ica';
-  if (/\bconformity\s*(?:inspection|insp)\b/i.test(textLower)) return 'conformity';
-  if (/\bpre[\s-]*purchase\s*(?:inspection|insp|eval)\b/i.test(textLower)) return 'pre_purchase';
-  return undefined;
-}
-
-/**
- * Infer regulatory basis (CFR section) from text.
- */
-function inferRegulatoryBasis(textLower: string): string | undefined {
-  // Direct CFR references
-  if (/\b91\.413\b/.test(textLower)) return '91.413';
-  if (/\b91\.411\b/.test(textLower)) return '91.411';
-  if (/\b91\.207\b/.test(textLower)) return '91.207';
-  if (/\b91\.409\b/.test(textLower)) return '91.409';
-  if (/\b91\.417\b/.test(textLower)) return '91.417';
-  if (/\b91\.403\b/.test(textLower)) return '91.403';
-
-  // Infer from content when no direct reference
-  if (/\btransponder\s*(?:check|test|certification|inspect)/i.test(textLower)) return '91.413';
-  if (/\baltimeter\s*(?:and\s*)?(?:static\s*)?(?:system\s*)?(?:check|test|certification)/i.test(textLower)) return '91.411';
-  if (/\bpitot[\s-]*static\s*(?:check|test|certification)/i.test(textLower)) return '91.411';
-  if (/\bELT\s*(?:check|test|inspect|battery|certification)/i.test(textLower)) return '91.207';
-  if (/\bADS[\s-]*B\s*(?:check|compliance|certif)/i.test(textLower)) return '91.225';
-  if (/\bRVSM\s*(?:check|compliance|certif)/i.test(textLower)) return '91.180';
-  return undefined;
 }
 
 /**

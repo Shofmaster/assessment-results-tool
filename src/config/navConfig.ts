@@ -374,6 +374,17 @@ export const NAV_ITEMS: NavItemDef[] = [
     showInSidebar: false,
     showInSplash: true,
   },
+  {
+    id: 'handover',
+    label: 'Shift Handover',
+    path: '/handover',
+    icon: 'clipboard',
+    keywords: ['handover', 'hand over', 'turnover', 'pass down', 'end of shift', 'shift'],
+    description: 'Leave the next shift what was worked and what they should know',
+    requires: ['logbook'],
+    showInSidebar: false,
+    showInSplash: true,
+  },
 
   // Primary (above collapsible groups) — Fleet left Operations so it stays visible
   // when groups default to collapsed.

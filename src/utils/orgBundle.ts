@@ -1,3 +1,5 @@
+import { todayIso } from './dates';
+
 export const ORG_BUNDLE_VERSION = '1.0.0';
 
 export const ORG_BUNDLE_SCOPE = {
@@ -275,7 +277,7 @@ export function orgBundleFilename(companyName: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = todayIso();
   return `${slug || 'organization'}-${stamp}.aqo.json`;
 }
 

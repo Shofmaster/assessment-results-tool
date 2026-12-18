@@ -1,3 +1,5 @@
+import { todayIso } from './dates';
+
 export const PROJECT_BUNDLE_VERSION = '2.0.0';
 
 export const PROJECT_BUNDLE_SCOPE = {
@@ -60,7 +62,7 @@ export function bundleFilename(projectName: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = todayIso();
   return `${slug || 'project'}-${stamp}.aqp.json`;
 }
 
