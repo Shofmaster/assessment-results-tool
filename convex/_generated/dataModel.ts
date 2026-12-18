@@ -290,6 +290,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_aircraftId: ["aircraftId", "_creationTime"];
       by_aircraftId_status: ["aircraftId", "status", "_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
       by_serialNumber: ["serialNumber", "_creationTime"];
     };
     searchIndexes: {};
@@ -1193,6 +1194,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_checklistItemId: ["checklistItemId", "_creationTime"];
       by_checklistRunId: ["checklistRunId", "_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};
@@ -1232,6 +1234,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_checklistItemId: ["checklistItemId", "_creationTime"];
       by_checklistRunId: ["checklistRunId", "_creationTime"];
+      by_projectId: ["projectId", "_creationTime"];
       by_storageId: ["storageId", "_creationTime"];
     };
     searchIndexes: {};
@@ -3782,6 +3785,74 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_projectId_agentId: ["projectId", "agentId", "_creationTime"];
       by_storageId: ["storageId", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
+  projectDeletions: {
+    document: {
+      deletedAt: number;
+      filesDeleted: number;
+      project: {
+        companyId?: Id<"companies">;
+        createdAt: string;
+        description?: string;
+        mirror?: {
+          contentHash?: string;
+          origin: string;
+          originId: string;
+          syncedAt: string;
+        };
+        name: string;
+        searchIndexVersion?: number;
+        updatedAt: string;
+        userId: string;
+      };
+      projectId: Id<"projects">;
+      requestedBy: string;
+      restoredProjectId?: Id<"projects">;
+      rowsDeleted: number;
+      status:
+        | "held"
+        | "erasing"
+        | "erased"
+        | "restoring"
+        | "restoreSweep"
+        | "restored";
+      updatedAt: number;
+      _id: Id<"projectDeletions">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "deletedAt"
+      | "filesDeleted"
+      | "project"
+      | "project.companyId"
+      | "project.createdAt"
+      | "project.description"
+      | "project.mirror"
+      | "project.mirror.contentHash"
+      | "project.mirror.origin"
+      | "project.mirror.originId"
+      | "project.mirror.syncedAt"
+      | "project.name"
+      | "project.searchIndexVersion"
+      | "project.updatedAt"
+      | "project.userId"
+      | "projectId"
+      | "requestedBy"
+      | "restoredProjectId"
+      | "rowsDeleted"
+      | "status"
+      | "updatedAt";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_companyId: ["project.companyId", "_creationTime"];
+      by_status_updatedAt: ["status", "updatedAt", "_creationTime"];
+      by_userId: ["project.userId", "_creationTime"];
     };
     searchIndexes: {};
     vectorIndexes: {};

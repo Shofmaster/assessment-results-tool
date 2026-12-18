@@ -309,6 +309,48 @@ export default defineSchema({
     .index("by_companyId_updatedAt", ["companyId", "updatedAt"])
     .index("by_mirror_originId", ["mirror.originId"]),
 
+  /**
+   * One row per deleted project, written as the project row goes. It is what a
+   * project is restored from while its data is held, what a stalled erase or
+   * restore resumes from, and afterwards the only record that it existed.
+   */
+  projectDeletions: defineTable({
+    projectId: v.id("projects"),
+    /** The project row as it was. */
+    project: v.object({
+      userId: v.string(),
+      companyId: v.optional(v.id("companies")),
+      name: v.string(),
+      description: v.optional(v.string()),
+      createdAt: v.string(),
+      updatedAt: v.string(),
+      searchIndexVersion: v.optional(v.number()),
+      mirror: v.optional(mirrorOriginValidator),
+    }),
+    requestedBy: v.string(),
+    /**
+     * held -> erasing -> erased, or held -> restoring -> restoreSweep -> restored.
+     * The sweep catches rows written by work already running at the time.
+     */
+    status: v.union(
+      v.literal("held"),
+      v.literal("erasing"),
+      v.literal("erased"),
+      v.literal("restoring"),
+      v.literal("restoreSweep"),
+      v.literal("restored"),
+    ),
+    /** A restored project is a new row, because an id cannot be used twice. */
+    restoredProjectId: v.optional(v.id("projects")),
+    rowsDeleted: v.number(),
+    filesDeleted: v.number(),
+    deletedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status_updatedAt", ["status", "updatedAt"])
+    .index("by_companyId", ["project.companyId"])
+    .index("by_userId", ["project.userId"]),
+
   assessments: defineTable({
     projectId: v.id("projects"),
     userId: v.string(),
@@ -1440,6 +1482,7 @@ export default defineSchema({
     caption: v.optional(v.string()),
     createdAt: v.string(),
   })
+    .index("by_projectId", ["projectId"])
     .index("by_checklistRunId", ["checklistRunId"])
     .index("by_checklistItemId", ["checklistItemId"])
     .index("by_storageId", ["storageId"]),
@@ -1456,6 +1499,7 @@ export default defineSchema({
     commentType: v.union(v.literal("comment"), v.literal("activity")),
     createdAt: v.string(),
   })
+    .index("by_projectId", ["projectId"])
     .index("by_checklistRunId", ["checklistRunId"])
     .index("by_checklistItemId", ["checklistItemId"]),
 
@@ -2086,6 +2130,7 @@ export default defineSchema({
     createdAt: v.string(),
     updatedAt: v.string(),
   })
+    .index("by_projectId", ["projectId"])
     .index("by_aircraftId", ["aircraftId"])
     .index("by_aircraftId_status", ["aircraftId", "status"])
     .index("by_serialNumber", ["serialNumber"]),

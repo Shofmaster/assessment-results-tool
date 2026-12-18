@@ -8,6 +8,7 @@ import {
   requireOwnerOrAerogapPrivileged,
   requireRevisionOfManual,
 } from "./_helpers";
+import { withLiveProject } from "./lib/tenantScope";
 import { peopleForSubjects } from "./lib/resolvePersonLabel";
 
 function normalizeRevisionToken(value?: string | null): string | null {
@@ -56,12 +57,13 @@ export const listForCurrentUser = query({
     const userId = await requireAuth(ctx);
     const privileged = await checkIsAerogapPrivileged(ctx, userId);
     if (privileged) {
-      return await ctx.db.query("manuals").collect();
+      return await withLiveProject(ctx, await ctx.db.query("manuals").collect());
     }
-    return await ctx.db
+    const own = await ctx.db
       .query("manuals")
       .withIndex("by_userId", (q: any) => q.eq("userId", userId))
       .collect();
+    return await withLiveProject(ctx, own);
   },
 });
 
@@ -70,7 +72,7 @@ export const listAllForEmployee = query({
   args: {},
   handler: async (ctx) => {
     await requireAerogapEmployee(ctx);
-    const manuals = await ctx.db.query("manuals").collect();
+    const manuals = await withLiveProject(ctx, await ctx.db.query("manuals").collect());
 
     // Attach a display name. Raw Clerk / local subjects are not shown on cards.
     const userIds = manuals.map((m: any) => m.userId as string);
@@ -94,7 +96,7 @@ export const listUsersWithManualStats = query({
   handler: async (ctx) => {
     await requireAerogapEmployee(ctx);
     const allUsers = await ctx.db.query("users").collect();
-    const allManuals = await ctx.db.query("manuals").collect();
+    const allManuals = await withLiveProject(ctx, await ctx.db.query("manuals").collect());
 
     return allUsers
       .filter((u: any) => u.role === "user" || u.role === "aerogap_employee")

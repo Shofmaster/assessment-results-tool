@@ -1,9 +1,9 @@
 import { internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
 import { checkIsAerogapPrivileged, requireAuth, requireCompanyRole, requireProjectOwner } from "./_helpers";
 import { assertBundleVersion } from "./lib/projectBundle";
 import { buildProjectBundle, insertProjectBundleContents } from "./lib/projectBundleOps";
+import { holdDeletedProject } from "./projectDeletion";
 
 /**
  * Portable project bundle. The format and the read/insert logic live in
@@ -176,79 +176,16 @@ export const update = mutation({
 export const remove = mutation({
   args: { projectId: v.id("projects"), confirmName: v.string() },
   handler: async (ctx, args) => {
-    await requireProjectOwner(ctx, args.projectId);
+    const userId = await requireProjectOwner(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
     if (!project) throw new Error("Project not found");
     if (project.name.trim() !== args.confirmName.trim()) {
       throw new Error("Project name does not match — deletion cancelled");
     }
 
-    // Cascade delete all child records
-    const tables = [
-      "assessments",
-      "documents",
-      "analyses",
-      "simulationResults",
-      "documentRevisions",
-      "projectAgentDocuments",
-      "entityIssues",
-      "entityProfiles",
-      "checklistOccurrences",
-      "auditChecklistItems",
-      "auditChecklistRuns",
-      "checklistSeries",
-      "checklistCustomTemplates",
-      "manualSections",
-      "manuals",
-      "inspectionScheduleItems",
-      "aircraftAssets",
-      "logbookDraftEntries",
-      "logbookEntries",
-      "form337Records",
-      "complianceFindings",
-      "rosterRequirementTypes",
-      "rosterPersonnel",
-      "rosterAssignments",
-      "shopApps",
-    ] as const;
-
-    for (const table of tables) {
-      switch (table) {
-        case "projectAgentDocuments": {
-          const records = await ctx.db
-            .query("projectAgentDocuments")
-            .withIndex("by_projectId_agentId", (q) =>
-              q.eq("projectId", args.projectId)
-            )
-            .collect();
-          for (const record of records) {
-            if (record.storageId) {
-              await ctx.storage.delete(record.storageId);
-            }
-            await ctx.db.delete(record._id);
-          }
-          break;
-        }
-        default: {
-          const records = await ctx.db
-            .query(table)
-            .withIndex("by_projectId", (q) =>
-              q.eq("projectId", args.projectId)
-            )
-            .collect();
-          for (const record of records) {
-            if ("storageId" in record && record.storageId) {
-              await ctx.storage.delete(record.storageId as any);
-            }
-            if ("extractedTextStorageId" in record && (record as { extractedTextStorageId?: Id<"_storage"> }).extractedTextStorageId) {
-              await ctx.storage.delete((record as { extractedTextStorageId: Id<"_storage"> }).extractedTextStorageId);
-            }
-            await ctx.db.delete(record._id);
-          }
-        }
-      }
-    }
-
+    // Every project check reads this row, so access ends with it. The data
+    // behind it is held for a while, then erased (projectDeletion.ts).
     await ctx.db.delete(args.projectId);
+    await holdDeletedProject(ctx, project, userId);
   },
 });

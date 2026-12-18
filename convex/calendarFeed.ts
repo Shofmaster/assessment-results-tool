@@ -74,6 +74,8 @@ export const feedSourcesByToken = query({
       .withIndex("by_token", (q) => q.eq("token", args.token))
       .first();
     if (!row || row.revokedAt) return null;
+    // The link outlives the project until its data is erased.
+    if (!(await ctx.db.get(row.projectId))) return null;
     // Anyone holding the link can read the feed, so what is wrong with an aircraft stays out of it.
     return { ...(await collectDueSources(ctx, row.projectId)), deferrals: [] };
   },

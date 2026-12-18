@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { requireCompanyOrDelegatedSupportAccess } from "./_helpers";
@@ -215,8 +216,14 @@ export const remove = mutation({
       .query("technicalPublications")
       .withIndex("by_companyId", (q) => q.eq("companyId", folder.companyId))
       .collect();
+    const live = new Set((await withLiveProject(ctx, publications)).map((pub) => pub._id));
     for (const pub of publications) {
       if (!pub.folderId || !folderIdSet.has(String(pub.folderId))) continue;
+      if (!live.has(pub._id)) {
+        // Its project is deleted but can still be restored, and nobody could see it here.
+        await ctx.db.patch(pub._id, { folderId: undefined });
+        continue;
+      }
       const doc = await ctx.db.get(pub.documentId);
       if (doc) {
         if (doc.storageId) await ctx.storage.delete(doc.storageId);

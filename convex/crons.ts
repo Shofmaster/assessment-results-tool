@@ -50,4 +50,11 @@ crons.interval(
   internal.avianisIntegration._scheduledSyncTick,
 );
 
+// Starts erasing projects whose 30 days are up, and restarts any erase or restore that broke off.
+crons.interval(
+  "erase deleted projects after the hold",
+  { hours: 1 },
+  internal.projectDeletion.tick,
+);
+
 export default crons;

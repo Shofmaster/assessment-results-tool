@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectAccess } from "./_helpers";
 import { bumpSearchIndexVersion } from "./documents";
+import { withLiveProject } from "./lib/tenantScope";
 import {
   publicationAppliesToAircraft,
   publicationAppliesToAircraftType,
@@ -74,7 +75,7 @@ export const get = query({
     const row = await ctx.db.get(args.publicationId);
     if (!row) return null;
     await requireCompanyOrDelegatedSupportAccess(ctx, row.companyId);
-    return row;
+    return (await withLiveProject(ctx, [row]))[0] ?? null;
   },
 });
 
@@ -129,6 +130,7 @@ export const listByCompany = query({
       rows = rows.filter((r) => publicationAppliesToAircraftType(r, args.aircraftTypeId!, tailIds));
     }
 
+    rows = await withLiveProject(ctx, rows);
     rows.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
     return rows;
   },
@@ -164,14 +166,14 @@ export const pageByCompany = query({
           .withIndex("by_companyId", (q) => q.eq("companyId", args.companyId))
           .order("desc")
           .paginate(args.paginationOpts);
+    let page = await withLiveProject(ctx, result.page);
     if (args.folderId !== undefined) {
-      const page =
+      page =
         args.folderId === null
-          ? result.page.filter((r) => !r.folderId)
-          : result.page.filter((r) => r.folderId === args.folderId);
-      return { ...result, page };
+          ? page.filter((r) => !r.folderId)
+          : page.filter((r) => r.folderId === args.folderId);
     }
-    return result;
+    return { ...result, page };
   },
 });
 
@@ -195,7 +197,7 @@ export const listByAircraft = query({
       .withIndex("by_companyId", (q) => q.eq("companyId", project.companyId!))
       .collect();
 
-    return rows.filter((r) =>
+    return (await withLiveProject(ctx, rows)).filter((r) =>
       publicationAppliesToAircraft(r, args.aircraftId, aircraft.aircraftTypeId),
     );
   },

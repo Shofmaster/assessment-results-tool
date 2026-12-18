@@ -19,6 +19,7 @@ export const listByPublication = query({
     const pub = await ctx.db.get(args.publicationId);
     if (!pub) return [];
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
+    if (!(await ctx.db.get(pub.projectId))) return [];
     const rows = await ctx.db
       .query("publicationSections")
       .withIndex("by_publicationId", (q) => q.eq("publicationId", args.publicationId))
@@ -47,6 +48,7 @@ export const getByAta = query({
     const pub = await ctx.db.get(args.publicationId);
     if (!pub) return [];
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
+    if (!(await ctx.db.get(pub.projectId))) return [];
     const target = normalizeAtaChapter(args.ataChapter);
     const rows = await ctx.db
       .query("publicationSections")
@@ -64,7 +66,7 @@ export const replaceAll = mutation({
   },
   handler: async (ctx, args) => {
     const pub = await ctx.db.get(args.publicationId);
-    if (!pub) throw new Error("Publication not found");
+    if (!pub || !(await ctx.db.get(pub.projectId))) throw new Error("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
 
     const existing = await ctx.db
@@ -106,7 +108,7 @@ export const bulkInsert = mutation({
   },
   handler: async (ctx, args) => {
     const pub = await ctx.db.get(args.publicationId);
-    if (!pub) throw new Error("Publication not found");
+    if (!pub || !(await ctx.db.get(pub.projectId))) throw new Error("Publication not found");
     await requireCompanyOrDelegatedSupportAccess(ctx, pub.companyId);
     const now = new Date().toISOString();
     for (const sec of args.sections) {
