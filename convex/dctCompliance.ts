@@ -6,6 +6,7 @@ import {
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectOwner, requireProjectAccess } from "./_helpers";
 import { collectVisibleForCompany } from "./sharedReferenceDocuments";
@@ -1417,7 +1418,7 @@ export const createReport = mutation({
 export const weeklyScheduleTick = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const all = await ctx.db.query("dctProjectSettings").collect();
+    const all = await withLiveProject(ctx, await ctx.db.query("dctProjectSettings").collect());
     const now = new Date().toISOString();
     for (const s of all) {
       if (!s.nextDueAt) continue;
@@ -1617,7 +1618,11 @@ export const _updateTraceabilityRun = internalMutation({
 /** Internal: read the run row (used by the action to poll cancelRequested). */
 export const _getTraceabilityRun = internalQuery({
   args: { runId: v.id("dctTraceabilityRuns") },
-  handler: async (ctx, { runId }) => ctx.db.get(runId),
+  handler: async (ctx, { runId }) => {
+    const run = await ctx.db.get(runId);
+    // No run is how the worker knows to stop: it must not go on paying for a deleted project.
+    return run && (await ctx.db.get(run.projectId)) ? run : null;
+  },
 });
 
 /**

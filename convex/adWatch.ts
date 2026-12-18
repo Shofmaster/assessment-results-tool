@@ -1,5 +1,6 @@
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { requireAuth, requireProjectAccess } from "./_helpers";
@@ -263,7 +264,7 @@ export const internalListDueSubscriptions = internalQuery({
       .query("adWatchSubscriptions")
       .withIndex("by_enabled", (q) => q.eq("enabled", true))
       .collect()) as Doc<"adWatchSubscriptions">[];
-    return rows
+    return (await withLiveProject(ctx, rows))
       .filter((s) => isDue(s, now))
       .map((s) => ({
         subscriptionId: s._id,

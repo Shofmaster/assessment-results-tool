@@ -129,13 +129,15 @@ export async function checkIsAerogapPrivileged(
  * so callers cannot probe for existence. Returns the narrowed row and the privilege
  * flag for callers that branch on it.
  */
-export async function requireOwnerOrAerogapPrivileged<T extends { userId: string }>(
+export async function requireOwnerOrAerogapPrivileged<T extends { userId: string; projectId?: Id<"projects"> }>(
   ctx: QueryCtx | MutationCtx,
   userId: string,
   row: T | null,
 ): Promise<{ row: T; privileged: boolean }> {
   const privileged = await checkIsAerogapPrivileged(ctx, userId);
-  if (!row || (!privileged && row.userId !== userId)) {
+  // Owning a row is not enough once the project it sits in has been deleted.
+  const projectGone = Boolean(row?.projectId && !(await ctx.db.get(row.projectId)));
+  if (!row || projectGone || (!privileged && row.userId !== userId)) {
     throw new ConvexError("Not authorized");
   }
   return { row, privileged };

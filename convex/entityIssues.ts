@@ -2,6 +2,7 @@ import { internal } from "./_generated/api";
 import { query, mutation, internalQuery } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { clearable, editPatch } from "./lib/clearable";
+import { withLiveProject } from "./lib/tenantScope";
 import { requireLogbookEnabled, requireProjectOwner, requireProjectAccess } from "./_helpers";
 
 const LIST_PAGE_SIZE = 200;
@@ -209,7 +210,7 @@ export const getForWebhook = internalQuery({
 export const listAllInternal = internalQuery({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("entityIssues").collect();
+    return await withLiveProject(ctx, await ctx.db.query("entityIssues").collect());
   },
 });
 

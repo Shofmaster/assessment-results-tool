@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { FiArrowLeft, FiTrash2 } from 'react-icons/fi';
+import { DeletedProjects } from './DeletedProjects';
+import { DownloadProjectRecords } from './DownloadProjectRecords';
 import { ProjectBundleActions } from './ProjectBundleTransfer';
 import { OrgBundleActions } from './OrgBundleTransfer';
 import {
@@ -107,7 +109,7 @@ export default function CompanyProjectsPage() {
         projectId: deleteTarget._id as any,
         confirmName: deleteTypedName.trim(),
       });
-      toast.success('Project deleted');
+      toast.success('Project deleted. You can restore it for 30 days.');
       closeDelete();
     } catch (err: any) {
       toast.error(err?.message ?? 'Could not delete project');
@@ -179,7 +181,7 @@ export default function CompanyProjectsPage() {
               Projects — {company.name}
             </h1>
             <p className={`text-sm mt-1 ${textMuted}`}>
-              Create projects for this company. Deleting a project permanently removes related evidence, CARs, logbooks,
+              Create projects for this company. Deleting a project removes related evidence, CARs, logbooks,
               and other data.
             </p>
             {isStaff && activeCompanyId === companyId && (
@@ -306,6 +308,8 @@ export default function CompanyProjectsPage() {
             </ul>
           )}
         </div>
+
+        <DeletedProjects companyId={companyId} isDarkMode={isDarkMode} />
       </div>
 
       {deleteTarget && (
@@ -325,12 +329,21 @@ export default function CompanyProjectsPage() {
             }`}
           >
             <h2 id="delete-project-title" className="text-lg font-semibold">
-              Delete project permanently?
+              Delete project?
             </h2>
             <p className={`text-sm mt-2 ${isDarkMode ? 'text-white/75' : 'text-slate-600'}`}>
-              This will permanently remove documents, CARs, logbooks, checklists, and all other data tied to{' '}
-              <span className="font-medium">"{deleteTarget.name}"</span>. This cannot be undone.
+              This will remove documents, library manuals, CARs, logbooks, squawks, checklists, and all other
+              data tied to{' '}
+              <span className="font-medium">"{deleteTarget.name}"</span>. Everyone loses access at once.
+              You can restore it from this page for 30 days. After that it is erased for good.
             </p>
+            <div className="mt-4">
+              <DownloadProjectRecords
+                projectId={deleteTarget._id}
+                projectName={deleteTarget.name}
+                isDarkMode={isDarkMode}
+              />
+            </div>
             {deleteBlockedByActive && (
               <p className="text-sm mt-3 text-amber-600 dark:text-amber-300">
                 This project is currently selected in the sidebar. Choose another project there first, then return here
@@ -344,7 +357,7 @@ export default function CompanyProjectsPage() {
                 onChange={(e) => setDeleteAck(e.target.checked)}
                 className="mt-0.5 rounded border-slate-400"
               />
-              <span>I understand this action is permanent and cannot be undone.</span>
+              <span>I understand this project will be erased for good after 30 days.</span>
             </label>
             <div className="mt-4">
               <label htmlFor="delete-confirm-name" className={`block text-xs font-medium mb-1 ${textMuted}`}>

@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import type { Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess } from "./_helpers";
 
@@ -60,7 +61,7 @@ export const listByCompanyWithCounts = query({
       .collect();
 
     const counts = new Map<string, number>();
-    for (const p of pubs) {
+    for (const p of await withLiveProject(ctx, pubs)) {
       if (!p.manualGroupId) continue;
       if (args.publicationType && p.publicationType !== args.publicationType) continue;
       const key = String(p.manualGroupId);

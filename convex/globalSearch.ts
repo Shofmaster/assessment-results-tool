@@ -1,5 +1,6 @@
 import { query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import type { Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectAccess } from "./_helpers";
 
@@ -111,7 +112,7 @@ export const search = query({
         .query("technicalPublications")
         .withSearchIndex("by_title", (sq) => sq.search("title", q).eq("companyId", args.companyId!))
         .take(perTypeLimit);
-      for (const pub of pubs) {
+      for (const pub of await withLiveProject(ctx, pubs)) {
         results.push({
           type: "publication",
           id: String(pub._id),

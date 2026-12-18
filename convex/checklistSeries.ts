@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { withLiveProject } from "./lib/tenantScope";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
 import { initialRunCounters } from "./lib/checklistRunCounters";
 
@@ -432,7 +433,7 @@ export const autoAdvanceOverdueSeries = internalMutation({
     const seriesWithOpenCycle = new Set(openOccurrences.map((o: any) => o.checklistSeriesId));
 
     // Get all recurring series
-    const allSeries = await ctx.db.query("checklistSeries").collect();
+    const allSeries = await withLiveProject(ctx, await ctx.db.query("checklistSeries").collect());
     let advanced = 0;
 
     for (const series of allSeries) {

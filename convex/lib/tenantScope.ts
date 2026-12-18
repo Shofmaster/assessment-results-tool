@@ -59,6 +59,18 @@ export async function rowBelongsToProjectTenant(
   return project?.companyId === row.companyId;
 }
 
+/**
+ * Drops rows whose project has been deleted. Rows found by project are already
+ * out of reach; use this where they are found by company or user instead,
+ * because erasing them takes a while (convex/projectDeletion.ts).
+ */
+export async function withLiveProject<T extends { projectId: Id<"projects"> }>(ctx: Ctx, rows: T[]): Promise<T[]> {
+  const ids = [...new Set(rows.map((row) => row.projectId))];
+  const projects = await Promise.all(ids.map((id) => ctx.db.get(id)));
+  const live = new Set(ids.filter((_, i) => projects[i]));
+  return rows.filter((row) => live.has(row.projectId));
+}
+
 type StorageOwner = { projectId?: Id<"projects">; companyId?: Id<"companies"> };
 
 /** Every row, in any tenant, that references this blob. */

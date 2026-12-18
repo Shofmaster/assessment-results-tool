@@ -7,7 +7,7 @@ import { normalizeText } from "./_textUtils";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectAccess } from "./_helpers";
 import { EMBEDDING_DIMENSIONS } from "./lib/embeddingConfig";
 import { resolveAiKeyInAction } from "./aiCredentials";
-import { projectsShareTenant } from "./lib/tenantScope";
+import { projectsShareTenant, withLiveProject } from "./lib/tenantScope";
 import { reciprocalRankFusion, chunkFusionKey } from "./lib/hybridSearchFusion";
 
 /**
@@ -535,7 +535,7 @@ export const getChunksByIds = internalQuery({
       const row = await ctx.db.get(chunkId);
       if (row) rows.push(row);
     }
-    return rows;
+    return await withLiveProject(ctx, rows);
   },
 });
 
@@ -571,7 +571,7 @@ export const keywordSearchChunks = internalQuery({
         .take(overFetch);
     }
 
-    let filtered = rows;
+    let filtered = await withLiveProject(ctx, rows);
     if (categories.size > 0) {
       filtered = filtered.filter((row: any) => categories.has(String(row.category || "")));
     }

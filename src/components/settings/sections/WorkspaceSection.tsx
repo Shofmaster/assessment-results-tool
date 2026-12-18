@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
 import { FiBriefcase, FiFolder, FiUploadCloud } from 'react-icons/fi';
 import { SettingsCard } from '../../ui';
+import { DeletedProjects } from '../../DeletedProjects';
+import { useTheme } from '../../../context/ThemeContext';
 import { HostedMirrorCard } from './HostedMirrorCard';
 
 export function WorkspaceSection({
@@ -10,12 +12,15 @@ export function WorkspaceSection({
   myAdminCompanies: { _id: string; name: string }[] | undefined;
   projectManageCompanies: { _id: string; name: string }[] | undefined;
 }) {
+  const isDarkMode = useTheme().theme === 'dark';
   const isCompanyAdmin = !!myAdminCompanies && myAdminCompanies.length > 0;
   const canOpenCompanyAdmin = isCompanyAdmin || !!projectManageCompanies?.length;
 
   return (
     <>
       <HostedMirrorCard />
+
+      <DeletedProjects isDarkMode={isDarkMode} />
 
       <SettingsCard
         title="Move project work"

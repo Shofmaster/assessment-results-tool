@@ -32,7 +32,7 @@ import {
   sliceCustomId,
   type ParsedPersistRow,
 } from "./lib/traceabilityBatch";
-import { projectsShareTenant } from "./lib/tenantScope";
+import { projectsShareTenant, withLiveProject } from "./lib/tenantScope";
 
 const MAX_CORPUS_CHARS = 60_000;
 const DEFAULT_INTER_BATCH_MS = 800;
@@ -866,7 +866,7 @@ export const resumeStalledTraceabilityRuns = internalMutation({
         .withIndex("by_status", (q) => q.eq("status", "queued"))
         .collect(),
     ]);
-    const rows = [...running, ...queued];
+    const rows = await withLiveProject(ctx, [...running, ...queued]);
     for (const row of rows) {
       if (row.cancelRequested) continue;
       if (row.processed >= row.total) continue;

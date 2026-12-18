@@ -14,6 +14,7 @@ import {
 } from '../hooks/useConvexData';
 import { PROJECT_SCOPE_COPY } from '../config/projectScopeCopy';
 import { useConfirmDialog } from './confirm/ConfirmDialogProvider';
+import { DownloadProjectRecords } from './DownloadProjectRecords';
 import { ReadinessDot } from './ReadinessDot';
 import type { ScopeReadinessLevel } from '../utils/readinessSeverity';
 import { filterProjectsForScope } from '../hooks/useActiveProjectAutoSelect';
@@ -171,14 +172,22 @@ export function CompanyProjectSwitcher({
     setDropdownOpen(false);
     const ok = await confirmDialog({
       title: 'Delete project?',
-      message: `Permanently delete personal project "${project.name}"? This removes all related data. This cannot be undone.`,
+      message: (
+        <div className="space-y-3">
+          <p>
+            Delete personal project "{project.name}" and all its data? You can restore it from Settings for 30 days.
+            After that it is erased for good.
+          </p>
+          <DownloadProjectRecords projectId={project._id} projectName={project.name} isDarkMode={isDarkMode} />
+        </div>
+      ),
       confirmLabel: 'Delete project',
       requireText: project.name.trim(),
     });
     if (!ok) return;
     try {
       await deleteProjectMutation({ projectId: project._id as any, confirmName: project.name.trim() });
-      toast.success('Project deleted');
+      toast.success('Project deleted. You can restore it from Settings for 30 days.');
     } catch (err: any) {
       toast.error(err?.message ?? 'Could not delete project');
     }

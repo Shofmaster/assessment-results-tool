@@ -3702,6 +3702,26 @@ export const api: {
       any
     >;
   };
+  projectDeletion: {
+    exportRecordsPage: FunctionReference<
+      "query",
+      "public",
+      { cursor: string | null; projectId: Id<"projects">; step: number },
+      any
+    >;
+    listRestorable: FunctionReference<
+      "query",
+      "public",
+      { companyId?: Id<"companies"> },
+      any
+    >;
+    restore: FunctionReference<
+      "mutation",
+      "public",
+      { deletionId: Id<"projectDeletions"> },
+      any
+    >;
+  };
   projects: {
     create: FunctionReference<
       "mutation",
@@ -5710,6 +5730,21 @@ export const internal: {
       { email: string; name?: string },
       any
     >;
+  };
+  projectDeletion: {
+    eraseBatch: FunctionReference<
+      "mutation",
+      "internal",
+      { deletionId: Id<"projectDeletions">; step: number },
+      any
+    >;
+    restoreBatch: FunctionReference<
+      "mutation",
+      "internal",
+      { deletionId: Id<"projectDeletions">; step: number },
+      any
+    >;
+    tick: FunctionReference<"mutation", "internal", {}, any>;
   };
   projects: {
     getInternal: FunctionReference<
