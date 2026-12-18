@@ -30,7 +30,7 @@
  */
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
@@ -362,14 +362,14 @@ export const inviteFromDesktop = mutation({
   },
   handler: async (ctx, args) => {
     if (isSelfHostedDeployment()) {
-      throw new Error("Invitations from a desktop install are sent to the hosted deployment.");
+      throw new ConvexError("Invitations from a desktop install are sent to the hosted deployment.");
     }
     const actorId = await requireCompanyRole(ctx, args.companyId, ["company_admin"]);
     if (args.invitees.length > MAX_INVITES_PER_CALL) {
-      throw new Error(`At most ${MAX_INVITES_PER_CALL} invitations per call.`);
+      throw new ConvexError(`At most ${MAX_INVITES_PER_CALL} invitations per call.`);
     }
     const company = await ctx.db.get(args.companyId);
-    if (!company?.isActive) throw new Error("Company not found");
+    if (!company?.isActive) throw new ConvexError("Company not found");
     const actor = await userBySubject(ctx, actorId);
 
     const now = new Date().toISOString();
@@ -462,7 +462,7 @@ export const revokeInvite = mutation({
   args: { inviteId: v.id("companyInvites") },
   handler: async (ctx, args) => {
     const invite = await ctx.db.get(args.inviteId);
-    if (!invite) throw new Error("Invite not found");
+    if (!invite) throw new ConvexError("Invite not found");
     await requireCompanyRole(ctx, invite.companyId, ["company_admin"]);
     if (invite.status !== "pending") return;
     await ctx.db.patch(invite._id, { status: "revoked", updatedAt: new Date().toISOString() });
@@ -475,7 +475,7 @@ export const revokeInvite = mutation({
 
 function requireSelfHosted(): void {
   if (!isSelfHostedDeployment()) {
-    throw new Error("The directory sync can only be applied on a self-hosted install.");
+    throw new ConvexError("The directory sync can only be applied on a self-hosted install.");
   }
 }
 
@@ -556,10 +556,10 @@ export const applyCompanyMembers = mutation({
     requireSelfHosted();
     const callerId = await requireAuth(ctx);
     if (args.members.length > MAX_MEMBERS_PER_SYNC) {
-      throw new Error(`At most ${MAX_MEMBERS_PER_SYNC} members per company.`);
+      throw new ConvexError(`At most ${MAX_MEMBERS_PER_SYNC} members per company.`);
     }
     const company = await findMirroredCompany(ctx, args.origin, args.companyOriginId);
-    if (!company) throw new Error("The company has not been mirrored yet.");
+    if (!company) throw new ConvexError("The company has not been mirrored yet.");
     await requireCompanyMembership(ctx, company._id);
 
     const now = new Date().toISOString();

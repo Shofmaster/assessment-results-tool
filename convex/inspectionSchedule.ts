@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
 import { PROFILE_FEATURE_KEYS, resolveProfileContext } from "./lib/profileEngine";
@@ -101,7 +101,7 @@ export const updateLastPerformed = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.itemId);
-    if (!item) throw new Error("Schedule item not found");
+    if (!item) throw new ConvexError("Schedule item not found");
     await requireProjectAccess(ctx, item.projectId);
     const now = new Date().toISOString();
     await ctx.db.patch(args.itemId, {
@@ -137,7 +137,7 @@ export const updateItem = mutation({
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.itemId);
-    if (!item) throw new Error("Schedule item not found");
+    if (!item) throw new ConvexError("Schedule item not found");
     await requireProjectAccess(ctx, item.projectId);
     const { itemId, ...updates } = args;
     const patch: Record<string, unknown> = {};
@@ -172,7 +172,7 @@ export const removeItem = mutation({
   args: { itemId: v.id("inspectionScheduleItems") },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.itemId);
-    if (!item) throw new Error("Schedule item not found");
+    if (!item) throw new ConvexError("Schedule item not found");
     await requireProjectAccess(ctx, item.projectId);
     await ctx.db.delete(args.itemId);
     const now = new Date().toISOString();

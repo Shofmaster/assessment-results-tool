@@ -16,6 +16,27 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-17 — Error messages people can read, and edits that can empty a field
+
+### Summary
+
+- **Error messages:** when the server turned something down, the live site showed only a code and
+  "Server Error". It now says why, such as "Name is required". Replies from other companies'
+  services and setup details stay hidden.
+- **Emptying a field on an edit form now sticks.** Before, the old value came back: a CAR's owner
+  and due date, a person's title, a training requirement's numbers, an aircraft's year and baseline
+  times, the aircraft on a Form 337, review notes, manual groups and Avianis settings.
+- Emptying the due date of a training assignment works it out again from the requirement.
+- A CAR that is reopened loses its old closing date, so the next closing gets its own.
+- **Needs attention on Home** names people whose training or authorization has lapsed or is due in
+  the next 30 days.
+- Employee count and facility size take numbers only.
+
+**Deploy:** push Convex before the web app. Edits that empty a field fail on the old Convex. Adds one
+index, on roster assignments by due date.
+
+---
+
 ## 2026-12-17 — The logbook due list works from scanned pages, and waiting on parts
 
 ### Summary

@@ -55,10 +55,13 @@ export default function AircraftBaselineEditor({ aircraft }: { aircraft: Aircraf
   const dirty = (Object.keys(form) as Array<keyof FormState>).some((k) => form[k] !== original[k]);
 
   const handleSave = async () => {
-    const patch: Record<string, number | string> = {};
+    const patch: Record<string, number | string | null> = {};
     for (const [field] of NUMERIC_FIELDS) {
       const trimmed = form[field].trim();
-      if (trimmed === '') continue;
+      if (trimmed === '') {
+        patch[field] = null;
+        continue;
+      }
       const parsed = Number(trimmed);
       if (!Number.isFinite(parsed) || parsed < 0) {
         toast.error('Baseline times must be non-negative numbers.');
@@ -66,7 +69,7 @@ export default function AircraftBaselineEditor({ aircraft }: { aircraft: Aircraf
       }
       patch[field] = parsed;
     }
-    if (form.baselineAsOfDate.trim()) patch.baselineAsOfDate = form.baselineAsOfDate.trim();
+    patch.baselineAsOfDate = form.baselineAsOfDate.trim() || null;
     await save.run(() => updateAircraft({ aircraftId: aircraft._id as never, ...patch }));
   };
 

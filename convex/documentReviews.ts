@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
 
 const LIST_PAGE_SIZE = 50;
@@ -94,7 +94,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const { reviewId, ...updates } = args;
     const review = await ctx.db.get(reviewId);
-    if (!review) throw new Error("Review not found");
+    if (!review) throw new ConvexError("Review not found");
     await requireProjectOwner(ctx, review.projectId);
     const filtered = Object.fromEntries(
       Object.entries(updates).filter(([, val]) => val !== undefined)
@@ -111,7 +111,7 @@ export const remove = mutation({
   args: { reviewId: v.id("documentReviews") },
   handler: async (ctx, args) => {
     const review = await ctx.db.get(args.reviewId);
-    if (!review) throw new Error("Review not found");
+    if (!review) throw new ConvexError("Review not found");
     await requireProjectOwner(ctx, review.projectId);
     await ctx.db.delete(args.reviewId);
   },

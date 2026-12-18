@@ -25,7 +25,7 @@
  */
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { ActionCtx, QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import Anthropic from "@anthropic-ai/sdk";
@@ -232,7 +232,7 @@ export async function resolveAiKeyInAction(
   const fromEnv = (process.env[PROVIDER_ENV_VAR[provider]] || "").trim();
   if (fromEnv) return { apiKey: fromEnv, source: "env" };
 
-  throw new Error(
+  throw new ConvexError(
     AI_CREDENTIAL_MISSING +
       ": no " +
       provider +
@@ -277,7 +277,7 @@ export const _upsertCredential = internalMutation({
   },
   handler: async (ctx, args): Promise<Id<"aiCredentials">> => {
     if (args.scope === "company" && !args.companyId) {
-      throw new Error("companyId is required for a company-scoped credential");
+      throw new ConvexError("companyId is required for a company-scoped credential");
     }
     const existing =
       args.scope === "company"
@@ -364,12 +364,12 @@ export const _recordVerification = internalMutation({
  */
 function normalizeApiKey(raw: string): string {
   const trimmed = raw.trim();
-  if (trimmed.length === 0) throw new Error("The key is empty.");
+  if (trimmed.length === 0) throw new ConvexError("The key is empty.");
   if (trimmed.length < 20) {
-    throw new Error("That does not look like an API key - it is too short.");
+    throw new ConvexError("That does not look like an API key - it is too short.");
   }
   if (/\s/.test(trimmed)) {
-    throw new Error("The key contains whitespace. Copy it again without line breaks.");
+    throw new ConvexError("The key contains whitespace. Copy it again without line breaks.");
   }
   return trimmed;
 }

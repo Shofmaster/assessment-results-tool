@@ -1,10 +1,11 @@
+import { ConvexError } from "convex/values";
 import { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { hasCompanyAccess, hasCompanyRoleAccess, isPlatformPrivileged } from "./accessControl";
 
 export async function requireAuth(ctx: QueryCtx | MutationCtx): Promise<string> {
   const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
+  if (!identity) throw new ConvexError("Not authenticated");
   return identity.subject; // Clerk userId
 }
 
@@ -80,10 +81,10 @@ export async function requireAdmin(ctx: QueryCtx | MutationCtx): Promise<string>
   const userId = await requireAuth(ctx);
   const user = await getCurrentUserRecord(ctx, userId);
   if (!user) {
-    throw new Error(MISSING_USER_PROFILE);
+    throw new ConvexError(MISSING_USER_PROFILE);
   }
   if (user.role !== "admin") {
-    throw new Error("Not authorized: admin role required");
+    throw new ConvexError("Not authorized: admin role required");
   }
   return userId;
 }
@@ -96,10 +97,10 @@ export async function requireAerogapEmployee(ctx: QueryCtx | MutationCtx): Promi
   const userId = await requireAuth(ctx);
   const user = await getCurrentUserRecord(ctx, userId);
   if (!user) {
-    throw new Error(MISSING_USER_PROFILE);
+    throw new ConvexError(MISSING_USER_PROFILE);
   }
   if (user.role !== "admin" && user.role !== "aerogap_employee") {
-    throw new Error("Not authorized: AeroGap employee or admin role required");
+    throw new ConvexError("Not authorized: AeroGap employee or admin role required");
   }
   return userId;
 }
@@ -135,7 +136,7 @@ export async function requireOwnerOrAerogapPrivileged<T extends { userId: string
 ): Promise<{ row: T; privileged: boolean }> {
   const privileged = await checkIsAerogapPrivileged(ctx, userId);
   if (!row || (!privileged && row.userId !== userId)) {
-    throw new Error("Not authorized");
+    throw new ConvexError("Not authorized");
   }
   return { row, privileged };
 }
@@ -151,7 +152,7 @@ export async function requireRevisionOfManual(
 ): Promise<void> {
   const revision = await ctx.db.get(revisionId);
   if (!revision || revision.manualId !== manualId) {
-    throw new Error("Revision does not belong to this manual");
+    throw new ConvexError("Revision does not belong to this manual");
   }
 }
 
@@ -215,12 +216,12 @@ export async function requireCompanyMembership(
     return userId;
   }
   if (!user) {
-    throw new Error(MISSING_USER_PROFILE);
+    throw new ConvexError(MISSING_USER_PROFILE);
   }
 
   const membership = await getCompanyMembership(ctx, companyId, userId);
   if (!membership || membership.status === "suspended") {
-    throw new Error("Not authorized: company membership required");
+    throw new ConvexError("Not authorized: company membership required");
   }
   return userId;
 }
@@ -236,7 +237,7 @@ export async function requireCompanyRole(
     return userId;
   }
   if (!user) {
-    throw new Error(MISSING_USER_PROFILE);
+    throw new ConvexError(MISSING_USER_PROFILE);
   }
 
   const membership = await getCompanyMembership(ctx, companyId, userId);
@@ -244,7 +245,7 @@ export async function requireCompanyRole(
     !membership ||
     !hasCompanyRoleAccess(membership.role, membership.status, allowedRoles)
   ) {
-    throw new Error("Not authorized: required company role for this action.");
+    throw new ConvexError("Not authorized: required company role for this action.");
   }
   return userId;
 }
@@ -267,9 +268,9 @@ export async function requireCompanyOrDelegatedSupportAccess(
     delegatedSupport: assigned,
   })) {
     if (!user && !assigned) {
-      throw new Error(MISSING_USER_PROFILE);
+      throw new ConvexError(MISSING_USER_PROFILE);
     }
-    throw new Error("Not authorized: company access required");
+    throw new ConvexError("Not authorized: company access required");
   }
   return userId;
 }
@@ -281,7 +282,7 @@ export async function requireProjectOwner(
   const userId = await requireAuth(ctx);
   const project = await ctx.db.get(projectId);
   if (!project) {
-    throw new Error("Project not found");
+    throw new ConvexError("Project not found");
   }
 
   if (project.companyId) {
@@ -297,7 +298,7 @@ export async function requireProjectOwner(
 
   const user = await getCurrentUserRecord(ctx, userId);
   if (!isPlatformPrivileged(user?.role)) {
-    throw new Error("Not authorized: not the project owner");
+    throw new ConvexError("Not authorized: not the project owner");
   }
   return userId;
 }
@@ -320,7 +321,7 @@ export async function requireProjectAccess(
   const userId = await requireAuth(ctx);
   const project = await ctx.db.get(projectId);
   if (!project) {
-    throw new Error("Project not found");
+    throw new ConvexError("Project not found");
   }
   if (project.companyId) {
     return await requireCompanyOrDelegatedSupportAccess(ctx, project.companyId);
@@ -332,7 +333,7 @@ export async function requireProjectAccess(
 
   const user = await getCurrentUserRecord(ctx, userId);
   if (!isPlatformPrivileged(user?.role)) {
-    throw new Error("Not authorized: not the project owner");
+    throw new ConvexError("Not authorized: not the project owner");
   }
   return userId;
 }
@@ -384,6 +385,6 @@ export async function requireLogbookEnabled(ctx: QueryCtx | MutationCtx): Promis
     companyPolicyEnabled !== undefined ? companyPolicyEnabled : settings?.logbookEnabled === true;
 
   if (effectiveLogbookEnabled !== true) {
-    throw new Error("Logbook module disabled");
+    throw new ConvexError("Logbook module disabled");
   }
 }

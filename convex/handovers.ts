@@ -1,5 +1,5 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { displayName, requireProjectAccess } from "./_helpers";
 
@@ -39,7 +39,7 @@ function detailOf(kind: Line["kind"], { flow }: Squawk): string {
 
 async function gather(ctx: QueryCtx | MutationCtx, projectId: Id<"projects">, since: string) {
   const from = Date.parse(since);
-  if (Number.isNaN(from)) throw new Error("Invalid time");
+  if (Number.isNaN(from)) throw new ConvexError("Invalid time");
   const squawks = () => ctx.db.query("aircraftDiscrepancies");
 
   const finished = await squawks()
@@ -110,11 +110,11 @@ export const add = mutation({
   handler: async (ctx, { projectId, since, note, leaveOut }) => {
     const userId = await requireProjectAccess(ctx, projectId);
     const text = note.trim();
-    if (text.length > MAX_NOTE) throw new Error(`Keep the note under ${MAX_NOTE} characters.`);
+    if (text.length > MAX_NOTE) throw new ConvexError(`Keep the note under ${MAX_NOTE} characters.`);
     const lines = (await gather(ctx, projectId, since)).filter(
       (line) => !leaveOut.includes(line.squawkId),
     );
-    if (!text && lines.length === 0) throw new Error("Write a note first.");
+    if (!text && lines.length === 0) throw new ConvexError("Write a note first.");
     return await ctx.db.insert("handovers", {
       projectId,
       userId,
@@ -170,7 +170,7 @@ export const unread = query({
 
 async function load(ctx: MutationCtx, id: Id<"handovers">) {
   const row = await ctx.db.get(id);
-  if (!row) throw new Error("That handover is no longer there.");
+  if (!row) throw new ConvexError("That handover is no longer there.");
   return { row, userId: await requireProjectAccess(ctx, row.projectId) };
 }
 
@@ -188,7 +188,7 @@ export const remove = mutation({
   args: { handoverId: v.id("handovers") },
   handler: async (ctx, { handoverId }) => {
     const { row, userId } = await load(ctx, handoverId);
-    if (row.userId !== userId) throw new Error("Only the person who wrote a handover can delete it.");
+    if (row.userId !== userId) throw new ConvexError("Only the person who wrote a handover can delete it.");
     await ctx.db.delete(handoverId);
   },
 });

@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import {
   requireAuth,
@@ -262,18 +262,18 @@ export const createRevision = mutation({
     const userId = await requireAuth(ctx);
     const { row: manual } = await requireOwnerOrAerogapPrivileged(ctx, userId, await ctx.db.get(manualId));
     const normalizedRevision = revisionNumber.trim();
-    if (!normalizedRevision) throw new Error("Revision number is required");
+    if (!normalizedRevision) throw new ConvexError("Revision number is required");
     const existingRevisions = await ctx.db
       .query("manualRevisions")
       .withIndex("by_manualId", (q: any) => q.eq("manualId", manualId))
       .collect();
     if (existingRevisions.some((rev: any) => rev.revisionNumber.trim().toLowerCase() === normalizedRevision.toLowerCase())) {
-      throw new Error("Revision number already exists for this manual");
+      throw new ConvexError("Revision number already exists for this manual");
     }
     if (sourceDocumentId) {
       const sourceDocument = await ctx.db.get(sourceDocumentId);
       if (!sourceDocument || sourceDocument.projectId !== manual.projectId) {
-        throw new Error("Selected source file does not belong to this project");
+        throw new ConvexError("Selected source file does not belong to this project");
       }
     }
     const now = new Date().toISOString();
@@ -372,7 +372,7 @@ export const updateRevision = mutation({
   handler: async (ctx, { revisionId, revisionNumber, revisionTitle, sourceDocumentId, status, notes }) => {
     const userId = await requireAuth(ctx);
     const revision = await ctx.db.get(revisionId);
-    if (!revision) throw new Error("Revision not found");
+    if (!revision) throw new ConvexError("Revision not found");
     const { row: manual } = await requireOwnerOrAerogapPrivileged(
       ctx,
       userId,
@@ -381,7 +381,7 @@ export const updateRevision = mutation({
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
     if (revisionNumber !== undefined) {
       const normalizedRevision = revisionNumber.trim();
-      if (!normalizedRevision) throw new Error("Revision number cannot be empty");
+      if (!normalizedRevision) throw new ConvexError("Revision number cannot be empty");
       const allRevisions = await ctx.db
         .query("manualRevisions")
         .withIndex("by_manualId", (q: any) => q.eq("manualId", revision.manualId))
@@ -391,7 +391,7 @@ export const updateRevision = mutation({
           rev._id !== revisionId &&
           rev.revisionNumber.trim().toLowerCase() === normalizedRevision.toLowerCase(),
       );
-      if (duplicate) throw new Error("Revision number already exists for this manual");
+      if (duplicate) throw new ConvexError("Revision number already exists for this manual");
       patch.revisionNumber = normalizedRevision;
       if (manual.currentRevision === revision.revisionNumber) {
         await ctx.db.patch(revision.manualId, {
@@ -407,7 +407,7 @@ export const updateRevision = mutation({
       } else {
         const sourceDocument = await ctx.db.get(sourceDocumentId);
         if (!sourceDocument || sourceDocument.projectId !== manual.projectId) {
-          throw new Error("Selected source file does not belong to this project");
+          throw new ConvexError("Selected source file does not belong to this project");
         }
         patch.sourceDocumentId = sourceDocumentId;
       }
@@ -423,14 +423,14 @@ export const removeRevision = mutation({
   handler: async (ctx, { revisionId }) => {
     const userId = await requireAuth(ctx);
     const revision = await ctx.db.get(revisionId);
-    if (!revision) throw new Error("Revision not found");
+    if (!revision) throw new ConvexError("Revision not found");
     const { row: manual, privileged } = await requireOwnerOrAerogapPrivileged(
       ctx,
       userId,
       await ctx.db.get(revision.manualId),
     );
     if (!privileged && (revision.status === "submitted" || revision.status === "customer_reviewing")) {
-      throw new Error("Only AeroGap staff can remove revisions in review");
+      throw new ConvexError("Only AeroGap staff can remove revisions in review");
     }
 
     const revisions = await ctx.db
@@ -438,7 +438,7 @@ export const removeRevision = mutation({
       .withIndex("by_manualId", (q: any) => q.eq("manualId", revision.manualId))
       .collect();
     if (revisions.length <= 1) {
-      throw new Error("Cannot delete the last revision");
+      throw new ConvexError("Cannot delete the last revision");
     }
 
     const logs = await ctx.db

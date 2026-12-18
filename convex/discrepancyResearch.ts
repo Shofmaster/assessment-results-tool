@@ -1,5 +1,5 @@
 import { action, internalMutation, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
@@ -81,7 +81,7 @@ export const saveResearch = mutation({
   },
   handler: async (ctx, args): Promise<DiscrepancyResearchResult> => {
     const row = await ctx.db.get(args.discrepancyId);
-    if (!row) throw new Error("Discrepancy not found");
+    if (!row) throw new ConvexError("Discrepancy not found");
     await requireProjectAccess(ctx, row.projectId);
     const research = coerceResult(args.research);
     await ctx.db.patch(args.discrepancyId, {
@@ -149,9 +149,9 @@ export const acceptResearchAsLogbookDraft = action({
     const discrepancy = await ctx.runQuery(api.avianisIntegration.getDiscrepancy, {
       discrepancyId: args.discrepancyId,
     });
-    if (!discrepancy) throw new Error("Discrepancy not found");
+    if (!discrepancy) throw new ConvexError("Discrepancy not found");
     if (!discrepancy.research) {
-      throw new Error("Run research first before drafting a log entry");
+      throw new ConvexError("Run research first before drafting a log entry");
     }
     const userId = await requireProjectAccessFromAction(ctx, discrepancy.projectId);
 

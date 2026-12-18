@@ -4002,6 +4002,7 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_personId: ["personId", "_creationTime"];
       by_projectId: ["projectId", "_creationTime"];
+      by_projectId_dueDate: ["projectId", "dueDate", "_creationTime"];
       by_requirementTypeId: ["requirementTypeId", "_creationTime"];
     };
     searchIndexes: {};

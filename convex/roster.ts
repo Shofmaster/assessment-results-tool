@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { clearable } from "./lib/clearable";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
 import {
   type DueDateStrategy,
@@ -566,30 +567,30 @@ export const updateRequirementType = mutation({
     name: v.optional(v.string()),
     category: v.optional(v.string()),
     description: v.optional(v.string()),
-    defaultRecurrenceDays: v.optional(v.number()),
-    defaultGraceDays: v.optional(v.number()),
+    defaultRecurrenceDays: clearable(v.number()),
+    defaultGraceDays: clearable(v.number()),
     dueDateStrategy: v.optional(rosterDueDateStrategyValidator),
-    defaultIntervalValue: v.optional(v.number()),
+    defaultIntervalValue: clearable(v.number()),
     defaultIntervalUnit: v.optional(rosterIntervalUnitValidator),
-    defaultCalendarMonths: v.optional(v.number()),
+    defaultCalendarMonths: clearable(v.number()),
     promptSchema: v.optional(v.array(rosterPromptFieldArg)),
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const req = await ctx.db.get(args.requirementTypeId);
-    if (!req) throw new Error("Requirement type not found");
+    if (!req) throw new ConvexError("Requirement type not found");
     await requireProjectOwner(ctx, req.projectId);
 
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.name !== undefined) patch.name = args.name.trim();
     if (args.category !== undefined) patch.category = args.category.trim();
     if (args.description !== undefined) patch.description = args.description.trim();
-    if (args.defaultRecurrenceDays !== undefined) patch.defaultRecurrenceDays = args.defaultRecurrenceDays;
-    if (args.defaultGraceDays !== undefined) patch.defaultGraceDays = args.defaultGraceDays;
+    if (args.defaultRecurrenceDays !== undefined) patch.defaultRecurrenceDays = args.defaultRecurrenceDays ?? undefined;
+    if (args.defaultGraceDays !== undefined) patch.defaultGraceDays = args.defaultGraceDays ?? undefined;
     if (args.dueDateStrategy !== undefined) patch.dueDateStrategy = args.dueDateStrategy;
-    if (args.defaultIntervalValue !== undefined) patch.defaultIntervalValue = args.defaultIntervalValue;
+    if (args.defaultIntervalValue !== undefined) patch.defaultIntervalValue = args.defaultIntervalValue ?? undefined;
     if (args.defaultIntervalUnit !== undefined) patch.defaultIntervalUnit = args.defaultIntervalUnit;
-    if (args.defaultCalendarMonths !== undefined) patch.defaultCalendarMonths = args.defaultCalendarMonths;
+    if (args.defaultCalendarMonths !== undefined) patch.defaultCalendarMonths = args.defaultCalendarMonths ?? undefined;
     if (args.promptSchema !== undefined) patch.promptSchema = args.promptSchema;
     if (args.isActive !== undefined) patch.isActive = args.isActive;
 
@@ -603,7 +604,7 @@ export const removeRequirementType = mutation({
   args: { requirementTypeId: v.id("rosterRequirementTypes") },
   handler: async (ctx, args) => {
     const req = await ctx.db.get(args.requirementTypeId);
-    if (!req) throw new Error("Requirement type not found");
+    if (!req) throw new ConvexError("Requirement type not found");
     await requireProjectOwner(ctx, req.projectId);
 
     const assignments = await ctx.db
@@ -626,17 +627,17 @@ async function assertValidReportsTo(
 ) {
   if (!reportsToPersonId) return;
   if (reportsToPersonId === personId) {
-    throw new Error("A person cannot report to themselves");
+    throw new ConvexError("A person cannot report to themselves");
   }
   const manager = await ctx.db.get(reportsToPersonId);
   if (!manager || manager.projectId !== projectId) {
-    throw new Error("Manager not found in this project");
+    throw new ConvexError("Manager not found in this project");
   }
   let current: any | undefined = manager;
   const visited = new Set<string>();
   while (current) {
     if (current._id === personId) {
-      throw new Error("This reporting line would create a cycle in the org chart");
+      throw new ConvexError("This reporting line would create a cycle in the org chart");
     }
     const key = String(current._id);
     if (visited.has(key)) break;
@@ -729,7 +730,7 @@ export const updatePerson = mutation({
   },
   handler: async (ctx, args) => {
     const person = await ctx.db.get(args.personId);
-    if (!person) throw new Error("Person not found");
+    if (!person) throw new ConvexError("Person not found");
     await requireProjectOwner(ctx, person.projectId);
 
     const now = new Date().toISOString();
@@ -779,11 +780,11 @@ export const removePerson = mutation({
   },
   handler: async (ctx, args) => {
     const person = await ctx.db.get(args.personId);
-    if (!person) throw new Error("Person not found");
+    if (!person) throw new ConvexError("Person not found");
     await requireProjectOwner(ctx, person.projectId);
     const adminPosition = args.adminPosition.trim();
     if (!adminPosition || !adminPosition.toLowerCase().includes("admin")) {
-      throw new Error("Enter an admin position for this company before deleting personnel");
+      throw new ConvexError("Enter an admin position for this company before deleting personnel");
     }
 
     const assignments = await ctx.db
@@ -860,10 +861,10 @@ export const addAssignment = mutation({
     const person = await ctx.db.get(args.personId);
     const requirement = await ctx.db.get(args.requirementTypeId);
     if (!person || person.projectId !== args.projectId) {
-      throw new Error("Person not found in project");
+      throw new ConvexError("Person not found in project");
     }
     if (!requirement || requirement.projectId !== args.projectId) {
-      throw new Error("Requirement type not found in project");
+      throw new ConvexError("Requirement type not found in project");
     }
 
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -911,11 +912,12 @@ export const updateAssignment = mutation({
     assignmentId: v.id("rosterAssignments"),
     assignedDate: v.optional(v.string()),
     lastCompletedDate: v.optional(v.string()),
-    dueDate: v.optional(v.string()),
+    /** Null works the date out again from the requirement. */
+    dueDate: clearable(v.string()),
     recurrenceDaysOverride: v.optional(v.number()),
     recurrenceIntervalValueOverride: v.optional(v.number()),
     recurrenceIntervalUnitOverride: v.optional(rosterIntervalUnitValidator),
-    graceDaysOverride: v.optional(v.number()),
+    graceDaysOverride: clearable(v.number()),
     notes: v.optional(v.string()),
     evidenceLink: v.optional(v.string()),
     evidence: v.optional(v.record(v.string(), v.string())),
@@ -923,11 +925,11 @@ export const updateAssignment = mutation({
   },
   handler: async (ctx, args) => {
     const assignment = await ctx.db.get(args.assignmentId);
-    if (!assignment) throw new Error("Assignment not found");
+    if (!assignment) throw new ConvexError("Assignment not found");
     await requireProjectOwner(ctx, assignment.projectId);
 
     const requirement = await ctx.db.get(assignment.requirementTypeId);
-    if (!requirement) throw new Error("Requirement type not found");
+    if (!requirement) throw new ConvexError("Requirement type not found");
 
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.assignedDate !== undefined) patch.assignedDate = args.assignedDate;
@@ -945,7 +947,7 @@ export const updateAssignment = mutation({
         patch.recurrenceIntervalUnitOverride = args.recurrenceIntervalUnitOverride;
       }
     }
-    if (args.graceDaysOverride !== undefined) patch.graceDaysOverride = args.graceDaysOverride;
+    if (args.graceDaysOverride !== undefined) patch.graceDaysOverride = args.graceDaysOverride ?? undefined;
     if (args.notes !== undefined) patch.notes = args.notes.trim();
     if (args.evidenceLink !== undefined) patch.evidenceLink = args.evidenceLink.trim();
     if (args.evidence !== undefined) patch.evidence = args.evidence;
@@ -975,9 +977,10 @@ export const updateAssignment = mutation({
           ? args.recurrenceIntervalUnitOverride
           : assignment.recurrenceIntervalUnitOverride;
 
-    if (args.dueDate !== undefined) {
+    if (args.dueDate) {
       patch.dueDate = args.dueDate;
     } else if (
+      args.dueDate === null ||
       args.lastCompletedDate !== undefined ||
       args.assignedDate !== undefined ||
       args.evidence !== undefined ||
@@ -997,7 +1000,7 @@ export const updateAssignment = mutation({
         recurrenceIntervalUnitOverride: mergedIntervalUnit ?? undefined,
         todayIso,
       });
-      if (computed !== undefined) patch.dueDate = computed;
+      if (computed !== undefined || args.dueDate === null) patch.dueDate = computed;
       const missing = listMissingPromptAnswers(requirement.promptSchema, mergedEvidence ?? undefined);
       patch.needsRuleMigrationReview =
         missing.length > 0 || warnings.length > 0 ? true : undefined;
@@ -1085,7 +1088,7 @@ export const removeAssignment = mutation({
   args: { assignmentId: v.id("rosterAssignments") },
   handler: async (ctx, args) => {
     const assignment = await ctx.db.get(args.assignmentId);
-    if (!assignment) throw new Error("Assignment not found");
+    if (!assignment) throw new ConvexError("Assignment not found");
     await requireProjectOwner(ctx, assignment.projectId);
     await ctx.db.delete(args.assignmentId);
     await ctx.db.patch(assignment.projectId, { updatedAt: new Date().toISOString() });
@@ -1237,14 +1240,14 @@ export const addDepartment = mutation({
   handler: async (ctx, args) => {
     const userId = await requireProjectOwner(ctx, args.projectId);
     const name = args.name.trim();
-    if (!name) throw new Error("Department name is required");
+    if (!name) throw new ConvexError("Department name is required");
 
     const existing = await ctx.db
       .query("rosterDepartments")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
       .collect();
     const duplicate = existing.find((row) => row.name.trim().toLowerCase() === name.toLowerCase());
-    if (duplicate) throw new Error("This department already exists");
+    if (duplicate) throw new ConvexError("This department already exists");
 
     const now = new Date().toISOString();
     const departmentId = await ctx.db.insert("rosterDepartments", {
@@ -1263,7 +1266,7 @@ export const removeDepartment = mutation({
   args: { departmentId: v.id("rosterDepartments") },
   handler: async (ctx, args) => {
     const department = await ctx.db.get(args.departmentId);
-    if (!department) throw new Error("Department not found");
+    if (!department) throw new ConvexError("Department not found");
     await requireProjectOwner(ctx, department.projectId);
 
     const personnel = await ctx.db
@@ -1274,7 +1277,7 @@ export const removeDepartment = mutation({
       (person) => person.department?.trim().toLowerCase() === department.name.trim().toLowerCase(),
     );
     if (inUse) {
-      throw new Error("Reassign or clear team members in this department before deleting it");
+      throw new ConvexError("Reassign or clear team members in this department before deleting it");
     }
 
     await ctx.db.delete(args.departmentId);
@@ -1326,7 +1329,7 @@ export const addFunctionalReportingLine = mutation({
     const userId = await requireProjectOwner(ctx, args.projectId);
 
     if (args.subordinatePersonId === args.supervisorPersonId) {
-      throw new Error("A person cannot report to themselves");
+      throw new ConvexError("A person cannot report to themselves");
     }
 
     const [subordinate, supervisor] = await Promise.all([
@@ -1334,13 +1337,13 @@ export const addFunctionalReportingLine = mutation({
       ctx.db.get(args.supervisorPersonId),
     ]);
     if (!subordinate || subordinate.projectId !== args.projectId) {
-      throw new Error("Team member not found in this project");
+      throw new ConvexError("Team member not found in this project");
     }
     if (!supervisor || supervisor.projectId !== args.projectId) {
-      throw new Error("Supervisor not found in this project");
+      throw new ConvexError("Supervisor not found in this project");
     }
     if (subordinate.reportsToPersonId === args.supervisorPersonId) {
-      throw new Error("This person is already set as the primary manager");
+      throw new ConvexError("This person is already set as the primary manager");
     }
 
     const contextLabel =
@@ -1358,7 +1361,7 @@ export const addFunctionalReportingLine = mutation({
         line.projectId === args.projectId && line.supervisorPersonId === args.supervisorPersonId,
     );
     if (duplicate) {
-      throw new Error("This person already reports to that supervisor");
+      throw new ConvexError("This person already reports to that supervisor");
     }
 
     const now = new Date().toISOString();
@@ -1381,7 +1384,7 @@ export const removeReportingLine = mutation({
   args: { reportingLineId: v.id("rosterReportingLines") },
   handler: async (ctx, args) => {
     const line = await ctx.db.get(args.reportingLineId);
-    if (!line) throw new Error("Reporting line not found");
+    if (!line) throw new ConvexError("Reporting line not found");
     await requireProjectOwner(ctx, line.projectId);
     await ctx.db.delete(args.reportingLineId);
     await ctx.db.patch(line.projectId, { updatedAt: new Date().toISOString() });
@@ -1395,7 +1398,7 @@ export const updateFunctionalReportingLinePath = mutation({
   },
   handler: async (ctx, args) => {
     const line = await ctx.db.get(args.reportingLineId);
-    if (!line) throw new Error("Reporting line not found");
+    if (!line) throw new ConvexError("Reporting line not found");
     await requireProjectOwner(ctx, line.projectId);
 
     const now = new Date().toISOString();
@@ -1421,7 +1424,7 @@ export const upsertOrgChartLayout = mutation({
     await requireProjectOwner(ctx, args.projectId);
     const person = await ctx.db.get(args.personId);
     if (!person || person.projectId !== args.projectId) {
-      throw new Error("Team member not found in this project");
+      throw new ConvexError("Team member not found in this project");
     }
 
     const now = new Date().toISOString();
@@ -1457,7 +1460,7 @@ export const upsertOrgPrimaryRoute = mutation({
     await requireProjectOwner(ctx, args.projectId);
     const child = await ctx.db.get(args.childPersonId);
     if (!child || child.projectId !== args.projectId) {
-      throw new Error("Team member not found in this project");
+      throw new ConvexError("Team member not found in this project");
     }
 
     const now = new Date().toISOString();
@@ -1542,7 +1545,7 @@ const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 function assertValidCardColor(color: string): string {
   const trimmed = color.trim();
   if (!HEX_COLOR.test(trimmed)) {
-    throw new Error("Color must be a hex value like #3b82f6");
+    throw new ConvexError("Color must be a hex value like #3b82f6");
   }
   return trimmed;
 }
@@ -1575,7 +1578,7 @@ export const setPersonCardColor = mutation({
   },
   handler: async (ctx, args) => {
     const person = await ctx.db.get(args.personId);
-    if (!person) throw new Error("Person not found");
+    if (!person) throw new ConvexError("Person not found");
     await requireProjectOwner(ctx, person.projectId);
     const now = new Date().toISOString();
     await ctx.db.patch(args.personId, {
@@ -1597,7 +1600,7 @@ export const setBulkPersonCardColors = mutation({
   handler: async (ctx, args) => {
     await requireProjectOwner(ctx, args.projectId);
     const matchValue = args.matchValue.trim();
-    if (!matchValue) throw new Error("Match value is required");
+    if (!matchValue) throw new ConvexError("Match value is required");
     const cardColor = args.cardColor === null ? undefined : assertValidCardColor(args.cardColor);
     const matchMode = args.matchMode ?? "exact";
     const personnel = await ctx.db
@@ -1643,12 +1646,12 @@ export const addCardColorRule = mutation({
   handler: async (ctx, args) => {
     const userId = await requireProjectOwner(ctx, args.projectId);
     const matchValue = args.matchValue.trim();
-    if (!matchValue) throw new Error("Match value is required");
+    if (!matchValue) throw new ConvexError("Match value is required");
     if (args.matchKind === "orgDepth" && !/^\d+$/.test(matchValue)) {
-      throw new Error("Org chart level must be a whole number (0 = top level)");
+      throw new ConvexError("Org chart level must be a whole number (0 = top level)");
     }
     if (args.matchKind === "orgDepth" && args.matchMode && args.matchMode !== "exact") {
-      throw new Error("Org chart level rules only support exact matching");
+      throw new ConvexError("Org chart level rules only support exact matching");
     }
 
     const color = assertValidCardColor(args.color);
@@ -1677,21 +1680,21 @@ export const updateCardColorRule = mutation({
   },
   handler: async (ctx, args) => {
     const rule = await ctx.db.get(args.ruleId);
-    if (!rule) throw new Error("Color rule not found");
+    if (!rule) throw new ConvexError("Color rule not found");
     await requireProjectOwner(ctx, rule.projectId);
 
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.matchValue !== undefined) {
       const matchValue = args.matchValue.trim();
-      if (!matchValue) throw new Error("Match value is required");
+      if (!matchValue) throw new ConvexError("Match value is required");
       if (rule.matchKind === "orgDepth" && !/^\d+$/.test(matchValue)) {
-        throw new Error("Org chart level must be a whole number (0 = top level)");
+        throw new ConvexError("Org chart level must be a whole number (0 = top level)");
       }
       patch.matchValue = matchValue;
     }
     if (args.matchMode !== undefined) {
       if (rule.matchKind === "orgDepth") {
-        throw new Error("Org chart level rules only support exact matching");
+        throw new ConvexError("Org chart level rules only support exact matching");
       }
       patch.matchMode = args.matchMode;
     }
@@ -1707,7 +1710,7 @@ export const removeCardColorRule = mutation({
   args: { ruleId: v.id("rosterCardColorRules") },
   handler: async (ctx, args) => {
     const rule = await ctx.db.get(args.ruleId);
-    if (!rule) throw new Error("Color rule not found");
+    if (!rule) throw new ConvexError("Color rule not found");
     await requireProjectOwner(ctx, rule.projectId);
     await ctx.db.delete(args.ruleId);
     await ctx.db.patch(rule.projectId, { updatedAt: new Date().toISOString() });

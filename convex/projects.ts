@@ -1,5 +1,5 @@
 import { internalQuery, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { checkIsAerogapPrivileged, requireAuth, requireCompanyRole, requireProjectOwner } from "./_helpers";
 import { assertBundleVersion } from "./lib/projectBundle";
@@ -35,7 +35,7 @@ export const importBundle = mutation({
 
     const projectMeta = bundle.project as { name?: string; description?: string } | undefined;
     const name = (args.nameOverride || projectMeta?.name || "Imported project").trim();
-    if (!name) throw new Error("Project name is required.");
+    if (!name) throw new ConvexError("Project name is required.");
 
     const userId = await requireAuth(ctx);
     if (args.companyId) {
@@ -178,9 +178,9 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireProjectOwner(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
-    if (!project) throw new Error("Project not found");
+    if (!project) throw new ConvexError("Project not found");
     if (project.name.trim() !== args.confirmName.trim()) {
-      throw new Error("Project name does not match — deletion cancelled");
+      throw new ConvexError("Project name does not match — deletion cancelled");
     }
 
     // Cascade delete all child records

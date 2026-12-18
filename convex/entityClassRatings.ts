@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireCompanyRole, requireProjectOwner, requireProjectAccess } from "./_helpers";
 import { pruneDeletedIdFromAllDctSettings } from "./lib/dctSelectedIds";
 import {
@@ -81,7 +81,7 @@ export const upsert = mutation({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (args.projectId) {
@@ -140,7 +140,7 @@ export const remove = mutation({
   },
   handler: async (ctx, { projectId, companyId, ratingId }) => {
     if (!projectId && !companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (projectId) {
@@ -153,7 +153,7 @@ export const remove = mutation({
     const row = await ctx.db.get(ratingId);
     if (!row) return;
     if (String(row.entityProfileId) !== String(profile._id)) {
-      throw new Error("Rating does not belong to this project profile");
+      throw new ConvexError("Rating does not belong to this project profile");
     }
     await ctx.db.delete(ratingId);
     await pruneDeletedIdFromAllDctSettings(ctx, { ratingId });
@@ -177,7 +177,7 @@ export const bulkUpsert = mutation({
   },
   handler: async (ctx, { projectId, companyId, items, replaceAll }) => {
     if (!projectId && !companyId) {
-      throw new Error("projectId or companyId is required");
+      throw new ConvexError("projectId or companyId is required");
     }
     let profile: any;
     if (projectId) {

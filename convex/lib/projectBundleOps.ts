@@ -4,6 +4,7 @@
  * Shared by the manual export/import (convex/projects.ts) and the hosted →
  * desktop mirror (convex/mirror.ts). Authorisation is the caller's job.
  */
+import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { isLocalReferenceCategory } from "../_helpers";
@@ -21,7 +22,7 @@ const ENTITY_ISSUE_SOURCES = new Set<unknown>([
 /** Everything the bundle carries about a project. Pure read. */
 export async function buildProjectBundle(ctx: QueryCtx | MutationCtx, projectId: Id<"projects">) {
   const project = await ctx.db.get(projectId);
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new ConvexError("Project not found");
 
   const [assessments, documents, analyses, simulationResults, documentRevisions, agentDocuments, entityIssues] =
     await Promise.all([

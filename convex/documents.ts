@@ -1,7 +1,7 @@
 import { action, query, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { api, internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireLogbookEnabled, requireProjectAccess, requireCompanyOrDelegatedSupportAccess, isLocalReferenceCategory, isStandardsReferenceCategory } from "./_helpers";
@@ -467,7 +467,7 @@ export const add = mutation({
       const project = await ctx.db.get(args.projectId);
       const folder = await ctx.db.get(args.folderId);
       if (!project?.companyId || !folder || folder.companyId !== project.companyId) {
-        throw new Error("Folder does not belong to this document's company");
+        throw new ConvexError("Folder does not belong to this document's company");
       }
     }
     if (args.contentHash) {
@@ -563,20 +563,20 @@ export const registerLocalFolderRefs = mutation({
       return { added: 0, updated: 0, skippedDuplicate: 0, documentIds: [] as Id<"documents">[] };
     }
     if (args.items.length > 100) {
-      throw new Error("registerLocalFolderRefs accepts at most 100 items per call");
+      throw new ConvexError("registerLocalFolderRefs accepts at most 100 items per call");
     }
 
     const userId = await requireCompanyOrDelegatedSupportAccess(ctx, args.companyId);
     await requireProjectAccess(ctx, args.projectId);
     const project = await ctx.db.get(args.projectId);
     if (!project || project.companyId !== args.companyId) {
-      throw new Error("Project must belong to the same company");
+      throw new ConvexError("Project must belong to the same company");
     }
 
     if (args.defaultFolderId) {
       const folder = await ctx.db.get(args.defaultFolderId);
       if (!folder || folder.companyId !== args.companyId) {
-        throw new Error("Folder does not belong to this company");
+        throw new ConvexError("Folder does not belong to this company");
       }
     }
 
@@ -584,7 +584,7 @@ export const registerLocalFolderRefs = mutation({
       for (const aid of args.aircraftIds) {
         const ac = await ctx.db.get(aid);
         if (!ac || ac.projectId !== args.projectId) {
-          throw new Error("Each linked aircraft must belong to the same project");
+          throw new ConvexError("Each linked aircraft must belong to the same project");
         }
       }
     }
@@ -592,7 +592,7 @@ export const registerLocalFolderRefs = mutation({
       for (const tid of args.aircraftTypeIds) {
         const row = await ctx.db.get(tid);
         if (!row || row.projectId !== args.projectId) {
-          throw new Error("Each linked aircraft type must belong to the same project");
+          throw new ConvexError("Each linked aircraft type must belong to the same project");
         }
       }
     }
@@ -787,7 +787,7 @@ export const remove = mutation({
   args: { documentId: v.id("documents") },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
     if (doc.category === "logbook") {
       await requireLogbookEnabled(ctx);
@@ -819,10 +819,10 @@ export const updateExtractedText = mutation({
   },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
     if (isLocalReferenceCategory(doc.category)) {
-      throw new Error("Cannot store extracted text for manufacturer-reference documents (referenced from source).");
+      throw new ConvexError("Cannot store extracted text for manufacturer-reference documents (referenced from source).");
     }
     if (doc.category === "logbook") {
       await requireLogbookEnabled(ctx);
@@ -862,12 +862,12 @@ export const updateBinaryStorage = mutation({
   },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
     await assertStorageUsableByTenant(ctx, { projectId: doc.projectId }, args.storageId);
     if (isLocalReferenceCategory(doc.category)) {
       await ctx.storage.delete(args.storageId);
-      throw new Error("Cannot store binary for manufacturer-reference documents (referenced from source).");
+      throw new ConvexError("Cannot store binary for manufacturer-reference documents (referenced from source).");
     }
     if (doc.category === "logbook") {
       await requireLogbookEnabled(ctx);
@@ -889,7 +889,7 @@ export const updateCategory = mutation({
   },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
     if (doc.category === "logbook" || args.category === "logbook") {
       await requireLogbookEnabled(ctx);
@@ -926,13 +926,13 @@ export const moveToFolder = mutation({
   },
   handler: async (ctx, args) => {
     const doc = await ctx.db.get(args.documentId);
-    if (!doc) throw new Error("Document not found");
+    if (!doc) throw new ConvexError("Document not found");
     await requireProjectAccess(ctx, doc.projectId);
     if (args.folderId !== undefined && args.folderId !== null) {
       const project = await ctx.db.get(doc.projectId);
       const folder = await ctx.db.get(args.folderId);
       if (!project?.companyId || !folder || folder.companyId !== project.companyId) {
-        throw new Error("Folder does not belong to this document's company");
+        throw new ConvexError("Folder does not belong to this document's company");
       }
     }
     await ctx.db.patch(args.documentId, {

@@ -71,6 +71,20 @@ describe('what needs attention', () => {
     expect([text('2026-12-18'), text('')]).toEqual([[], []]);
   });
 
+  it('names people whose training has lapsed or soon will, and sums up a long list', () => {
+    const item = (person: string, dueDate: string) => ({ _id: person + dueDate, person, requirement: 'Fuel cell entry', dueDate });
+    const text = (...people: ReturnType<typeof item>[]) => attentionList({ people }, now).map((i) => i.text);
+    expect(
+      text(item('Pat', '2027-01-16'), item('Sam', '2026-12-16'), item('Lee', '2026-12-17'), item('Kim', '2027-01-17'))
+    ).toEqual([
+      'Sam: Fuel cell entry was due Dec 16, 2026.',
+      'Pat: Fuel cell entry is due Jan 16, 2027.',
+      'Lee: Fuel cell entry is due today.',
+    ]);
+    const late = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((d) => item('Sam', d));
+    expect(text(...late)).toEqual(['4 training or authorization items for 1 person are past due.']);
+  });
+
   it('sums up a fleet of old lists in one line', () => {
     const records = ['N1', 'N2', 'N3', 'N4'].map((t) => plane(t, '2026-11-01'));
     expect(attentionList({ records }, now).map((i) => i.text)).toEqual([

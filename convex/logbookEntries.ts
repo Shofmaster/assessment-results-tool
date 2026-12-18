@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { logbookKey } from "./lib/dueMatch";
 import { logbookDetails } from "./lib/logbookDetails";
@@ -192,7 +192,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const entry = await ctx.db.get(args.entryId);
-    if (!entry) throw new Error("Logbook entry not found");
+    if (!entry) throw new ConvexError("Logbook entry not found");
     await requireProjectAccess(ctx, entry.projectId);
     const { entryId, ...updates } = args;
     const patch: Record<string, unknown> = {};
@@ -224,7 +224,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const entry = await ctx.db.get(args.entryId);
-    if (!entry) throw new Error("Logbook entry not found");
+    if (!entry) throw new ConvexError("Logbook entry not found");
     await requireProjectAccess(ctx, entry.projectId);
     await ctx.db.delete(args.entryId);
   },

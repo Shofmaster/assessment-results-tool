@@ -1,5 +1,5 @@
 import { query, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
 import { cleanShopAppUrl } from "./lib/shopAppUrl";
@@ -29,15 +29,15 @@ async function appsOf(ctx: QueryCtx | MutationCtx, owner: Owner) {
 /** The app, only if it is on the list this project uses. */
 async function appOnList(ctx: MutationCtx, projectId: Id<"projects">, appId: Id<"shopApps">) {
   const app = (await appsOf(ctx, await ownerOf(ctx, projectId))).find((a) => a._id === appId);
-  if (!app) throw new Error("That software is not on this shop's list.");
+  if (!app) throw new ConvexError("That software is not on this shop's list.");
   return app;
 }
 
 function checked(args: { name: string; url: string }) {
   const name = args.name.trim();
   const url = cleanShopAppUrl(args.url);
-  if (!name || name.length > 60) throw new Error("Give the software a name of up to 60 characters.");
-  if (!url) throw new Error("Enter the web address the shop signs in at.");
+  if (!name || name.length > 60) throw new ConvexError("Give the software a name of up to 60 characters.");
+  if (!url) throw new ConvexError("Enter the web address the shop signs in at.");
   return { name, url };
 }
 
@@ -70,7 +70,7 @@ export const add = mutation({
     const userId = await requireProjectOwner(ctx, args.projectId);
     const owner = await ownerOf(ctx, args.projectId);
     if ((await appsOf(ctx, owner)).length >= MAX_APPS) {
-      throw new Error(`A shop can list up to ${MAX_APPS} programs.`);
+      throw new ConvexError(`A shop can list up to ${MAX_APPS} programs.`);
     }
     const now = new Date().toISOString();
     return await ctx.db.insert("shopApps", {

@@ -1734,10 +1734,10 @@ export default function CompanyLibrary() {
         await updateManualGroup({
           groupId: editingGroupId as any,
           name: trimmed,
-          manufacturer: groupForm.manufacturer || undefined,
-          makeModel: groupForm.makeModel || undefined,
-          revisionNumber: groupForm.revisionNumber || undefined,
-          notes: groupForm.notes || undefined,
+          manufacturer: groupForm.manufacturer,
+          makeModel: groupForm.makeModel,
+          revisionNumber: groupForm.revisionNumber,
+          notes: groupForm.notes,
         });
         toast.success('Group updated');
       } else {

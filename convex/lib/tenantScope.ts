@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -31,7 +32,7 @@ export async function assertInProject<T extends ProjectScopedTable>(
   if (!id) return;
   const row = (await ctx.db.get(id)) as { projectId: Id<"projects"> } | null;
   if (!row || row.projectId !== projectId) {
-    throw new Error(`${label} does not belong to this project`);
+    throw new ConvexError(`${label} does not belong to this project`);
   }
 }
 
@@ -106,6 +107,6 @@ export async function assertStorageUsableByTenant(
   for (const owner of owners) {
     if (owner.projectId && owner.projectId === tenant.projectId) continue;
     if (companyId && (await companyOf(owner)) === companyId) continue;
-    throw new Error("Not authorized: file belongs to another workspace");
+    throw new ConvexError("Not authorized: file belongs to another workspace");
   }
 }

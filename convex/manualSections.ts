@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAuth, requireProjectOwner, requireProjectAccess } from "./_helpers";
 
 export const listByProject = query({
@@ -145,7 +145,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const section = await ctx.db.get(args.sectionId);
-    if (!section) throw new Error("Section not found");
+    if (!section) throw new ConvexError("Section not found");
     await requireProjectOwner(ctx, section.projectId);
 
     const patch: Record<string, any> = { updatedAt: new Date().toISOString() };
@@ -166,7 +166,7 @@ export const remove = mutation({
   args: { sectionId: v.id("manualSections") },
   handler: async (ctx, args) => {
     const section = await ctx.db.get(args.sectionId);
-    if (!section) throw new Error("Section not found");
+    if (!section) throw new ConvexError("Section not found");
     await requireProjectOwner(ctx, section.projectId);
     await ctx.db.delete(args.sectionId);
   },

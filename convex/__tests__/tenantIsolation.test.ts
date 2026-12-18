@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName } from "convex/server";
+import * as aircraftAssets from "../aircraftAssets";
+import * as entityIssues from "../entityIssues";
 import * as aircraftComponents from "../aircraftComponents";
 import * as aircraftModifications from "../aircraftModifications";
 import * as auditChecklists from "../auditChecklists";
@@ -83,6 +85,7 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
         withIndex: (_index: string, build?: (q: any) => unknown) => {
           const filters: Array<[string, unknown]> = [];
           const floors: Array<[string, string]> = [];
+          const ceilings: Array<[string, string]> = [];
           const q = {
             eq: (field: string, value: unknown) => {
               filters.push([field, value]);
@@ -92,13 +95,19 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
               floors.push([field, value]);
               return q;
             },
+            lte: (field: string, value: string) => {
+              ceilings.push([field, value]);
+              return q;
+            },
           };
           build?.(q);
           const at = (row: Row, path: string) => path.split(".").reduce<any>((o, key) => o?.[key], row);
           return read(
             (tables[table] ?? []).filter(
               (row) =>
-                filters.every(([f, value]) => at(row, f) === value) && floors.every(([f, value]) => at(row, f) >= value),
+                filters.every(([f, value]) => at(row, f) === value) &&
+                floors.every(([f, value]) => at(row, f) >= value) &&
+                ceilings.every(([f, value]) => at(row, f) <= value),
             ),
           );
         },
@@ -593,7 +602,44 @@ describe("company profile", () => {
   });
 });
 
+describe("people on the shop's home screen", () => {
+  it("lists lapsed training in this project for people still here", async () => {
+    tables.rosterPersonnel = [
+      { _id: "p:1", projectId: "proj:rival", fullName: "Sam" },
+      { _id: "p:2", projectId: "proj:rival", fullName: "Gone", isActive: false },
+    ];
+    tables.rosterRequirementTypes = [{ _id: "r:1", projectId: "proj:rival", name: "Fuel cell" }];
+    const row = (_id: string, personId: string, projectId: string, dueDate?: string) => ({
+      _id, personId, projectId, requirementTypeId: "r:1", dueDate,
+    });
+    tables.rosterAssignments = [
+      row("a:late", "p:1", "proj:rival", "2020-01-01"),
+      row("a:far", "p:1", "proj:rival", "2999-01-01"),
+      row("a:none", "p:1", "proj:rival"),
+      row("a:gone", "p:2", "proj:rival", "2020-01-01"),
+      row("a:other", "p:1", "proj:victim", "2020-01-01"),
+    ];
+    const { people } = await run(shopHome.today, rival, { projectId: "proj:rival" });
+    expect(people).toEqual([{ _id: "a:late", person: "Sam", requirement: "Fuel cell", dueDate: "2020-01-01" }]);
+  });
+});
+
 describe("nothing is lost on saving", () => {
+  it("empties what an edit emptied and leaves the rest", async () => {
+    const car = tables.entityIssues.find((row) => row._id === "car:rival")!;
+    Object.assign(car, { status: "closed", closedAt: "2026-01-02", owner: "Pat", dueDate: "2026-01-01" });
+    await run(entityIssues.update, rival, { issueId: "car:rival", dueDate: null, status: "open" });
+    expect(car).toMatchObject({ owner: "Pat", status: "open" });
+    expect(car.dueDate).toBeUndefined();
+    expect(car.closedAt).toBeUndefined();
+
+    const plane = tables.aircraftAssets.find((row) => row._id === "ac:rival")!;
+    Object.assign(plane, { year: 1999, baselineTotalTime: 10 });
+    await run(aircraftAssets.update, rival, { aircraftId: "ac:rival", year: null });
+    expect(plane.year).toBeUndefined();
+    expect(plane.baselineTotalTime).toBe(10);
+  });
+
   it("keeps the first setting somebody saves, whichever it is", async () => {
     tables.userSettings = [];
     await run(userSettings.upsert, rival, { adaptiveThinking: true, activeProjectId: null });

@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectOwner, requireProjectAccess } from "./_helpers";
 import { initialRunCounters } from "./lib/checklistRunCounters";
 
@@ -85,7 +85,7 @@ export const listOccurrencesBySeries = query({
   args: { seriesId: v.id("checklistSeries") },
   handler: async (ctx, args) => {
     const series = await ctx.db.get(args.seriesId);
-    if (!series) throw new Error("Checklist series not found");
+    if (!series) throw new ConvexError("Checklist series not found");
     await requireProjectAccess(ctx, series.projectId);
     const rows = await ctx.db
       .query("checklistOccurrences")
@@ -132,10 +132,10 @@ export const createSeriesAndLinkRun = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
     const userId = await requireProjectOwner(ctx, run.projectId);
     if (run.checklistSeriesId) {
-      throw new Error("This run is already part of a checklist series");
+      throw new ConvexError("This run is already part of a checklist series");
     }
     const now = new Date().toISOString();
     const seriesId = await ctx.db.insert("checklistSeries", {
@@ -195,12 +195,12 @@ export const closeOccurrence = mutation({
   },
   handler: async (ctx, args) => {
     const occ = await ctx.db.get(args.occurrenceId);
-    if (!occ) throw new Error("Occurrence not found");
+    if (!occ) throw new ConvexError("Occurrence not found");
     await requireProjectOwner(ctx, occ.projectId);
-    if (occ.closedAt) throw new Error("This cycle is already closed");
+    if (occ.closedAt) throw new ConvexError("This cycle is already closed");
 
     const run = await ctx.db.get(occ.checklistRunId);
-    if (!run) throw new Error("Checklist run not found");
+    if (!run) throw new ConvexError("Checklist run not found");
 
     const items = await ctx.db
       .query("auditChecklistItems")
@@ -208,12 +208,12 @@ export const closeOccurrence = mutation({
       .collect();
 
     if (items.length === 0) {
-      throw new Error("No checklist items — cannot close an empty cycle");
+      throw new ConvexError("No checklist items — cannot close an empty cycle");
     }
 
     const incomplete = items.filter((i: any) => i.status !== "complete");
     if (incomplete.length > 0) {
-      throw new Error(`Cannot close: ${incomplete.length} item(s) are not marked complete`);
+      throw new ConvexError(`Cannot close: ${incomplete.length} item(s) are not marked complete`);
     }
 
     const closedAt = new Date().toISOString();
@@ -221,7 +221,7 @@ export const closeOccurrence = mutation({
     const lateReason = (args.lateReason ?? "").trim();
 
     if (!onTime && lateReason.length < LATE_REASON_MIN_LEN) {
-      throw new Error(
+      throw new ConvexError(
         `This cycle is late (closed after planned due ${occ.plannedDueDate?.slice(0, 10) ?? "n/a"}). Enter a reason (at least ${LATE_REASON_MIN_LEN} characters).`,
       );
     }
@@ -273,24 +273,24 @@ export const startNextCycle = mutation({
   },
   handler: async (ctx, args) => {
     const series = await ctx.db.get(args.seriesId);
-    if (!series) throw new Error("Series not found");
+    if (!series) throw new ConvexError("Series not found");
     const userId = await requireProjectOwner(ctx, series.projectId);
 
     const occs = await ctx.db
       .query("checklistOccurrences")
       .withIndex("by_seriesId", (q) => q.eq("seriesId", args.seriesId))
       .collect();
-    if (occs.length === 0) throw new Error("No occurrences for this series");
+    if (occs.length === 0) throw new ConvexError("No occurrences for this series");
 
     const maxIdx = Math.max(...occs.map((o) => o.occurrenceIndex));
     const latest = occs.find((o) => o.occurrenceIndex === maxIdx);
-    if (!latest) throw new Error("Could not find latest occurrence");
+    if (!latest) throw new ConvexError("Could not find latest occurrence");
     if (!latest.closedAt) {
-      throw new Error("Close the current cycle before starting the next one");
+      throw new ConvexError("Close the current cycle before starting the next one");
     }
 
     const sourceRun = await ctx.db.get(latest.checklistRunId);
-    if (!sourceRun) throw new Error("Previous run not found");
+    if (!sourceRun) throw new ConvexError("Previous run not found");
 
     const now = new Date().toISOString();
     let nextDue =
@@ -374,7 +374,7 @@ export const updateSeries = mutation({
   },
   handler: async (ctx, args) => {
     const series = await ctx.db.get(args.seriesId);
-    if (!series) throw new Error("Series not found");
+    if (!series) throw new ConvexError("Series not found");
     await requireProjectOwner(ctx, series.projectId);
     const now = new Date().toISOString();
     const patch: Record<string, unknown> = { updatedAt: now };
@@ -401,9 +401,9 @@ export const updateOpenOccurrencePlannedDue = mutation({
   },
   handler: async (ctx, args) => {
     const occ = await ctx.db.get(args.occurrenceId);
-    if (!occ) throw new Error("Occurrence not found");
+    if (!occ) throw new ConvexError("Occurrence not found");
     await requireProjectOwner(ctx, occ.projectId);
-    if (occ.closedAt) throw new Error("Cannot change planned due on a closed cycle");
+    if (occ.closedAt) throw new ConvexError("Cannot change planned due on a closed cycle");
     const planned = args.plannedDueDate.trim().slice(0, 10);
     const now = new Date().toISOString();
     await ctx.db.patch(args.occurrenceId, { plannedDueDate: planned, updatedAt: now });

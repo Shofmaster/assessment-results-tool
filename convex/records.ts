@@ -1,5 +1,5 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess } from "./_helpers";
 import { cleanShopAppUrl } from "./lib/shopAppUrl";
 
@@ -89,22 +89,22 @@ export const setTimes = mutation({
   },
   handler: async (ctx, { aircraftId, asOf, ...times }) => {
     const aircraft = await ctx.db.get(aircraftId);
-    if (!aircraft) throw new Error("Aircraft not found");
+    if (!aircraft) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, aircraft.projectId);
     if (aircraft.avianisAircraftId) {
-      throw new Error("Avianis keeps this aircraft's times up to date.");
+      throw new ConvexError("Avianis keeps this aircraft's times up to date.");
     }
     // A day ahead allows for time zones.
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-    if (!DAY.test(asOf) || asOf > tomorrow) throw new Error("Those times have no usable date.");
+    if (!DAY.test(asOf) || asOf > tomorrow) throw new ConvexError("Those times have no usable date.");
     if (Object.values(times).some((n) => n !== undefined && !(n >= 0 && n < 1_000_000))) {
-      throw new Error("Those times do not look right.");
+      throw new ConvexError("Those times do not look right.");
     }
     if (times.hours === undefined && times.cycles === undefined && times.landings === undefined) {
-      throw new Error("There are no times to save.");
+      throw new ConvexError("There are no times to save.");
     }
     if (aircraft.currentAsOfDate && aircraft.currentAsOfDate.slice(0, 10) > asOf) {
-      throw new Error("AeroGap already has newer times for this aircraft.");
+      throw new ConvexError("AeroGap already has newer times for this aircraft.");
     }
     const had = (total?: number, baseline?: number) => total ?? baseline;
     const firstReading =
@@ -138,14 +138,14 @@ export const setLinks = mutation({
   },
   handler: async (ctx, { aircraftId, links }) => {
     const aircraft = await ctx.db.get(aircraftId);
-    if (!aircraft) throw new Error("Aircraft not found");
+    if (!aircraft) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, aircraft.projectId);
-    if (links.length > MAX_LINKS) throw new Error(`Keep up to ${MAX_LINKS} links for an aircraft.`);
+    if (links.length > MAX_LINKS) throw new ConvexError(`Keep up to ${MAX_LINKS} links for an aircraft.`);
     const recordLinks = links.map((link) => {
       const name = link.name.trim();
       const url = cleanShopAppUrl(link.url);
-      if (!name || name.length > 60) throw new Error("Give each link a name of up to 60 characters.");
-      if (!url) throw new Error(`Enter the web address for ${name}.`);
+      if (!name || name.length > 60) throw new ConvexError("Give each link a name of up to 60 characters.");
+      if (!url) throw new ConvexError(`Enter the web address for ${name}.`);
       return { name, url };
     });
     await ctx.db.patch(aircraftId, { recordLinks, updatedAt: new Date().toISOString() });

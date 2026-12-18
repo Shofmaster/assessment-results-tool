@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -25,20 +26,20 @@ export function collectFieldTokens(values: Array<string | undefined | null>): st
 
 export async function resolveProfileForProject(ctx: Ctx, projectId: Id<"projects"> | string) {
   const project = await ctx.db.get(projectId as Id<"projects">);
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new ConvexError("Project not found");
   if (project.companyId) {
     const byCompany = await ctx.db
       .query("entityProfiles")
       .withIndex("by_companyId", (q) => q.eq("companyId", project.companyId!))
       .first();
-    if (!byCompany) throw new Error("Organization profile not found");
+    if (!byCompany) throw new ConvexError("Organization profile not found");
     return byCompany;
   }
   const byProject = await ctx.db
     .query("entityProfiles")
     .withIndex("by_projectId", (q) => q.eq("projectId", projectId as Id<"projects">))
     .first();
-  if (!byProject) throw new Error("Entity profile not found");
+  if (!byProject) throw new ConvexError("Entity profile not found");
   return byProject;
 }
 
@@ -76,7 +77,7 @@ export async function ensureProfileForCompany(
     updatedAt: now,
   });
   const created = await ctx.db.get(profileId);
-  if (!created) throw new Error("Failed to create organization profile");
+  if (!created) throw new ConvexError("Failed to create organization profile");
   return created;
 }
 
@@ -87,7 +88,7 @@ export async function ensureProfileForProject(
   userId: string,
 ) {
   const project = await ctx.db.get(projectId as Id<"projects">);
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new ConvexError("Project not found");
   const now = new Date().toISOString();
   if (project.companyId) {
     return await ensureProfileForCompany(ctx, project.companyId, userId);
@@ -104,6 +105,6 @@ export async function ensureProfileForProject(
     updatedAt: now,
   });
   const created = await ctx.db.get(profileId);
-  if (!created) throw new Error("Failed to create entity profile");
+  if (!created) throw new ConvexError("Failed to create entity profile");
   return created;
 }

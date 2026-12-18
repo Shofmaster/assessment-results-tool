@@ -1,5 +1,5 @@
 import { query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireCompanyOrDelegatedSupportAccess, requireProjectAccess } from "./_helpers";
 
@@ -91,7 +91,7 @@ export const search = query({
   },
   handler: async (ctx, args) => {
     if (!args.projectId && !args.companyId) {
-      throw new Error("projectId or companyId is required for global search.");
+      throw new ConvexError("projectId or companyId is required for global search.");
     }
     if (args.companyId) {
       await requireCompanyOrDelegatedSupportAccess(ctx, args.companyId);

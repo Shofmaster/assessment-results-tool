@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import Anthropic from "@anthropic-ai/sdk";
@@ -85,7 +86,7 @@ export const synthesizePatterns = action({
   args: {},
   handler: async (ctx): Promise<{ success: boolean; issueCount: number; message: string }> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    if (!identity) throw new ConvexError("Not authenticated");
     await ctx.runQuery(internal.users.internalAssertPlatformStaff, { userId: identity.subject });
 
     // Deliberately UNSCOPED (no company/project): this synthesises CROSS-TENANT
@@ -117,7 +118,7 @@ export const synthesizePatterns = action({
       .join("\n");
 
     if (!synthesizedText.trim()) {
-      throw new Error("Claude returned empty synthesis — please try again.");
+      throw new ConvexError("Claude returned empty synthesis — please try again.");
     }
 
     await ctx.runMutation(internal.sharedAgentDocuments.upsertGenerated, {

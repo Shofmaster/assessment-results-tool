@@ -1276,6 +1276,7 @@ export default defineSchema({
     updatedAt: v.string(),
   })
     .index("by_projectId", ["projectId"])
+    .index("by_projectId_dueDate", ["projectId", "dueDate"])
     .index("by_personId", ["personId"])
     .index("by_requirementTypeId", ["requirementTypeId"]),
 

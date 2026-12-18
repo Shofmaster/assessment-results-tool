@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess } from "./_helpers";
 
 export const listByProject = query({
@@ -70,7 +70,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const rev = await ctx.db.get(args.revisionId);
-    if (!rev) throw new Error("Revision not found");
+    if (!rev) throw new ConvexError("Revision not found");
     await requireProjectAccess(ctx, rev.projectId);
 
     const { revisionId, ...updates } = args;

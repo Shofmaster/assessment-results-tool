@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
 
 export const listByProject = query({
@@ -37,7 +37,7 @@ export const remove = mutation({
   args: { assessmentId: v.id("assessments") },
   handler: async (ctx, args) => {
     const assessment = await ctx.db.get(args.assessmentId);
-    if (!assessment) throw new Error("Assessment not found");
+    if (!assessment) throw new ConvexError("Assessment not found");
     await requireProjectOwner(ctx, assessment.projectId);
     await ctx.db.delete(args.assessmentId);
     await ctx.db.patch(assessment.projectId, { updatedAt: new Date().toISOString() });

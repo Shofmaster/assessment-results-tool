@@ -1,5 +1,5 @@
 import { query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
 
@@ -12,7 +12,7 @@ export const eventsForAircraft = query({
   args: { aircraftId: v.id("aircraftAssets") },
   handler: async (ctx, args) => {
     const aircraft = await ctx.db.get(args.aircraftId);
-    if (!aircraft) throw new Error("Aircraft not found");
+    if (!aircraft) throw new ConvexError("Aircraft not found");
     await requireProjectAccess(ctx, aircraft.projectId);
 
     const entries = (await ctx.db

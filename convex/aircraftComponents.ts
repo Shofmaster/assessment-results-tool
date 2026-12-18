@@ -1,5 +1,5 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireLogbookEnabled, requireProjectAccess } from "./_helpers";
 import { assertInProject } from "./lib/tenantScope";
 
@@ -99,7 +99,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const comp = await ctx.db.get(args.componentId);
-    if (!comp) throw new Error("Component not found");
+    if (!comp) throw new ConvexError("Component not found");
     await requireProjectAccess(ctx, comp.projectId);
     await assertInProject(ctx, comp.projectId, args.removeLogbookEntryId, "Logbook entry");
     const { componentId, ...updates } = args;
@@ -119,7 +119,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireLogbookEnabled(ctx);
     const comp = await ctx.db.get(args.componentId);
-    if (!comp) throw new Error("Component not found");
+    if (!comp) throw new ConvexError("Component not found");
     await requireProjectAccess(ctx, comp.projectId);
     await ctx.db.delete(args.componentId);
   },

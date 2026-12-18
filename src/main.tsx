@@ -12,6 +12,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { getClerkAppearance } from './clerkTheme';
 import { initSentry } from './services/sentry';
 import { initAnalytics } from './services/analytics';
+import { withPlainErrors } from './utils/convexError';
 import { getConfigValue } from './config/runtimeEnv';
 import { registerServiceWorker } from './services/pwa';
 import './index.css';
@@ -221,7 +222,7 @@ if (missing.length > 0 || !convexUrl) {
     </React.StrictMode>
   );
 } else if (isLocalAuth) {
-  const convex = new ConvexReactClient(convexUrl);
+  const convex = withPlainErrors(new ConvexReactClient(convexUrl));
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <ThemeProvider>
@@ -239,7 +240,7 @@ if (missing.length > 0 || !convexUrl) {
     </React.StrictMode>
   );
 } else {
-  const convex = new ConvexReactClient(convexUrl);
+  const convex = withPlainErrors(new ConvexReactClient(convexUrl));
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <ThemeProvider>
