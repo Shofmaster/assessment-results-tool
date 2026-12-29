@@ -5,7 +5,7 @@ import {
   normalizeSerial,
   normalizeTail,
 } from '../../services/jobScan/aircraftIdentity';
-import { manualLabel, scopeManuals } from '../../services/jobScan/manualScope';
+import { manualLabel, scopeListedManuals, scopeManuals } from '../../services/jobScan/manualScope';
 import { FrameGate, MAX_UNATTENDED_READS, MIN_READ_INTERVAL_MS } from '../../services/jobScan/frameGate';
 import {
   addReading,
@@ -70,6 +70,18 @@ describe('modelMatches', () => {
     expect(modelMatches('Gulfstream G650', 'G650ER')).toBe(false);
     expect(modelMatches('Gulfstream', undefined)).toBe(false);
   });
+
+  it('knows the ways a GV is written, and that a GV-SP is a different aircraft', () => {
+    const written = ['GV', 'G-V', 'Gulfstream V', 'Gulfstream GV', 'Gulfstream Aerospace G-V'];
+    for (const manual of written)
+      for (const model of written) expect(modelMatches(manual, model), `${manual} / ${model}`).toBe(true);
+    for (const other of ['GV-SP (G550)', 'G-V-SP', 'GV SP', 'G550', 'GIV', 'G-IV', 'GVI', 'Gulfstream']) {
+      expect(modelMatches(other, 'GV'), other).toBe(false);
+      expect(modelMatches('Gulfstream GV', other), other).toBe(false);
+    }
+    expect(modelMatches('GV-SP (G550)', 'G550')).toBe(true);
+    expect(modelMatches('G-V / GV-SP', 'GV')).toBe(true);
+  });
 });
 
 describe('scopeManuals', () => {
@@ -93,6 +105,22 @@ describe('scopeManuals', () => {
       g650,
     );
     expect(ids(scope.manuals)).toEqual(['tail', 'type', 'model']);
+    expect(ids(scope.unassigned)).toEqual(['blank']);
+  });
+
+  it('keeps every linked manual from a list already cut to the aircraft', () => {
+    const gv: ScanAircraft = { _id: 'v', tailNumber: 'N1GV', model: 'GV' }; // type id not known
+    const scope = scopeListedManuals(
+      [
+        pub('type', { aircraftTypeIds: ['tgv'] }),
+        pub('tail', { aircraftIds: ['v'] }),
+        pub('model', { makeModel: 'Gulfstream G-V' }),
+        pub('g550', { makeModel: 'GV-SP (G550)' }),
+        pub('blank'),
+      ],
+      gv,
+    );
+    expect(ids(scope.manuals)).toEqual(['type', 'tail', 'model']);
     expect(ids(scope.unassigned)).toEqual(['blank']);
   });
 

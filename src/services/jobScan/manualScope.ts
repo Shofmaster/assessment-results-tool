@@ -52,6 +52,24 @@ export function scopeManuals(
   return { manuals, unassigned };
 }
 
+/**
+ * The same rules for a list the server has already cut to this aircraft
+ * (`technicalPublications.listByAircraft`), where any link left is a link to it.
+ */
+export function scopeListedManuals(
+  listed: ScanPublication[],
+  aircraft: ScanAircraft,
+  partNumbers: string[] = []
+): ManualScope {
+  const linked = (p: ScanPublication) => Boolean(p.aircraftIds?.length || p.aircraftTypeIds?.length);
+  const { manuals, unassigned } = scopeManuals(
+    listed.filter((p) => !linked(p)),
+    aircraft,
+    partNumbers
+  );
+  return { manuals: [...listed.filter(linked), ...manuals], unassigned };
+}
+
 /** "Citation AMM (Rev 42, 2026-03-01)", or says plainly that no revision is on file. */
 export function manualLabel(pub: ScanPublication): string {
   const rev = [pub.revisionNumber ? `Rev ${pub.revisionNumber}` : '', pub.revisionDate ?? '']

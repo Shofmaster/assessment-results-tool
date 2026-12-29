@@ -4,6 +4,8 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { searchForAircraft } from '../../services/aircraftDocumentSearch';
+import { scopeListedManuals } from '../../services/jobScan/manualScope';
+import type { ScanPublication } from '../../services/jobScan/types';
 import type { Flow, FlowSquawk, Passage, PastFix, SavedFlow } from '../../services/squawkFlow';
 
 const SAVE_AFTER_MS = 700;
@@ -79,21 +81,25 @@ export function useSquawkFlow(id: string) {
   }, [unsaved]);
 
   /**
-   * Passages from the manuals linked to this aircraft. Manuals linked to nothing
-   * are left out: they could be another aircraft's.
+   * Passages from this aircraft's manuals, chosen as Ask chooses them. Manuals linked
+   * to nothing count only when their model or part number matches.
    */
   const findPassages = async (): Promise<{ passages: Passage[]; note: string }> => {
     if (!squawk) return { passages: [], note: '' };
     const { aircraft, projectId } = squawk;
     try {
-      const manuals = (await convex.query(api.technicalPublications.listByAircraft, {
+      const listed = (await convex.query(api.technicalPublications.listByAircraft, {
         projectId: projectId as Id<'projects'>,
         aircraftId: aircraft._id as Id<'aircraftAssets'>,
-      })) as Array<{ documentId: string }>;
+      })) as ScanPublication[];
+      const { manuals, unassigned } = scopeListedManuals(listed, aircraft, squawk.partNumbers);
       if (manuals.length === 0) {
+        const skipped = unassigned.length
+          ? ` ${unassigned.length} not linked to any aircraft ${unassigned.length === 1 ? 'was' : 'were'} not searched.`
+          : '';
         return {
           passages: [],
-          note: `No manuals are linked to ${aircraft.tailNumber} in your Library, so these are general practice.`,
+          note: `No manuals are linked to ${aircraft.tailNumber} in your Library, so these are general practice.${skipped}`,
         };
       }
       const documentIds = manuals.map((m) => m.documentId);
