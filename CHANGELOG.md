@@ -21,6 +21,8 @@ git reset --hard <commit-hash>
 ### Summary
 
 - **Side window 0.8.0** has an icon and tells AeroGap its version.
+- The side window reads **long lists much faster**: about 0.1 seconds for 2,000 rows, down from up to
+  1.8 seconds on made-up test pages.
 - Home and the side window say when the extension is **out of date** and how to update it. Before,
   the general warning only caught versions older than 0.3.0.
 - Home gives **install steps** once the extension is in the store.

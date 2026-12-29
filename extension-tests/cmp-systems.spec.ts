@@ -94,6 +94,19 @@ test.describe('answering from lists', () => {
     expect(page.rows).toEqual([expect.stringContaining('INSPECTION 1234')]);
     expect(Date.now() - started).toBeLessThan(5000);
   });
+
+  test('answers quickly from a 2,000-row ExtJS list, where every row is its own table', async () => {
+    const rows = Array.from(
+      { length: 2000 },
+      (_, i) =>
+        `<div><table><tr><td>${300000 + i}</td><td>INSPECTION ${i}</td><td>${i}d</td></tr></table></div>`
+    ).join('');
+    const { ask } = await rig.open(EXTJS.replace('<div id="rows">', `<div id="rows">${rows}`));
+    const started = Date.now();
+    const { page } = await ask({ type: 'read', question: 'when is 301234 due' });
+    expect(page.rows).toEqual([expect.stringContaining('ATA Code: 301234')]);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
 });
 
 test.describe('looking things up', () => {
