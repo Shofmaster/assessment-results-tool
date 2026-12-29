@@ -81,8 +81,21 @@ export function identifyAircraft(
   return { status: 'none' };
 }
 
+/**
+ * Gulfstreams with Roman numerals are written many ways: GV, G-V and Gulfstream V are
+ * one aircraft. GV-SP (G550) and GIV-X (G450) are others, so the suffix stays attached.
+ */
+const GULFSTREAM =
+  /\b(?:GULFSTREAM\s+(?:G[\s\-–]?)?|G[\s\-–]?)(VIII|VII|VI|IV|V|III|II)(?:[\s\-–]?(SP|X|B|ER))?\b/g;
+
 function modelTokens(value: string | undefined): string[] {
-  return (value ?? '').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  const text = (value ?? '')
+    .toUpperCase()
+    .replace(GULFSTREAM, (_, numeral: string, suffix = '') => ` G${numeral}${suffix} `);
+  const tokens = text.match(/[A-Z0-9]+/g) ?? [];
+  // The maker's name says nothing about which model it is.
+  const model = tokens.filter((t) => t !== 'GULFSTREAM' && t !== 'AEROSPACE');
+  return model.length ? model : tokens;
 }
 
 /**

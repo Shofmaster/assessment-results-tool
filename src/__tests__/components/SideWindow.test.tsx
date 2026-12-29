@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CmpPage } from '../../services/cmp/bridge';
+import { pageSearchText, type CmpPage } from '../../services/cmp/bridge';
 
 const mocks = vi.hoisted(() => ({
   page: {} as Record<string, unknown>,
@@ -12,6 +12,10 @@ vi.mock('../../services/cmp/bridge', async (original) => ({
   ...(await original<object>()),
   readCmpPage: async () => ({ ok: true, page: mocks.page }),
 }));
+vi.mock('../../services/jobScan/screenReader', async (original) => ({
+  ...(await original<object>()),
+  readPageText: async () => ({ useful: true }),
+}));
 vi.mock('../../components/scan/useJob', () => ({
   useJob: () => ({
     fleet: [aircraft],
@@ -19,7 +23,7 @@ vi.mock('../../components/scan/useJob', () => ({
     facts: { suggestedQuestions: [] },
     quickQuestions: [],
     askScope: { documentIds: [] },
-    observation: '',
+    observation: 'Reported problem: as first read',
     applyReading: () => {},
     clearFacts: () => {},
   }),
@@ -82,5 +86,33 @@ describe('SideWindow on a page with lists but no form', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     const read = await act(() => mocks.ask!('when is task 282653 due', ''));
     expect(read).toMatchObject({ text: expect.stringContaining('119.8 HRS') });
+  });
+
+  it('searches the manuals for the record open now, not the one read before', async () => {
+    const field = (value: string) => ({ ref: '0', label: 'Description', type: 'textarea', value });
+    mocks.page = { ...blank, rows: [], fields: [field('Cabin light inoperative')] };
+    render(<SideWindow />);
+    await screen.findByText('CMP User Home');
+    await act(async () => {});
+    expect(await act(() => mocks.ask!('what first', ''))).toMatchObject({
+      searchText: 'Reported problem: as first read',
+    });
+    mocks.page = { ...blank, rows: [], fields: [field('Left hydraulic pump leaking')] };
+    expect(await act(() => mocks.ask!('what first', ''))).toMatchObject({
+      searchText: 'Left hydraulic pump leaking',
+    });
+  });
+});
+
+describe('pageSearchText', () => {
+  it('leads with ATA and the write-up, and uses rows only when nothing is written up', () => {
+    const rows = ['Fuel pump leak', 'Oil leak'];
+    const details = [
+      { label: 'Status', value: 'Open' },
+      { label: 'ATA', value: '29' },
+      { label: 'Description', value: 'Left hydraulic pump leaking' },
+    ];
+    expect(pageSearchText({ ...blank, rows, details })).toBe('ATA: 29\nLeft hydraulic pump leaking');
+    expect(pageSearchText({ ...blank, rows })).toBe('Fuel pump leak\nOil leak');
   });
 });

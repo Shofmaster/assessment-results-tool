@@ -16,6 +16,19 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-29 — Side window: the right manual pages for the open discrepancy
+
+### Summary
+
+- A question searches the manuals for the **record open now**, not the one read earlier.
+- When manual passages are found, the AI is told to **work from them and cite them**. It was still
+  told it had not seen the manual.
+- **Parts catalogues are searched on their own**, so the maintenance manual cannot crowd them out.
+  In a full answer, a part number in the parts list that the manual pages do not show is left out.
+- **GV, G-V and Gulfstream V** count as one model, and GV-SP (G550) as a different one.
+- The guided squawk no longer searches manuals linked to no aircraft, unless their model or part
+  number matches.
+
 ## 2026-12-29 — The browser extension, ready for the Chrome Web Store
 
 ### Summary

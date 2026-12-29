@@ -8,6 +8,7 @@ import {
   isOldExtension,
   lookInCmp,
   OLD_EXTENSION,
+  pageSearchText,
   pageText,
   readCmpPage,
   workingInCmp,
@@ -71,6 +72,8 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState('');
   const abortRef = useRef<AbortController | null>(null);
+  /** The record `job.observation` was read from. */
+  const readFrom = useRef('');
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const read = async () => {
@@ -90,6 +93,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
       if (abort.signal.aborted) return;
       // Each page is its own record; nothing carries over from the last one.
       clearFacts();
+      readFrom.current = pageSearchText(reply.page);
       setAnswer('');
       const { aircraft: open } = reply.page;
       // The page's own "Reg #" outranks a tail the AI picked out of the text.
@@ -137,7 +141,10 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
     setError(null);
     const title = reply.page.title || reply.page.host;
     setPageName(title);
-    return { title, text: pageText(reply.page) };
+    // The short reading searches better, but only while it still describes this record.
+    const now = pageSearchText(reply.page);
+    const searchText = (now === readFrom.current && job.observation) || now;
+    return { title, text: pageText(reply.page), searchText };
   };
 
   // Searches or opens a task for the question being asked, then puts the mechanic's own tab back.
