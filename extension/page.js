@@ -216,22 +216,64 @@ export function findRows(question, earlier, onlyMatches, asCells) {
   const overdue = /\b(overdue|past due|late|expired)\b/i.test(question);
   const due = overdue || /\b(due|remain\w*|coming up|expir\w*)\b/i.test(question);
 
+  // The page cannot change while this runs, so what a whole list shares is looked up
+  // once and not again for each of its rows, which on a long list took seconds.
+  const once = (find) => {
+    const known = new Map();
+    return (key) => {
+      if (!known.has(key)) known.set(key, find(key));
+      return known.get(key);
+    };
+  };
+  /** Headings with their text, and by column number where the page gives one. */
+  const headings = (els) => {
+    const texts = els.map((el) => clean(el.textContent));
+    const byColumn = new Map();
+    els.forEach((el, i) => {
+      const column = el.getAttribute('aria-colindex');
+      if (column && !byColumn.has(column)) byColumn.set(column, texts[i]);
+    });
+    return { texts, byColumn };
+  };
+  const NONE = headings([]);
+  const headsInGrid = once((grid) =>
+    headings([...grid.querySelectorAll('.x-grid3-hd-inner, .x-column-header, [role=columnheader]')])
+  );
+  const headsInTable = once((table) =>
+    headings([...(table.querySelector('tr:has(> th)')?.children ?? [])])
+  );
   /**
    * Kendo, Telerik and DataTables keep the headings in a table of their own just above.
    * Only a table holding nothing but headings, directly before this one, with the same
-   * number of columns, is sure to belong to it.
+   * number of columns (checked for each row), is sure to belong to it.
    */
-  const headsAbove = (table, columns) => {
+  const tableBefore = new Map(
+    [...document.querySelectorAll('table')].map((table, i, all) => [table, all[i - 1]])
+  );
+  const headsAbove = once((table) => {
+    const before = tableBefore.get(table);
     for (let el = table.parentElement, i = 0; el && i < 4; el = el.parentElement, i += 1) {
-      const tables = [...el.querySelectorAll('table')];
-      const before = tables[tables.indexOf(table) - 1];
-      if (!before) continue;
-      if (before.contains(table) || before.querySelector('td')) return [];
-      const ths = [...before.querySelectorAll('th')];
-      return ths.length === columns ? ths : [];
+      if (!before || !el.contains(before)) continue;
+      if (before.contains(table) || before.querySelector('td')) return NONE;
+      return headings([...before.querySelectorAll('th')]);
     }
-    return [];
-  };
+    return NONE;
+  });
+  /** Heading cells anywhere under an element, with where they stand on the page. */
+  const headsUnder = once((el) =>
+    [...el.querySelectorAll('td[class*=header]')].filter(visible).map((head) => {
+      const { left, right } = head.getBoundingClientRect();
+      return { head, left, right };
+    })
+  );
+  const TITLE = '.x-panel-header-text, .x-title-text';
+  /** The title of the closest panel that has one. */
+  const panelTitle = once((panel) => {
+    const title = panel.querySelector(TITLE);
+    if (title) return title.textContent;
+    const outer = panel.parentElement?.closest('.x-panel');
+    return outer ? panelTitle(outer) : undefined;
+  });
 
   const found = [];
   const taken = new Set();
@@ -253,12 +295,12 @@ export function findRows(question, earlier, onlyMatches, asCells) {
     const grid = tr.closest('.x-grid3, .x-grid, [role=grid]');
     const table = tr.closest('table');
     // ExtJS keeps a list's headings and each of its rows in tables of their own.
-    const heads = [
-      ...(grid?.querySelectorAll('.x-grid3-hd-inner, .x-column-header, [role=columnheader]') ?? []),
-    ];
-    if (!heads.length && table)
-      heads.push(...(table.querySelector('tr:has(> th)')?.children ?? []));
-    if (!heads.length && table) heads.push(...headsAbove(table, all.length));
+    let heads = grid ? headsInGrid(grid) : NONE;
+    if (!heads.texts.length && table) heads = headsInTable(table);
+    if (!heads.texts.length && table) {
+      heads = headsAbove(table);
+      if (heads.texts.length !== all.length) heads = NONE;
+    }
     if (tr.querySelector('th, .x-grid3-hd-inner, [role=columnheader], :scope > td[class*=header]'))
       continue;
     // MyCMP's task page keeps the headings in a table of their own, with other column
@@ -266,44 +308,33 @@ export function findRows(question, earlier, onlyMatches, asCells) {
     let over = [];
     for (
       let el = table?.parentElement, i = 0;
-      !heads.length && el && i < 6;
+      !heads.texts.length && el && i < 6;
       el = el.parentElement, i += 1
     ) {
-      over = [...el.querySelectorAll('td[class*=header]')].filter(
-        (h) => !tr.contains(h) && visible(h)
-      );
+      over = headsUnder(el).filter(({ head }) => !tr.contains(head));
       if (over.length) break;
     }
     const headOver = (td) => {
       const box = td.getBoundingClientRect();
       const middle = (box.left + box.right) / 2;
-      const head = over.find((h) => {
-        const b = h.getBoundingClientRect();
-        return b.left <= middle && middle <= b.right;
-      });
-      return head ? clean(head.textContent) : '';
+      const above = over.find(({ left, right }) => left <= middle && middle <= right);
+      return above ? clean(above.head.textContent) : '';
     };
     const cells = all
       .map((td, i) => {
         // The heading only counts when every column has one, or it could label the wrong cell.
         const column = td.getAttribute('aria-colindex');
-        const named = column && heads.find((h) => h.getAttribute('aria-colindex') === column);
-        const head = named
-          ? clean(named.textContent)
-          : heads.length === all.length
-            ? clean(heads[i].textContent)
-            : headOver(td);
+        const head =
+          (column ? heads.byColumn.get(column) : undefined) ??
+          (heads.texts.length === all.length ? heads.texts[i] : headOver(td));
         return { head, text: visible(td) ? clean(td.textContent) : '' };
       })
       .filter(({ head, text }) => text && text.length <= MAX_CELL && !PEOPLE.test(head));
     const text = cells.map((c) => (c.head ? `${c.head}: ${c.text}` : c.text)).join(' | ');
     if (cells.length < 2 || !/[a-z]{3}/i.test(text)) continue;
     taken.add(tr);
-    const title = '.x-panel-header-text, .x-title-text';
-    const name = clean(
-      tr.closest(`.x-panel:has(${title})`)?.querySelector(title)?.textContent ??
-        table?.caption?.textContent
-    ).slice(0, 60);
+    const panel = tr.closest('.x-panel');
+    const name = clean((panel && panelTitle(panel)) ?? table?.caption?.textContent).slice(0, 60);
     const row = name ? `[${name}] ${text}` : text;
     const low = row.toLowerCase();
     const left = cells.find((c) => /remain|due/i.test(c.head))?.text;
@@ -315,8 +346,9 @@ export function findRows(question, earlier, onlyMatches, asCells) {
       (due && left ? 5 : 0) +
       (overdue && /^-\s*\d/.test(left ?? '') ? 20 : 0);
     found.push({ row, low, score, list: name, cells });
+    if (asCells && found.length === 500) break;
   }
-  if (asCells) return found.slice(0, 500).map(({ list, cells }) => ({ list, cells }));
+  if (asCells) return found.map(({ list, cells }) => ({ list, cells }));
 
   const exact = numbers.length ? found.filter((r) => numbers.some((n) => r.low.includes(n))) : [];
   let wanted = exact.length ? exact : [...found].sort((a, b) => b.score - a.score);

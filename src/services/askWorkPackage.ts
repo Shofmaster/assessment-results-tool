@@ -58,7 +58,7 @@ Rules:
 - Never invent a tag that is not in the provided sources.
 - exampleLogEntries.workPerformed should be imperative past-tense, ready for a 14 CFR 43.9 draft — mark it as draft language in the summary if needed; the UI will remind the user to verify.
 - noManualReferencesFound is true ONLY when zero relevant excerpts exist; then give best-practice guidance and acknowledge the gap in summary.
-- Keep partsNeeded empty when none are genuinely needed.`;
+- Keep partsNeeded empty when none are genuinely needed. Copy a partNumber exactly from an excerpt, preferably a parts catalogue (IPC). If no excerpt shows it, leave partNumber "" and describe the part. Never write a part number from memory anywhere in the answer.`;
 
 function asString(v: unknown): string {
   return typeof v === 'string' ? v.trim() : '';
@@ -114,6 +114,33 @@ function coerceSteps(raw: unknown, allowedTags: Set<string>): AskWorkPackageStep
     out.push({ text: text.replace(/\s*\[S[1-9]\d{0,2}\]\s*/g, ' ').replace(/\s+/g, ' ').trim(), refTags: merged });
   }
   return out;
+}
+
+/** Whole number only, so "123" is not found inside "41234"; spaces and hyphens may differ. */
+function shows(text: string, partNumber: string): boolean {
+  const chars = partNumber.toUpperCase().match(/[A-Z0-9]/g);
+  if (!chars) return false;
+  return new RegExp(`(?<![A-Z0-9]|[A-Z0-9]-)${chars.join('[ ./-]?')}(?![A-Z0-9]|-[A-Z0-9])`).test(
+    text.toUpperCase(),
+  );
+}
+
+/** A part number the manuals do not show is dropped; one only the record shows is marked. */
+function checkParts(
+  parts: AskWorkPackagePart[],
+  evidence: { manuals: string; asked: string },
+): AskWorkPackagePart[] {
+  return parts.map((p) => {
+    if (!p.partNumber || shows(evidence.manuals, p.partNumber)) return p;
+    const known = shows(evidence.asked, p.partNumber);
+    const note = known
+      ? 'from the question or record, not found in the manual pages searched'
+      : 'part number not found in the manual pages searched, look it up in the IPC';
+    return {
+      partNumber: known ? p.partNumber : '',
+      description: p.description ? `${p.description} (${note})` : note,
+    };
+  });
 }
 
 function coerceParts(raw: unknown): AskWorkPackagePart[] {
@@ -242,6 +269,7 @@ export async function runAskWorkPackage(args: {
     .filter(Boolean)
     .join('\n');
 
+  const manuals = args.passageContext?.trim() || formatSourcesBlock(args.sources);
   const response = await createClaudeMessage(
     {
       model: DEFAULT_CLAUDE_MODEL,
@@ -264,9 +292,10 @@ export async function runAskWorkPackage(args: {
     .join('\n')
     .trim();
   const parsed = tryParseLooseJson(text);
-  return coerceAskWorkPackage(parsed, args.sources, {
+  const pkg = coerceAskWorkPackage(parsed, args.sources, {
     noManualReferencesFound: args.sources.length === 0,
   });
+  return { ...pkg, partsNeeded: checkParts(pkg.partsNeeded, { manuals, asked: args.query }) };
 }
 
 /**

@@ -40,6 +40,7 @@ export interface ScanAircraft {
 export interface ScanPublication {
   documentId: string;
   title: string;
+  publicationType?: string;
   makeModel?: string;
   partNumber?: string;
   revisionNumber?: string;

@@ -27,14 +27,15 @@ const LEGAL_ENTITY = 'Aviation Quality Company';
 const PRODUCT = 'AeroGap';
 const SUPPORT_EMAIL = 'support@aerogap.com';
 const SITE = PRODUCT_INTENT_COMPANY_SITE_URL;
-const LAST_UPDATED = 'May 28, 2026';
+const PRIVACY_UPDATED = 'December 29, 2026';
+const TERMS_UPDATED = 'May 28, 2026';
 
 const PRIVACY: LegalDoc = {
   path: '/privacy',
   title: `Privacy Policy | ${PRODUCT}`,
   description: `How ${PRODUCT_INTENT_COMPANY_NAME} collects, uses, and protects information when you use the ${PRODUCT} aviation compliance platform.`,
   documentTitle: 'Privacy Policy',
-  lastUpdated: LAST_UPDATED,
+  lastUpdated: PRIVACY_UPDATED,
   intro: [
     `This Privacy Policy explains how ${LEGAL_ENTITY} ("${PRODUCT}", "we", "us", or "our") collects, uses, discloses, and safeguards information when you use the ${PRODUCT} aviation quality and compliance platform and related websites (the "Service").`,
     `By using the Service, you agree to the collection and use of information in accordance with this policy. If you do not agree, please do not use the Service.`,
@@ -88,43 +89,57 @@ const PRIVACY: LegalDoc = {
       ],
     },
     {
-      heading: '5. Data retention',
+      heading: '5. The AeroGap browser extension',
+      paragraphs: [
+        `The optional ${PRODUCT} side window extension for Chrome and Edge opens ${PRODUCT} beside your maintenance software. It can read a page only after you click its button on that tab, and until that tab moves to another site.`,
+      ],
+      bullets: [
+        "What it reads: the page's title and web address, the aircraft it is about and that aircraft's times, form fields and other short values, text you highlight, and rows of lists on the page. It is designed to skip password, signature, certificate and approval fields, but text you highlight or that others typed into the page can include names or other personal information.",
+        'What goes to our AI provider: when you click the button, tap Read page, ask a question or draft entries, the form contents, highlighted text, aircraft times and the list rows that bear on your question are sent to Anthropic to produce a result.',
+        `What is saved: aircraft times and due items are saved to your ${PRODUCT} account when you choose to update ${PRODUCT}'s records. Questions, answers and write-ups you keep in ${PRODUCT} are stored like the rest of your content.`,
+        'On your device: the extension keeps the position of its window, and while the browser is open, which tabs it opened. It checks whether the computer is in use and the maintenance page is in front, only so you are not signed out while working.',
+        'What it does not do: it does not save, submit or sign records in your maintenance software, collect your browsing history, or send what it reads to analytics or advertising services.',
+        "Our use of information received from the extension complies with the Chrome Web Store User Data Policy, including the Limited Use requirements. We do not sell it, use it for advertising, or use it for anything unrelated to the extension's purpose.",
+      ],
+    },
+    {
+      heading: '6. Data retention',
       paragraphs: [
         'We retain your account and content for as long as your account is active or as needed to provide the Service. You may request deletion of your account and associated data, subject to legal and operational retention requirements (for example, billing records we are required to keep).',
       ],
     },
     {
-      heading: '6. Data security',
+      heading: '7. Data security',
       paragraphs: [
         'We use administrative, technical, and organizational measures designed to protect information. Access to your data is restricted based on role and organization membership. No method of transmission or storage is completely secure, and we cannot guarantee absolute security.',
       ],
     },
     {
-      heading: '7. Your choices and rights',
+      heading: '8. Your choices and rights',
       paragraphs: [
         'Depending on your location, you may have rights to access, correct, export, or delete your personal information, and to object to or restrict certain processing. To exercise these rights, contact us using the details below. You can also disconnect integrations (such as Google Drive) at any time from Settings.',
       ],
     },
     {
-      heading: '8. International data transfers',
+      heading: '9. International data transfers',
       paragraphs: [
         'The Service is operated from the United States. If you access it from outside the United States, your information may be transferred to, stored, and processed in the United States and other countries where our providers operate.',
       ],
     },
     {
-      heading: "9. Children's privacy",
+      heading: "10. Children's privacy",
       paragraphs: [
         'The Service is intended for use by organizations and professionals and is not directed to children under 16. We do not knowingly collect personal information from children.',
       ],
     },
     {
-      heading: '10. Changes to this policy',
+      heading: '11. Changes to this policy',
       paragraphs: [
         'We may update this Privacy Policy from time to time. When we make material changes, we will update the "Last updated" date and, where appropriate, provide additional notice.',
       ],
     },
     {
-      heading: '11. Contact us',
+      heading: '12. Contact us',
       paragraphs: [
         `If you have questions about this Privacy Policy or our data practices, contact ${LEGAL_ENTITY} at ${SUPPORT_EMAIL} or visit ${SITE}.`,
       ],
@@ -137,7 +152,7 @@ const TERMS: LegalDoc = {
   title: `Terms of Service | ${PRODUCT}`,
   description: `The terms governing your use of the ${PRODUCT} aviation compliance platform, including subscriptions, acceptable use, and the assistive-only nature of its outputs.`,
   documentTitle: 'Terms of Service',
-  lastUpdated: LAST_UPDATED,
+  lastUpdated: TERMS_UPDATED,
   intro: [
     `These Terms of Service ("Terms") govern your access to and use of the ${PRODUCT} aviation quality and compliance platform and related websites (the "Service") provided by ${LEGAL_ENTITY} ("${PRODUCT}", "we", "us", or "our").`,
     `By accessing or using the Service, you agree to be bound by these Terms. If you are using the Service on behalf of an organization, you represent that you have authority to bind that organization to these Terms.`,

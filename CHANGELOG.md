@@ -16,6 +16,40 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-29 — Side window: the right manual pages for the open discrepancy
+
+### Summary
+
+- A question searches the manuals for the **record open now**, not the one read earlier.
+- When manual passages are found, the AI is told to **work from them and cite them**. It was still
+  told it had not seen the manual.
+- **Parts catalogues are searched on their own**, so the maintenance manual cannot crowd them out.
+  In a full answer, a part number in the parts list that the manual pages do not show is left out.
+- **GV, G-V and Gulfstream V** count as one model, and GV-SP (G550) as a different one.
+- The guided squawk no longer searches manuals linked to no aircraft, unless their model or part
+  number matches.
+
+---
+
+## 2026-12-29 — The browser extension, ready for the Chrome Web Store
+
+### Summary
+
+- **Side window 0.8.0** has an icon and tells AeroGap its version.
+- The side window reads **long lists much faster**: about 0.1 seconds for 2,000 rows, down from up to
+  1.8 seconds on made-up test pages.
+- Home and the side window say when the extension is **out of date** and how to update it. Before,
+  the general warning only caught versions older than 0.3.0.
+- Home gives **install steps** once the extension is in the store.
+- `npm run package:extension` builds the store version, without localhost access.
+- The **privacy policy** covers the extension, and the side window is left out of click tracking and
+  session recording.
+
+**Deploy:** web app only. Reload the extension. After the store approves it, set
+`EXTENSION_STORE_URL` in `src/services/cmp/extensionRelease.ts`.
+
+---
+
 ## 2026-12-17 — Error messages people can read, and edits that can empty a field
 
 ### Summary

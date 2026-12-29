@@ -43,6 +43,7 @@ This layer controls route rendering, role-gated page visibility, redirects, mobi
 - A company admin or manager adds, edits and removes software. Everyone else can open it.
 - AeroGap stores only the name and web address. People sign in to each system with their own account.
 - With the AeroGap browser extension, software marked **Open AeroGap beside it** opens with the AeroGap side window. Without it, the software opens in a new tab.
+- Home and the side window say when the extension is out of date and how to update it.
 
 ## Common failure states
 

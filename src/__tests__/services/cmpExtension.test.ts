@@ -229,6 +229,43 @@ describe('finding list rows for a question', () => {
     expect(JSON.stringify(rows)).not.toMatch(/Smith|excerpt/);
   });
 
+  it('looks up what a list shares once, however many rows it has', () => {
+    const lookups = (count: number) => {
+      document.body.innerHTML = GRID.replace(
+        '</div></div><table>',
+        `${row('', '345004', 'VOR CHECK', '3d', 'J Smith').repeat(count)}</div></div><table>`
+      );
+      const grid = document.querySelector('.x-grid3')!;
+      const panel = document.querySelector('.x-panel')!;
+      const spies = [
+        vi.spyOn(grid, 'querySelectorAll'),
+        vi.spyOn(panel, 'querySelectorAll'),
+        vi.spyOn(panel, 'querySelector'),
+      ];
+      expect(findRows('', '').total).toBe(4 + count);
+      return spies.reduce((n, spy) => n + spy.mock.calls.length, 0);
+    };
+    expect(lookups(40)).toBe(lookups(1));
+  });
+
+  it('sends at most 500 rows for the records', () => {
+    document.body.innerHTML = `<table><tr><th>Task</th><th>Remains</th></tr>${Array.from({ length: 510 }, (_, i) => `<tr><td>CHECK ${i}</td><td>${i}d</td></tr>`).join('')}</table>`;
+    const rows = findRows('', '', false, true);
+    expect(rows).toHaveLength(500);
+    expect(rows.at(-1).cells[0].text).toBe('CHECK 499');
+  });
+
+  it('names a list by the closest panel that has a title', () => {
+    const list = '<table><tr><td>VOR CHECK</td><td>3d</td></tr></table>';
+    document.body.innerHTML = `<div class="x-panel"><span class="x-title-text">Due List</span>
+      <div class="x-panel"><div class="x-panel">${list}</div></div>
+      <div class="x-panel"><span class="x-title-text">Squawks</span>${list}</div></div>`;
+    expect(findRows('vor', '').rows).toEqual([
+      '[Due List] VOR CHECK | 3d',
+      '[Squawks] VOR CHECK | 3d',
+    ]);
+  });
+
   it('does not guess headings it cannot line up', () => {
     document.body.innerHTML =
       '<table><tr><th>Task</th></tr><tr><td>282653</td><td>FUEL LEAK CHECK</td></tr></table>';

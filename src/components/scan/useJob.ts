@@ -50,6 +50,9 @@ export function useJob(projectId: string) {
       tailNumber: aircraft.tailNumber,
       strictDocuments: true,
       documentIds: [...new Set(used.map((p) => p.documentId))],
+      partsDocumentIds: used
+        .filter((p) => p.publicationType === 'parts_catalog')
+        .map((p) => p.documentId),
       documentLabels: Object.fromEntries(
         used.map((p) => [
           p.documentId,

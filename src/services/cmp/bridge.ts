@@ -113,6 +113,35 @@ export function pageText(page: CmpPage): string {
   return [form, lists].filter(Boolean).join('\n\n');
 }
 
+/**
+ * What the open record is about, for searching the manuals: highlighted text, then
+ * ATA, part and fault fields, then the longest text. A page with nothing written up
+ * gives the list rows closest to the question instead.
+ */
+export function pageSearchText(page: CmpPage): string {
+  const values = [
+    ...page.fields.map((f) => ({
+      label: f.label,
+      value: (f.options?.find((o) => o.value === f.value)?.label ?? f.value).trim(),
+    })),
+    ...(page.details ?? []),
+  ].filter((f) => f.value);
+  const names = (f: { label: string }) => /\b(ata|part|p\/?n|fault|code)\b/i.test(f.label);
+  const written = values
+    .filter((f) => !names(f) && f.value.length >= 15 && /[a-z]{3}/i.test(f.value))
+    .sort((a, b) => b.value.length - a.value.length);
+  const rows = page.selection || written.length ? [] : (page.rows ?? []).slice(0, 3);
+  return [
+    page.selection.slice(0, 800),
+    ...values.filter(names).map((f) => `${f.label}: ${f.value.slice(0, 80)}`),
+    ...written.map((f) => f.value.slice(0, 800)),
+    ...rows,
+  ]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 1500);
+}
+
 /** The site updates itself; an installed extension waits for a reload. Before 0.3.0 it sent no rows. */
 export function isOldExtension(page: CmpPage): boolean {
   return page.rows === undefined;
