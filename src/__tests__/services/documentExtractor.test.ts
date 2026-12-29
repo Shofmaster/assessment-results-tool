@@ -9,6 +9,21 @@ vi.mock('../../services/claudeProxy', () => ({
   createClaudeMessage: vi.fn(),
 }));
 
+// mammoth's Node build takes `buffer`; its browser build, which the app ships, takes `arrayBuffer`.
+vi.mock('mammoth', async (importOriginal) => {
+  const { default: mammoth } = await importOriginal<{ default: typeof import('mammoth') }>();
+  type Input = { arrayBuffer: ArrayBuffer };
+  return {
+    default: {
+      extractRawText: ({ arrayBuffer }: Input) =>
+        mammoth.extractRawText({ buffer: Buffer.from(arrayBuffer) }),
+      convertToHtml: ({ arrayBuffer }: Input) =>
+        mammoth.convertToHtml({ buffer: Buffer.from(arrayBuffer) }),
+    },
+  };
+});
+
+import { Document, Packer, Paragraph } from 'docx';
 import { createClaudeMessage } from '../../services/claudeProxy';
 import { getDocument } from 'pdfjs-dist';
 import { DocumentExtractor, resolvePeekKind } from '../../services/documentExtractor';
@@ -44,6 +59,23 @@ describe('DocumentExtractor metadata', () => {
     expect(result.text).toContain('oxygen bottle placard');
     expect(result.metadata.backend).toBe('claude_vision');
     expect(createClaudeMessage).toHaveBeenCalled();
+  });
+});
+
+describe('DocumentExtractor Word files', () => {
+  // Forcing mammoth onto an XML parser it does not support broke every .docx upload.
+  it('reads the text of a real .docx', async () => {
+    const file = await Packer.toBuffer(
+      new Document({ sections: [{ children: [new Paragraph('Torque check on N123AB')] }] })
+    );
+    const result = await new DocumentExtractor().extractTextWithMetadata(
+      new Uint8Array(file).buffer,
+      'procedure.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+
+    expect(result.text).toBe('Torque check on N123AB');
+    expect(result.metadata.backend).toBe('mammoth');
   });
 });
 
