@@ -23,6 +23,14 @@ It has no standing access to any site except AeroGap's own pages, where it only 
 3. For a local AeroGap, open the extension's **Options** and choose `localhost:5173`.
 4. Open your maintenance software and click the AeroGap button.
 
+## Release it
+
+1. Raise `version` in `manifest.json`, then run `npm run package:extension`. It writes the zip for the Chrome Web Store to `dist-extension/`, without the localhost access and options page that only development needs.
+2. Upload the zip. The listing and privacy answers are in `docs/extension-store-listing.md`.
+3. After the store approves it, raise `LATEST_EXTENSION` in `src/services/cmp/extensionRelease.ts`, so AeroGap asks people with older copies to update. For the first release, also set `EXTENSION_STORE_URL` there, which turns on the install steps on Home.
+
+Use one copy at a time: remove a copy loaded from this folder before adding the one from the store.
+
 ## Test it
 
 `npx playwright test -c playwright.extension.config.ts` loads this extension in Chromium beside made-up pages laid out like common maintenance systems. They are not copies of any vendor's pages, so a real system still has to be tried by hand.

@@ -1,9 +1,15 @@
 {
   "manifest_version": 3,
   "name": "AeroGap side window",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Opens AeroGap beside your maintenance software. Reads the page and fills in entries you approve. Never saves or signs.",
   "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "permissions": ["activeTab", "idle", "scripting", "storage"],
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [

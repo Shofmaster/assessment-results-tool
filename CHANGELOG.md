@@ -16,6 +16,23 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-29 — The browser extension, ready for the Chrome Web Store
+
+### Summary
+
+- **Side window 0.8.0** has an icon and tells AeroGap its version.
+- Home and the side window say when the extension is **out of date** and how to update it. Before,
+  the general warning only caught versions older than 0.3.0.
+- Home gives **install steps** once the extension is in the store.
+- `npm run package:extension` builds the store version, without localhost access.
+- The **privacy policy** covers the extension, and the side window is left out of click tracking and
+  session recording.
+
+**Deploy:** web app only. Reload the extension. After the store approves it, set
+`EXTENSION_STORE_URL` in `src/services/cmp/extensionRelease.ts`.
+
+---
+
 ## 2026-12-17 — Error messages people can read, and edits that can empty a field
 
 ### Summary

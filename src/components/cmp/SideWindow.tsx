@@ -22,6 +22,7 @@ import AskPanel, { type AskLookup, type AskOpenPage } from '../ask/AskPanel';
 import { AircraftSelect, ManualsInUse, PendingAircraft } from '../scan/JobAircraft';
 import { useJob } from '../scan/useJob';
 import { Button } from '../ui';
+import { ExtensionUpdate } from './ExtensionNotice';
 import FillIn from './FillIn';
 import SavePageRecords from './SavePageRecords';
 import SquawkGuide from './SquawkGuide';
@@ -178,6 +179,7 @@ function SideWindowForProject({ projectId }: { projectId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="shrink-0 space-y-2 border-b border-white/10 p-3">
+        <ExtensionUpdate />
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
             <AircraftSelect job={job} busy={busy} pickHint="Open a record, or pick one" />

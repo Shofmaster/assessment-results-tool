@@ -1,5 +1,6 @@
 import posthog from 'posthog-js';
 import { getConfigValue } from '../config/runtimeEnv';
+import { extensionId } from './cmp/bridge';
 
 let enabled = false;
 
@@ -13,18 +14,22 @@ let enabled = false;
  *
  * Session replay is sampled client-side (~20% of sessions) to control cost;
  * autocapture + custom events still fire for everyone.
+ *
+ * The side window shows what the extension read from the shop's maintenance software,
+ * which the privacy policy and the store listing say never goes to analytics.
  */
 export function initAnalytics(): void {
   const key = getConfigValue('posthogKey');
   const host = getConfigValue('posthogHost') || 'https://us.i.posthog.com';
   if (!key) return;
 
+  const besideMaintenanceSoftware = extensionId() !== null;
   posthog.init(key, {
     api_host: host,
     capture_pageview: true,
-    autocapture: true,
+    autocapture: !besideMaintenanceSoftware,
     // Record roughly one in five sessions to keep replay volume (and cost) down.
-    disable_session_recording: Math.random() >= 0.2,
+    disable_session_recording: besideMaintenanceSoftware || Math.random() >= 0.2,
   });
   enabled = true;
 }

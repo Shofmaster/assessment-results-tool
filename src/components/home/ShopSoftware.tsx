@@ -5,7 +5,8 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { cleanShopAppUrl } from '../../../convex/lib/shopAppUrl';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
-import { hasExtension, openShopApp } from '../../services/cmp/launcher';
+import { openShopApp } from '../../services/cmp/launcher';
+import { ExtensionInstall, ExtensionUpdate } from '../cmp/ExtensionNotice';
 import { Button, GlassModal, Input, ToggleRow } from '../ui';
 
 type ShopApp = { _id: Id<'shopApps'>; name: string; url: string; beside: boolean };
@@ -75,11 +76,11 @@ export default function ShopSoftware({ projectId }: { projectId: string }) {
         </ul>
       )}
 
-      {apps.some((a) => a.beside) && !hasExtension() ? (
-        <p className="mt-2 text-xs text-white/70">
-          These open in a new tab. With the AeroGap browser extension, the AeroGap side window opens
-          beside your maintenance software too.
-        </p>
+      {apps.some((a) => a.beside) ? (
+        <div className="mt-2">
+          <ExtensionInstall />
+          <ExtensionUpdate />
+        </div>
       ) : null}
 
       {editing ? (
