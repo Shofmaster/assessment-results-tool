@@ -16,6 +16,20 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-30 — Guided squawk searches the parts catalogue on its own
+
+### Summary
+
+- The **guided squawk** now searches parts catalogues separately from the other manuals, as Ask
+  does, so the maintenance manual cannot crowd them out of the passages it works from.
+- The last two **moderate dependency advisories** are cleared. They came from one build-time
+  package; the built stylesheet is byte-for-byte the same.
+- A **lookup that finds rows already showing** now takes about 2.5 seconds, down from about 9. It
+  counts as answered when the list is drawn again or its other rows are taken away. A page that
+  shows no sign of answering is still given the full wait.
+- Long-list reading was timed again: 5,000 rows read in under 0.2 seconds in every layout tried.
+  Tests now hold the split-heading and table-less layouts to the same speed as the others.
+
 ## 2026-12-29 — Side window: the right manual pages for the open discrepancy
 
 ### Summary

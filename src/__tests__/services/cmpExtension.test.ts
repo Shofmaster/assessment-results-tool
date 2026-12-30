@@ -176,7 +176,17 @@ describe('finding list rows for a question', () => {
         '[Due List] ATA Code: 282653 (P) | Description: ALTERNATE FUEL BOOST PUMP (LEFT) | Remains: 119.8 HRS (+50 HRS)',
       ],
       total: 4,
+      fresh: 1,
     });
+  });
+
+  it('says when the rows it gives were drawn again since the last reading', () => {
+    const list = '<table><tr><td>VOR CHECK</td><td>3d</td></tr></table>';
+    document.body.innerHTML = list;
+    expect(findRows('vor', '').fresh).toBe(1);
+    expect(findRows('vor', '').fresh).toBe(0);
+    document.body.innerHTML = list;
+    expect(findRows('vor', '')).toEqual({ rows: ['VOR CHECK | 3d'], total: 1, fresh: 1 });
   });
 
   it('reads the way MyCMP builds its lists, with small tables inside cells', () => {

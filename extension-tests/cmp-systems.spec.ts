@@ -107,6 +107,30 @@ test.describe('answering from lists', () => {
     expect(page.rows).toEqual([expect.stringContaining('ATA Code: 301234')]);
     expect(Date.now() - started).toBeLessThan(1000);
   });
+
+  test('answers quickly from 2,000 rows under split headings and in a grid with no tables', async () => {
+    const cells = (i: number) => [`${300000 + i}`, `INSPECTION ${i}`, `${i}d`, 'J Smith'];
+    const long = (row: (cells: string[]) => string) =>
+      Array.from({ length: 2000 }, (_, i) => row(cells(i))).join('');
+    const split = SPLIT_HEADER.replace(
+      '<tbody>',
+      `<tbody>${long((c) => `<tr>${c.map((t) => `<td>${t}</td>`).join('')}</tr>`)}`
+    );
+    const grid = DIV_GRID.replace(
+      /<\/div>$/,
+      `${long((c) => `<div role="row">${c.map((t) => `<div role="gridcell">${t}</div>`).join('')}</div>`)}</div>`
+    );
+    for (const [html, row] of [
+      [split, 'Item: 301234 | Description: INSPECTION 1234 | Remaining: 1234d'],
+      [grid, 'Task: 301234 | Description: INSPECTION 1234 | Remaining: 1234d'],
+    ]) {
+      const { ask } = await rig.open(html);
+      const started = Date.now();
+      const { page } = await ask({ type: 'read', question: 'when is 301234 due' });
+      expect(page.rows).toEqual([row]);
+      expect(Date.now() - started).toBeLessThan(1000);
+    }
+  });
 });
 
 test.describe('looking things up', () => {
@@ -124,6 +148,36 @@ test.describe('looking things up', () => {
       <script>q.oninput=()=>{b.innerHTML='<tr><td>ELT BATTERY</td><td>88d</td></tr>'}</script>`);
     const reply = await ask({ type: 'look', kind: 'search', term: 'ELT' });
     expect(reply.page.rows).toEqual(['Task: ELT BATTERY | Remains: 88d']);
+  });
+
+  const LIST = (go: string) => `<p>Tail Number: N650GA</p>
+    <input type="search" id="q"><a role="button" onclick="${go}">Go</a>
+    <table><tr><th>Task</th><th>Remains</th></tr><tbody id="b">
+    <tr><td>VOR CHECK</td><td>3d</td></tr><tr><td>ELT BATTERY</td><td>88d</td></tr></tbody></table>`;
+
+  test('does not wait long when the search draws the same rows again', async () => {
+    const { ask } = await rig.open(LIST(`setTimeout(() => { b.innerHTML = b.innerHTML }, 300)`));
+    const started = Date.now();
+    const reply = await ask({ type: 'look', kind: 'search', term: 'VOR' });
+    expect(reply.page.rows).toEqual(['Task: VOR CHECK | Remains: 3d']);
+    expect(reply.page.changed).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  test('does not wait long when the search only takes the other rows away', async () => {
+    const { ask } = await rig.open(LIST(`b.rows[1].remove()`));
+    const started = Date.now();
+    const reply = await ask({ type: 'look', kind: 'search', term: 'VOR' });
+    expect(reply.page.rows).toEqual(['Task: VOR CHECK | Remains: 3d']);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  test('waits for a slow page whose rows have not been drawn again yet', async () => {
+    const { ask } = await rig.open(
+      LIST(`setTimeout(() => { b.innerHTML = '<tr><td>VOR CHECK</td><td>41d</td></tr>' }, 4000)`)
+    );
+    const reply = await ask({ type: 'look', kind: 'search', term: 'VOR' });
+    expect(reply.page.rows).toEqual(['Task: VOR CHECK | Remains: 41d']);
   });
 
   test('sends a plain search form that has no button', async () => {

@@ -181,6 +181,8 @@ export function readPage(snapshotId) {
  * table stays on the page, and columns naming who signed or inspected are left out.
  * With `onlyMatches`, rows that share no word with the question are left out too.
  * With `asCells`, every row comes back cell by cell, for AeroGap's own records and not for AI.
+ * `fresh` counts the rows given that were not on the page at the last reading, so a lookup
+ * can tell a list drawn again with the same rows from one that has not answered yet.
  */
 export function findRows(question, earlier, onlyMatches, asCells) {
   const MAX_ROWS = 60;
@@ -345,7 +347,7 @@ export function findRows(question, earlier, onlyMatches, asCells) {
       (cells.some((c) => c.head) ? 5 : 0) +
       (due && left ? 5 : 0) +
       (overdue && /^-\s*\d/.test(left ?? '') ? 20 : 0);
-    found.push({ row, low, score, list: name, cells });
+    found.push({ row, low, score, list: name, cells, tr });
     if (asCells && found.length === 500) break;
   }
   if (asCells) return found.map(({ list, cells }) => ({ list, cells }));
@@ -355,13 +357,17 @@ export function findRows(question, earlier, onlyMatches, asCells) {
   if (onlyMatches) wanted = wanted.filter((r) => asked.some((w) => r.low.includes(w)));
   const rows = [];
   let size = 0;
-  for (const { row } of wanted) {
+  const seen = (window.__aerogapRows ??= new WeakSet());
+  let fresh = 0;
+  for (const { row, tr } of wanted) {
     if (rows.length >= MAX_ROWS || size + row.length > MAX_CHARS) break;
     if (rows.includes(row)) continue;
     rows.push(row);
     size += row.length;
+    if (!seen.has(tr)) fresh += 1;
+    seen.add(tr);
   }
-  return { rows, total: found.length };
+  return { rows, total: found.length, fresh };
 }
 
 /**
