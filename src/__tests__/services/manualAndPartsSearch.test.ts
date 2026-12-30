@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import type { SearchProjectArgs } from '../../services/driveSearchIntegration';
 import type { FederatedSearchResult } from '../../services/driveSearchService';
-import { PARTS_PASSAGES, searchManualsAndParts } from '../../services/manualAndPartsSearch';
+import {
+  PARTS_PASSAGES,
+  partsCatalogueIds,
+  searchManualsAndParts,
+} from '../../services/manualAndPartsSearch';
 
 const search = () =>
   vi.fn(
@@ -11,6 +15,16 @@ const search = () =>
         documents: [],
       }) as unknown as FederatedSearchResult
   );
+
+it('picks out the parts catalogues', () => {
+  expect(
+    partsCatalogueIds([
+      { documentId: 'mm', publicationType: 'maintenance_manual' },
+      { documentId: 'ipc', publicationType: 'parts_catalog' },
+      { documentId: 'old' },
+    ])
+  ).toEqual(['ipc']);
+});
 
 it('gives the parts catalogue its own passages, in both indexes', async () => {
   const run = search();
