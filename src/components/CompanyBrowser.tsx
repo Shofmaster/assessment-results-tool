@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCompanySummariesForStaff, useUpsertUserSettings } from '../hooks/useConvexData';
 
@@ -123,7 +123,19 @@ export default function CompanyBrowser() {
               </tbody>
             </table>
             {rows.length === 0 && (
-              <div className="px-4 py-8 text-center text-white/55 text-sm">No companies match your search.</div>
+              <div className="px-4 py-8 text-center text-white/55 text-sm">
+                {summaries.length === 0 ? (
+                  <>
+                    No companies yet.{' '}
+                    <Link to="/splash" className="text-white underline">
+                      Set one up on Home
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  'No companies match your search.'
+                )}
+              </div>
             )}
           </div>
         </div>

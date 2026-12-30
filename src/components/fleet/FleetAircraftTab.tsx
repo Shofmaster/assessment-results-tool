@@ -14,6 +14,7 @@ import type { AircraftType } from '../../types/aircraftType';
 import AddAircraftModal from '../aircraft/AddAircraftModal';
 import { GlassCard } from '../ui';
 import AircraftDetailPanel from './AircraftDetailPanel';
+import { RemovedAircraft } from './RemoveAircraft';
 import { formatNumber } from './fleetFormat';
 import {
   dueInText,
@@ -32,6 +33,7 @@ export default function FleetAircraftTab({
   selectedTailId,
   onSelectTail,
   onViewDiscrepancies,
+  startAdding = false,
 }: {
   projectId: string;
   aircraft: AircraftAsset[];
@@ -39,10 +41,12 @@ export default function FleetAircraftTab({
   selectedTailId: string | null;
   onSelectTail: (id: string | null) => void;
   onViewDiscrepancies: (aircraftId: string) => void;
+  /** Open on the add form, for links that say "Add an aircraft". */
+  startAdding?: boolean;
 }) {
   const aircraftTypes = (useAircraftTypes(projectId) as AircraftType[] | undefined) ?? NO_TYPES;
   const createAircraft = useCreateAircraftAsset();
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(startAdding);
   const [filter, setFilter] = useState('');
 
   const isDueForecastEnabled = useIsFeatureEnabled(FEATURE_KEYS.DUE_FORECAST);
@@ -111,6 +115,7 @@ export default function FleetAircraftTab({
           discrepancies.filter((d) => d.aircraftId === selected._id && d.status === 'open').length
         }
         onBack={() => onSelectTail(null)}
+        onRemoved={() => onSelectTail(null)}
         onViewDiscrepancies={() => onViewDiscrepancies(selected._id)}
       />
     );
@@ -252,6 +257,8 @@ export default function FleetAircraftTab({
           </div>
         </GlassCard>
       )}
+
+      <RemovedAircraft projectId={projectId} />
 
       {showAdd && (
         <AddAircraftModal

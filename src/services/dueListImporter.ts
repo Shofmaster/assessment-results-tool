@@ -136,6 +136,15 @@ const DUE_PROVIDER_PRESETS: Record<'camp' | 'veryon', Partial<Record<DueListFiel
   },
 };
 
+/** Headings only that system uses. "Due Date" and "Description" are in every spreadsheet. */
+const OWN_HEADINGS = {
+  camp: ['ata/item', 'compliance date', 'compliance hours'],
+  veryon: [
+    'last complied with', 'last complied date', 'estimated due date', 'estimated due hours',
+    'estimated due cycles',
+  ],
+};
+
 function normalizeHeader(value: string): string {
   // "Due (Hrs)", "Tail #" and "Reg. No." are the same names with decoration.
   return value.toLowerCase().replace(/[\s_()[\].:#-]+/g, ' ').trim();
@@ -155,6 +164,7 @@ export function detectDueListProvider(headers: string[], fileName = ''): DueList
   }
   const normalized = new Set(headers.map(normalizeHeader));
   const scoreProvider = (provider: 'camp' | 'veryon'): number => {
+    if (!OWN_HEADINGS[provider].some((h) => normalized.has(normalizeHeader(h)))) return 0;
     let score = 0;
     for (const patterns of Object.values(DUE_PROVIDER_PRESETS[provider])) {
       for (const pattern of patterns ?? []) {

@@ -32,7 +32,15 @@ export const flowFields = {
   /** The manual, task and revision the work was done to. */
   dataUsed: v.optional(v.string()),
   outcome: v.optional(v.union(v.literal("fixed"), v.literal("no_fault"), v.literal("deferred"))),
-  deferral: v.optional(v.object({ item: v.string(), category: v.string(), expires: v.string() })),
+  deferral: v.optional(
+    v.object({
+      item: v.string(),
+      category: v.string(),
+      expires: v.string(),
+      /** The mechanic said it has no expiry date, rather than leaving it out. */
+      noExpiry: v.optional(v.boolean()),
+    }),
+  ),
   /** Work has stopped until this arrives or somebody answers. Null once it has. */
   waiting: v.optional(v.union(v.null(), v.object({ on: v.string(), expected: v.string() }))),
   writeUp: v.optional(

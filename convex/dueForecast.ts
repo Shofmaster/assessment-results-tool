@@ -2,6 +2,7 @@ import { query, mutation, type QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireProjectAccess } from "./_helpers";
+import { withoutRepeats } from "./lib/dueMatch";
 import { inspectionTitle, recurringWork } from "./lib/recurringWork";
 
 /**
@@ -113,7 +114,7 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
       .query("externalDueItems")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
       .collect();
-    const externalItems = externalRows
+    const everyItem = externalRows
       .filter((x) => activeIds.has(String(x.aircraftId)))
       .map((x) => ({
         sourceId: String(x._id),
@@ -131,6 +132,7 @@ export async function collectDueSources(ctx: QueryCtx, projectId: Id<"projects">
         nextDueLandings: x.nextDueLandings,
         remainingText: x.remainingText,
       }));
+    const externalItems = withoutRepeats(everyItem);
 
     const deferred = await ctx.db
       .query("aircraftDiscrepancies")

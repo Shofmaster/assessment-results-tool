@@ -135,7 +135,7 @@ export const search = query({
       const tails = new Map(fleet.map((a) => [a._id, a.tailNumber]));
       const wanted = plain(q);
       for (const a of fleet
-        .filter((a) => wanted.length > 1 && [a.tailNumber, a.serial].some((t) => plain(t ?? "").includes(wanted)))
+        .filter((a) => a.status !== "archived" && wanted.length > 1 && [a.tailNumber, a.serial].some((t) => plain(t ?? "").includes(wanted)))
         .slice(0, perTypeLimit)) {
         results.push({
           type: "aircraft",

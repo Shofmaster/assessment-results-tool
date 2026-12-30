@@ -50,6 +50,66 @@ export function matchDue(stored: DueKey[], incoming: DueKey[]): number[] {
   return result;
 }
 
+const WHEN = ["nextDueDate", "nextDueHours", "nextDueCycles", "nextDueLandings"] as const;
+
+interface DueWhen {
+  nextDueDate?: string;
+  nextDueHours?: number;
+  nextDueCycles?: number;
+  nextDueLandings?: number;
+}
+
+/** The same limit read twice. Hours read off a page are rounded. */
+export const sameLimit = (a: string | number | undefined, b: string | number | undefined) =>
+  typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 0.11 : a === b;
+
+/** Two sources agree when they share a limit and no limit they both give differs. */
+function agree(a: DueWhen, b: DueWhen): boolean {
+  const both = WHEN.filter((field) => a[field] !== undefined && b[field] !== undefined);
+  return both.length > 0 && both.every((field) => sameLimit(a[field], b[field]));
+}
+
+/**
+ * One row for each due item, when a shop keeps the same list from two sources.
+ * Sources that agree become one row with every limit either gives. When they
+ * differ, the later list wins if both number the task. Otherwise both stay, as
+ * a person has to say which is right.
+ */
+export function withoutRepeats<
+  T extends DueKey & DueWhen & { aircraftId: string; provider: string; reportAsOfDate: string },
+>(rows: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = `${row.aircraftId}|${row.provider}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  const kept = new Map<string, T[]>();
+  for (const group of groups.values()) {
+    const others = kept.get(group[0].aircraftId) ?? [];
+    const matches = matchDue(others, group);
+    const added: T[] = [];
+    group.forEach((row, n) => {
+      const other = others[matches[n]];
+      if (!other) {
+        added.push(row);
+        return;
+      }
+      const [late, early] = row.reportAsOfDate > other.reportAsOfDate ? [row, other] : [other, row];
+      if (agree(row, other)) {
+        const merged = { ...late };
+        for (const field of WHEN) Object.assign(merged, { [field]: late[field] ?? early[field] });
+        others[matches[n]] = merged;
+      } else if (late.reportAsOfDate > early.reportAsOfDate && numberOf(row) && numberOf(other)) {
+        others[matches[n]] = late;
+      } else {
+        added.push(row);
+      }
+    });
+    kept.set(group[0].aircraftId, [...others, ...added]);
+  }
+  return [...kept.values()].flat();
+}
+
 /** Tells one logbook entry from another, so importing a file twice adds nothing. */
 export function logbookKey(entry: {
   entryDate?: string;

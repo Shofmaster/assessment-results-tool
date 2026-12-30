@@ -241,6 +241,7 @@ export function recordText(squawk: FlowSquawk, flow: Flow): string {
         deferral.item.trim() && `Deferred under: ${deferral.item.trim()}`,
         deferral.category.trim() && `Deferral category: ${deferral.category.trim()}`,
         deferral.expires && `Deferral expires: ${deferral.expires}`,
+        deferral.noExpiry && 'The deferral has no expiry date.',
       ]
         .filter(Boolean)
         .join('\n'),

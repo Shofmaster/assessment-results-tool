@@ -301,7 +301,7 @@ export function CompanyProjectSwitcher({
                     ))}
                   {!companies.length && (
                     <div className={`px-3 py-2 text-xs ${isDarkMode ? 'text-white/60' : 'text-slate-500'}`}>
-                      No companies
+                      No companies yet. Set one up on Home.
                     </div>
                   )}
                 </div>
@@ -336,10 +336,9 @@ export function CompanyProjectSwitcher({
                   <div className={`px-4 py-3 text-sm text-center ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>
                     {activeCompanyIdFromSettings
                       ? PROJECT_SCOPE_COPY.emptyListStaffScoped
-                      : PROJECT_SCOPE_COPY.emptyListStaffNoCompany}
-                    <span className={`block text-xs mt-1 ${isDarkMode ? 'text-white/50' : 'text-slate-400'}`}>
-                      {PROJECT_SCOPE_COPY.projectMenuHint}
-                    </span>
+                      : isAerogapEmployee
+                        ? PROJECT_SCOPE_COPY.emptyListStaffNoCompany
+                        : PROJECT_SCOPE_COPY.emptyListTenant}
                   </div>
                 )}
               </div>

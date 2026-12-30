@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAuth, requireProjectAccess, userCanAccessProject } from "./_helpers";
+import { sameTail } from "./lib/tailNumber";
 
 // ---------------------------------------------------------------------------
 // Avianis endpoint paths (confirmed against https://api.avianis.io OpenAPI spec
@@ -164,11 +165,13 @@ export const _upsertAircraft = internalMutation({
       .first();
 
     if (!existing) {
-      const matches = await ctx.db
-        .query("aircraftAssets")
-        .withIndex("by_tailNumber", (q) => q.eq("tailNumber", args.tailNumber))
-        .collect();
-      existing = matches.find((row) => row.projectId === args.projectId) ?? null;
+      const matches = (
+        await ctx.db
+          .query("aircraftAssets")
+          .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
+          .collect()
+      ).filter((row) => sameTail(row.tailNumber, args.tailNumber));
+      existing = matches.find((row) => row.status !== "archived") ?? matches[0] ?? null;
     }
 
     const patch: Record<string, unknown> = {
@@ -349,10 +352,11 @@ export const listAircraftForProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    return await ctx.db
+    const rows = await ctx.db
       .query("aircraftAssets")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
       .collect();
+    return rows.filter((a) => a.status !== "archived");
   },
 });
 
@@ -360,10 +364,16 @@ export const listDiscrepanciesForProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    return await ctx.db
+    const fleet = await ctx.db
+      .query("aircraftAssets")
+      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
+      .collect();
+    const removed = new Set(fleet.filter((a) => a.status === "archived").map((a) => a._id));
+    const rows = await ctx.db
       .query("aircraftDiscrepancies")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
       .collect();
+    return rows.filter((d) => !removed.has(d.aircraftId));
   },
 });
 

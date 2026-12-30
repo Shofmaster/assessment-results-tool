@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from 'convex/react';
 import { FiAlertTriangle, FiCheck, FiCopy } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useIsLogbookEnabled } from '../../hooks/useConvexData';
+import { ClaudeRequestCancelledError } from '../../services/claudeProxy';
 import {
   draftWriteUp,
   fillPlan,
@@ -30,6 +31,8 @@ function localDay(): string {
     .join('-');
 }
 
+const typed = (w: WriteUp | undefined) => `${w?.discrepancy ?? ''}\n${w?.correctiveAction ?? ''}`;
+
 /** Words the entry, points out anything the mechanic did not record, and hands it over. */
 export default function WriteUpStep({
   squawk,
@@ -51,7 +54,12 @@ export default function WriteUpStep({
   const [copied, setCopied] = useState('');
   const [filling, setFilling] = useState<FillPlan | null>(null);
   const [filled, setFilled] = useState(false);
-  const { busy, error, run } = useRun(onBusyChange);
+  const [note, setNote] = useState('');
+  const wording = useRun(onBusyChange);
+  const finishing = useRun(onBusyChange);
+  const busy = wording.busy || finishing.busy;
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
 
   const record = recordText(squawk, flow);
   const { writeUp } = flow;
@@ -89,16 +97,32 @@ export default function WriteUpStep({
     ) {
       return;
     }
-    await run(async () => {
-      const next = await draftWriteUp(squawk, flow);
-      setFilling(null);
-      setCopied('');
-      change({ writeUp: next });
+    setNote('');
+    await wording.run(async () => {
+      const asked = new AbortController();
+      stop.current = asked;
+      let next: WriteUp;
+      try {
+        next = await draftWriteUp(squawk, flow, asked.signal);
+      } catch (err) {
+        if (err instanceof ClaudeRequestCancelledError) return;
+        throw err;
+      }
+      change((latest) => {
+        // They can type while this runs, and what they typed wins.
+        if (typed(latest.writeUp) !== typed(writeUp)) {
+          setNote('You wrote this while it was being worded, so yours was kept.');
+          return {};
+        }
+        setFilling(null);
+        setCopied('');
+        return { writeUp: next };
+      });
     });
   };
 
   const finishIt = () =>
-    run(async () => {
+    finishing.run(async () => {
       await flush();
       await finish({
         discrepancyId: squawk._id as Id<'aircraftDiscrepancies'>,
@@ -132,14 +156,32 @@ export default function WriteUpStep({
         </p>
       ) : null}
       <Button {...look('word')} disabled={busy || nothingRecorded} onClick={() => void word()}>
-        {busy ? 'Working…' : ready ? 'Word it again' : 'Word it from my notes'}
+        {wording.busy ? 'Working…' : ready ? 'Word it again' : 'Word it from my notes'}
       </Button>
+      {wording.busy ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className={quiet}>You can write it yourself in the meantime.</p>
+          <Button
+            variant="ghost"
+            className="min-h-11 shrink-0"
+            onClick={() => stop.current?.abort()}
+          >
+            Stop
+          </Button>
+        </div>
+      ) : null}
+      {note ? (
+        <p role="status" className={quiet}>
+          {note}
+        </p>
+      ) : null}
+      <Problem>{wording.error}</Problem>
 
       <Labeled label="Discrepancy">
         <textarea
           rows={3}
           maxLength={2000}
-          disabled={busy}
+          disabled={finishing.busy}
           value={writeUp?.discrepancy ?? squawk.description}
           onChange={(e) => edit({ discrepancy: e.target.value })}
           className={area}
@@ -149,7 +191,7 @@ export default function WriteUpStep({
         <textarea
           rows={7}
           maxLength={4000}
-          disabled={busy}
+          disabled={finishing.busy}
           value={writeUp?.correctiveAction ?? ''}
           onChange={(e) => edit({ correctiveAction: e.target.value })}
           className={area}
@@ -235,7 +277,7 @@ export default function WriteUpStep({
           </Button>
         </div>
       ) : null}
-      <Problem>{error}</Problem>
+      <Problem>{finishing.error}</Problem>
     </div>
   );
 }

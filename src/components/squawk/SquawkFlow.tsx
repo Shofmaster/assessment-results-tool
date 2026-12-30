@@ -3,7 +3,7 @@ import { useMutation } from 'convex/react';
 import { FiCheck } from 'react-icons/fi';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { shortTime } from '../../utils/dates';
+import { MONTH_DAY_YEAR, shortTime, showDate } from '../../utils/dates';
 import { writeUpText, type Flow } from '../../services/squawkFlow';
 import { Button } from '../ui';
 import CheckStep from './CheckStep';
@@ -67,6 +67,15 @@ export default function SquawkFlow({
         <p role="status" className="flex items-center gap-2 font-semibold text-white">
           <FiCheck aria-hidden /> Finished {new Date(squawk.flow.finishedAt).toLocaleDateString()}
         </p>
+        {squawk.flow.outcome === 'deferred' && squawk.flow.deferral ? (
+          <p className="text-white">
+            Deferred under {squawk.flow.deferral.item}
+            {squawk.flow.deferral.category ? `, category ${squawk.flow.deferral.category}` : ''}.{' '}
+            {squawk.flow.deferral.expires
+              ? `Expires ${showDate(squawk.flow.deferral.expires, MONTH_DAY_YEAR)}.`
+              : 'No expiry date.'}
+          </p>
+        ) : null}
         {squawk.flow.writeUp ? (
           <p className="whitespace-pre-line rounded-xl border border-white/10 bg-white/5 p-3 leading-6 text-white">
             {writeUpText(squawk.flow.writeUp)}

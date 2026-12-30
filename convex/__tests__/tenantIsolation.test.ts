@@ -416,9 +416,22 @@ describe("guided squawks", () => {
     await expect(finish()).rejects.toThrow(/how it ended/);
     await save("sq:rival", { outcome: "deferred", deferral: { item: " ", category: "", expires: "" } });
     await expect(finish()).rejects.toThrow(/authority/);
+    await save("sq:rival", { deferral: { item: "32-41-01", category: "C", expires: "" } });
+    await expect(finish()).rejects.toThrow(/expires/);
     await save("sq:rival", { deferral: { item: "32-41-01", category: "C", expires: "2026-12-27" } });
     await finish();
     expect(at("sq:rival")).toMatchObject({ status: "deferred", melItem: "32-41-01", deferralExpiresAt: "2026-12-27" });
+  });
+
+  it("defers with no expiry date only when the mechanic says so", async () => {
+    await save("sq:rival", {
+      writeUp,
+      outcome: "deferred",
+      deferral: { item: "NEF 25-01", category: "", expires: "", noExpiry: true },
+    });
+    await run(squawkFlow.finish, rival, { discrepancyId: "sq:rival", ...day });
+    expect(at("sq:rival")).toMatchObject({ status: "deferred", melItem: "NEF 25-01" });
+    expect(at("sq:rival").deferralExpiresAt).toBeFalsy();
   });
 
   it("locks a finished squawk until it is reopened, and puts its status back", async () => {
@@ -971,5 +984,96 @@ describe("the victim's own access", () => {
   it("is unaffected", async () => {
     const entries = await run(logbookEntries.listByAircraft, victim, { projectId: "proj:victim", aircraftId: "ac:victim" });
     expect(ids(entries)).toEqual(["log:victim"]);
+  });
+});
+
+describe("one aircraft, one row", () => {
+  const projectId = "proj:rival";
+  const add = (tailNumber: string, more = {}) => run(aircraftAssets.create, rival, { projectId, tailNumber, ...more });
+  const row = (id: string) => tables.aircraftAssets.find((a) => a._id === id);
+  const plane = (_id: string, more = {}) => {
+    tables.aircraftAssets.push({ _id, projectId, tailNumber: "N650TT", ...more });
+  };
+
+  it("refuses a tail number that is already there, however it is typed", async () => {
+    await add("N650TT");
+    await expect(add("n-650tt")).rejects.toThrow(/N650TT is already in this project/);
+    await expect(run(aircraftAssets.update, rival, { aircraftId: "ac:rival", tailNumber: "n650tt" })).rejects.toThrow(/already/);
+    // Another customer's aircraft is none of its business.
+    await add("victim");
+  });
+
+  it("still lets the details of an existing duplicate be corrected", async () => {
+    plane("one");
+    plane("two");
+    await run(aircraftAssets.update, rival, { aircraftId: "two", tailNumber: "N650TT", make: "Gulfstream" });
+    expect(row("two")!.make).toBe("Gulfstream");
+  });
+
+  it("deletes an aircraft with nothing on it, and only hides one with records", async () => {
+    plane("empty");
+    expect(await run(aircraftAssets.remove, rival, { aircraftId: "empty" })).toEqual({ kept: false });
+    expect(row("empty")).toBeUndefined();
+
+    expect(await run(aircraftAssets.remove, rival, { aircraftId: "ac:rival" })).toEqual({ kept: true });
+    expect(await run(aircraftAssets.listByProject, rival, { projectId })).toEqual([]);
+    expect(tables.logbookEntries.some((e) => e._id === "log:rival")).toBe(true);
+    await expect(add("rival")).rejects.toThrow(/removed from this project earlier/);
+
+    expect(await run(aircraftAssets.listRemoved, rival, { projectId })).toMatchObject([{ _id: "ac:rival" }]);
+    await run(aircraftAssets.restore, rival, { aircraftId: "ac:rival" });
+    expect(ids(await run(aircraftAssets.listByProject, rival, { projectId }))).toEqual(["ac:rival"]);
+  });
+
+  it("keeps an aircraft that only a manual points at, or the manual would apply to every aircraft", async () => {
+    plane("a");
+    tables.technicalPublications = [{ _id: "pub", projectId, aircraftIds: ["a"] }];
+    expect(await run(aircraftAssets.remove, rival, { aircraftId: "a" })).toEqual({ kept: true });
+  });
+
+  it("combines two copies without losing a record", async () => {
+    plane("from", { make: "Gulfstream", currentTotalTime: 90, currentAsOfDate: "2026-01-01" });
+    plane("into", { currentTotalTime: 100 });
+    const on = (_id: string, aircraftId = "from", more = {}) => ({ _id, projectId, aircraftId, ...more });
+    tables.aircraftDiscrepancies = Array.from({ length: 250 }, (_, i) => on(`s${i}`));
+    tables.externalDueItems = [on("due")];
+    tables.form337Records.push(on("form"));
+    tables.technicalPublications = [{ _id: "pub", projectId, aircraftIds: ["from", "ac:rival"] }];
+    tables.adWatchFindings = [
+      on("ad1", "from", { adNumber: "1", status: "dismissed" }),
+      on("ad1b", "into", { adNumber: "1", status: "new" }),
+      on("ad2", "from", { adNumber: "2", status: "new" }),
+    ];
+
+    const combine = () => run(aircraftAssets.combine, rival, { aircraftId: "from", into: "into" });
+    expect(await combine()).toEqual({ done: false });
+    expect(row("from")).toBeDefined();
+    expect(await combine()).toEqual({ done: true });
+
+    expect(row("from")).toBeUndefined();
+    for (const table of ["aircraftDiscrepancies", "externalDueItems", "adWatchFindings"]) {
+      expect(tables[table].every((r) => r.aircraftId === "into")).toBe(true);
+    }
+    expect(tables.aircraftDiscrepancies).toHaveLength(250);
+    expect(ids(tables.adWatchFindings)).toEqual(["ad1", "ad2"]);
+    expect(tables.form337Records.find((r) => r._id === "form")!.aircraftId).toBe("into");
+    expect(tables.technicalPublications[0].aircraftIds).toEqual(["ac:rival", "into"]);
+    // The copy's date must not end up beside the other one's hours.
+    expect(row("into")).toMatchObject({ make: "Gulfstream", currentTotalTime: 100 });
+    expect(row("into")!.currentAsOfDate).toBeUndefined();
+  });
+
+  it("will not combine different aircraft, or touch another company's", async () => {
+    plane("a", { serial: "1001" });
+    plane("b", { serial: "1002" });
+    const refused = (aircraftId: string, into: string, why: RegExp) =>
+      expectRefused(aircraftAssets.combine, { aircraftId, into }, why);
+    await refused("a", "b", /different serial/);
+    await refused("a", "ac:rival", /same tail number/);
+    await refused("a", "ac:victim", /other copy/);
+    await refused("ac:victim", "a", /Not authorized/);
+    await expectRefused(aircraftAssets.remove, { aircraftId: "ac:victim" }, /Not authorized/);
+    await expectRefused(aircraftAssets.restore, { aircraftId: "ac:victim" }, /Not authorized/);
+    await expect(run(aircraftAssets.removalInfo, rival, { aircraftId: "ac:victim" })).rejects.toThrow(/Not authorized/);
   });
 });

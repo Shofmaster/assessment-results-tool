@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLogbookAccess } from '../../hooks/useConvexData';
 import { useAircraftAssetsForLibrary } from '../../hooks/useLibraryConvexData';
 import type { ScanAircraft } from '../../services/jobScan/types';
 import { useAppStore } from '../../store/appStore';
@@ -45,13 +46,25 @@ function NewSquawk({ projectId }: { projectId: string }) {
   const [params] = useSearchParams();
   const fleet = useAircraftAssetsForLibrary(projectId) as ScanAircraft[] | undefined;
   const [picked, setPicked] = useState<string | null>(null);
+  const access = useLogbookAccess();
 
-  if (!fleet) return <p className={quiet}>Loading aircraft…</p>;
+  if (!fleet || !access.ready) return <p className={quiet}>Loading aircraft…</p>;
+  if (fleet.length === 0 && !access.enabled) {
+    return (
+      <p className="text-white">
+        Aircraft and squawks are off for your shop.{' '}
+        <Link to="/splash" className="underline">
+          Home
+        </Link>{' '}
+        shows how to turn them on.
+      </p>
+    );
+  }
   if (fleet.length === 0) {
     return (
       <p className="text-white">
         Add an aircraft in{' '}
-        <Link to="/fleet" className="underline">
+        <Link to="/fleet?add=1" className="underline">
           Fleet
         </Link>{' '}
         first.

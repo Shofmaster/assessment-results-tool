@@ -34,6 +34,12 @@ describe('detectDueListProvider', () => {
     expect(detectDueListProvider(headers)).toBe('veryon');
   });
 
+  it('does not call an ordinary spreadsheet CAMP', () => {
+    const headers = ['Tail Number', 'ATA', 'Description', 'Due Date', 'Due Hours'];
+    expect(detectDueListProvider(headers)).toBe('generic');
+    expect(dueListMappingIssues(autoDetectDueListMapping(headers))).toEqual([]);
+  });
+
   it('falls back to generic for unknown headers', () => {
     expect(detectDueListProvider(['Col A', 'Col B', 'Col C'])).toBe('generic');
   });
