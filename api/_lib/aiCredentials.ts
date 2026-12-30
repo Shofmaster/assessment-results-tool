@@ -38,10 +38,13 @@ export type { AiProvider };
 /** Carries an HTTP status so handlers can surface it without remapping. */
 export class AiCredentialError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Asking again may work. False when somebody has to change a setting first. */
+  temporary: boolean;
+  constructor(message: string, status: number, temporary = false) {
     super(message);
     this.name = 'AiCredentialError';
     this.status = status;
+    this.temporary = temporary;
   }
 }
 
@@ -110,6 +113,7 @@ async function lookupInConvex(
         ? 'AI credential lookup timed out.'
         : 'AI credential lookup failed to reach Convex.',
       503,
+      true,
     );
   } finally {
     clearTimeout(timer);
@@ -134,6 +138,7 @@ async function lookupInConvex(
     throw new AiCredentialError(
       `AI credential lookup rejected (HTTP ${response.status}).`,
       503,
+      true,
     );
   }
 

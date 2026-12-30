@@ -26,6 +26,7 @@ export default function FleetView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = resolveFleetTab(searchParams.get('tab'));
   const tailId = searchParams.get('tail');
+  const startAdding = searchParams.get('add') === '1';
 
   const storeProjectId = useAppStore((s) => s.activeProjectId);
   const userSettings = useUserSettings();
@@ -44,6 +45,7 @@ export default function FleetView() {
   const setParams = useCallback(
     (next: { tab?: FleetTab; tail?: string | null }) => {
       const params = new URLSearchParams(searchParams);
+      params.delete('add');
       if (next.tab !== undefined) {
         if (next.tab === DEFAULT_FLEET_TAB) params.delete('tab');
         else params.set('tab', next.tab);
@@ -71,6 +73,7 @@ export default function FleetView() {
             aircraft={aircraft}
             discrepancies={discrepancies}
             selectedTailId={tailId}
+            startAdding={startAdding}
             onSelectTail={(id) => setParams({ tail: id })}
             onViewDiscrepancies={(id) => setParams({ tab: 'discrepancies', tail: id })}
           />
@@ -105,7 +108,7 @@ export default function FleetView() {
         render: () => <FleetMonitoringTab projectId={activeProjectId} />,
       },
     ];
-  }, [activeProjectId, aircraft, discrepancies, tailId, setParams]);
+  }, [activeProjectId, aircraft, discrepancies, tailId, startAdding, setParams]);
 
   if (!activeProjectId) {
     return (

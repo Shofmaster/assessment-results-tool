@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchDue } from '../../../convex/lib/dueMatch';
+import { matchDue, withoutRepeats } from '../../../convex/lib/dueMatch';
 import {
   compareDue,
   fileProblem,
@@ -127,5 +127,56 @@ describe('matching due items', () => {
       missing: 1,
       newer: 1,
     });
+  });
+});
+
+describe('the same due item from two sources', () => {
+  const row = (provider: string, reportAsOfDate: string, more = {}) => ({
+    aircraftId: 'a1',
+    title: 'Main landing gear strut inspection',
+    itemNumber: '32-11-00',
+    provider,
+    reportAsOfDate,
+    ...more,
+  });
+
+  it('counts once when they agree, and keeps every limit either gives', () => {
+    const rows = [
+      row('generic', '2026-12-20', { nextDueHours: 4380.1 }),
+      row('camp', '2026-12-10', { nextDueHours: 4380, nextDueDate: '2027-01-05' }),
+    ];
+    for (const order of [rows, [...rows].reverse()]) {
+      expect(withoutRepeats(order)).toEqual([
+        expect.objectContaining({ provider: 'generic', nextDueHours: 4380.1, nextDueDate: '2027-01-05' }),
+      ]);
+    }
+  });
+
+  it('goes by the later list when the task has been done since', () => {
+    const rows = [
+      row('camp', '2026-12-10', { nextDueHours: 4380 }),
+      row('generic', '2026-12-20', { nextDueHours: 4980 }),
+    ];
+    expect(withoutRepeats(rows).map((r) => r.provider)).toEqual(['generic']);
+  });
+
+  it('shows both when they disagree and nothing says which is right', () => {
+    const sameDay = [
+      row('camp', '2026-12-10', { nextDueHours: 4380 }),
+      row('generic', '2026-12-10', { nextDueHours: 4980 }),
+    ];
+    expect(withoutRepeats(sameDay)).toHaveLength(2);
+    const unnumbered = sameDay.map((r, i) => ({ ...r, itemNumber: undefined, reportAsOfDate: `2026-12-1${i}` }));
+    expect(withoutRepeats(unnumbered)).toHaveLength(2);
+  });
+
+  it('leaves other aircraft, other tasks and one list on its own alone', () => {
+    const rows = [
+      row('camp', '2026-12-10', { nextDueHours: 1 }),
+      row('camp', '2026-12-10', { nextDueHours: 1 }),
+      row('generic', '2026-12-10', { nextDueHours: 1, itemNumber: '32-21-00' }),
+      row('generic', '2026-12-10', { nextDueHours: 1, aircraftId: 'a2' }),
+    ];
+    expect(withoutRepeats(rows)).toHaveLength(4);
   });
 });

@@ -16,6 +16,23 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-30 — Six fixes from the function tests
+
+### Summary
+
+- **One aircraft, one row.** A tail number already in the project is refused, however it is typed.
+  Fleet can now remove an aircraft. One with records is hidden and can be restored; an empty one is
+  deleted. Two copies of the same aircraft can be combined, and every record moves across.
+- **A due item kept in two sources counts once.** When the sources disagree, the later list wins if
+  both number the task; otherwise both show. A plain spreadsheet is no longer taken for CAMP.
+- **The write-up stays usable while AI works or fails.** A missing key is reported at once instead of
+  after about 32 seconds, the boxes stay open, and Stop ends the wait.
+- **A deferral needs an expiry date or a tick for "No expiry date".** The finished squawk shows both
+  that and the MEL item.
+- **Home sets up a new shop:** name the company, name the project, turn on aircraft and squawks, add
+  the first aircraft. Each person sees only what they may do, or who to ask.
+- **Form 337 drafts save at any point.** Review, download and print still need the generated text.
+
 ## 2026-12-30 — Long lists keep the newest rows, and every open CAR
 
 ### Summary

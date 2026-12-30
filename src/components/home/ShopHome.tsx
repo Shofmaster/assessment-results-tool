@@ -10,8 +10,9 @@ import { useAppStore } from '../../store/appStore';
 import { MONTH_DAY_YEAR, showDate } from '../../utils/dates';
 import ComingDueCard from '../dashboard/ComingDueCard';
 import UnreadHandovers from '../handover/UnreadHandovers';
-import { Button, GlassCard, Input, PageHeader, ProjectGate } from '../ui';
+import { Button, GlassCard, Input, PageHeader } from '../ui';
 import NeedsAttention from './NeedsAttention';
+import ShopSetup from './ShopSetup';
 import ShopSoftware from './ShopSoftware';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -50,6 +51,7 @@ export default function ShopHome() {
         }
       />
       <AskBox />
+      <ShopSetup />
       {projectId ? (
         <>
           {fleetOn ? (
@@ -61,9 +63,7 @@ export default function ShopHome() {
           <ShopSoftware key={projectId} projectId={projectId} />
           <ShopDay projectId={projectId} />
         </>
-      ) : (
-        <ProjectGate hint="Choose one from the menu to see your shop's software, aircraft and due items." />
-      )}
+      ) : null}
     </div>
   );
 }

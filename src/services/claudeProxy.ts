@@ -211,7 +211,16 @@ export async function createClaudeMessage(
     signal?: AbortSignal;
   },
 ): Promise<ClaudeMessageResponse> {
-  return enqueueClaudeWork(() => createClaudeMessageUnqueued(params, options));
+  const work = enqueueClaudeWork(() => createClaudeMessageUnqueued(params, options));
+  const signal = options?.signal;
+  if (!signal) return work;
+  // Cancelling answers at once, even while this is still behind another request.
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(new ClaudeRequestCancelledError());
+    if (signal.aborted) cancel();
+    signal.addEventListener('abort', cancel, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
+  });
 }
 
 async function createClaudeMessageUnqueued(
@@ -282,7 +291,9 @@ async function createClaudeMessageUnqueued(
         const status = response.status;
         const retryAfter = response.headers?.get?.('retry-after') ?? null;
         const isRateLimit = status === 429 || status === 529;
-        const isRetryable = isRateLimit || (status >= 500 && status < 600);
+        // The server says when only a change of settings will help, such as a missing key.
+        const settled = response.headers?.get?.('x-should-retry') === 'false';
+        const isRetryable = !settled && (isRateLimit || (status >= 500 && status < 600));
         const detail = await safeReadText(response);
         if (!isRetryable || attempt >= maxRetries) {
           if (isRateLimit) {

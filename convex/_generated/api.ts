@@ -122,6 +122,12 @@ export const api: {
     >;
   };
   aircraftAssets: {
+    combine: FunctionReference<
+      "mutation",
+      "public",
+      { aircraftId: Id<"aircraftAssets">; into: Id<"aircraftAssets"> },
+      any
+    >;
     create: FunctionReference<
       "mutation",
       "public",
@@ -160,7 +166,25 @@ export const api: {
       { projectId: Id<"projects"> },
       any
     >;
+    listRemoved: FunctionReference<
+      "query",
+      "public",
+      { projectId: Id<"projects"> },
+      any
+    >;
+    removalInfo: FunctionReference<
+      "query",
+      "public",
+      { aircraftId: Id<"aircraftAssets"> },
+      any
+    >;
     remove: FunctionReference<
+      "mutation",
+      "public",
+      { aircraftId: Id<"aircraftAssets"> },
+      any
+    >;
+    restore: FunctionReference<
       "mutation",
       "public",
       { aircraftId: Id<"aircraftAssets"> },
@@ -4498,7 +4522,12 @@ export const api: {
             text: string;
           }>;
           dataUsed?: string;
-          deferral?: { category: string; expires: string; item: string };
+          deferral?: {
+            category: string;
+            expires: string;
+            item: string;
+            noExpiry?: boolean;
+          };
           done?: string;
           found?: string;
           outcome?: "fixed" | "no_fault" | "deferred";

@@ -193,7 +193,8 @@ export default function Form337() {
   const validation = useMemo(() => validateForm337ForGenerate(form), [form]);
   const canGenerate = validation.ok;
 
-  const canSave = canGenerate && !!narrativeDraftOutput && !!fieldMappedOutput && fieldMappedTextValid;
+  /** The finished form needs the generated text. A draft can be saved at any point. */
+  const isComplete = canGenerate && !!narrativeDraftOutput && !!fieldMappedOutput && fieldMappedTextValid;
 
   const syncFieldMapped = (value: Record<string, unknown> | null) => {
     setFieldMappedOutput(value);
@@ -248,16 +249,16 @@ export default function Form337() {
   };
 
   const handleSave = async () => {
-    if (!activeProjectId || !canSave) return;
+    if (!activeProjectId || !fieldMappedTextValid) return;
     setSaving(true);
     try {
       const payload = {
-        title: form.title,
+        title: form.title.trim() || form.aircraft.nationalityRegistration.trim() || 'Untitled draft',
         formData: form,
         fieldMappedOutput,
         narrativeDraftOutput,
         logbookEntryOutput,
-        status: draftStatus,
+        status: isComplete ? draftStatus : ('draft' as const),
       };
       const aircraftId = selectedAircraftId as any;
       if (recordId) {
@@ -672,7 +673,8 @@ export default function Form337() {
           <label className="flex items-center gap-2 pt-2 text-xs text-white/70">
             <input
               type="checkbox"
-              checked={draftStatus === 'ready_for_review'}
+              checked={isComplete && draftStatus === 'ready_for_review'}
+              disabled={!isComplete}
               onChange={(e) => setDraftStatus(e.target.checked ? 'ready_for_review' : 'draft')}
             />
             Ready for review
@@ -681,22 +683,29 @@ export default function Form337() {
             <Button size="sm" onClick={handleGenerate} disabled={generating || !canGenerate}>
               {generating ? <FiRefreshCw className="mr-1 animate-spin" /> : <FiUpload className="mr-1" />} Generate
             </Button>
-            <Button size="sm" variant="ghost" onClick={handleSave} disabled={saving || !canSave}>
+            <Button size="sm" variant="ghost" onClick={handleSave} disabled={saving || !fieldMappedTextValid}>
               <FiSave className="mr-1" /> Save Draft
             </Button>
-            <Button size="sm" variant="ghost" onClick={handleDownloadOfficial} disabled={!canSave || downloadingOfficial}>
+            <Button size="sm" variant="ghost" onClick={handleDownloadOfficial} disabled={!isComplete || downloadingOfficial}>
               {downloadingOfficial ? <FiRefreshCw className="mr-1 animate-spin" /> : <FiDownload className="mr-1" />} Official PDF
             </Button>
-            <Button size="sm" variant="ghost" onClick={(e) => handleDownloadWorksheet(e)} disabled={!canSave}>
+            <Button size="sm" variant="ghost" onClick={(e) => handleDownloadWorksheet(e)} disabled={!isComplete}>
               <FiDownload className="mr-1" /> Worksheet
             </Button>
-            <Button size="sm" variant="ghost" onClick={handlePrint} disabled={!canSave}>
+            <Button size="sm" variant="ghost" onClick={handlePrint} disabled={!isComplete}>
               <FiPrinter className="mr-1" /> Print
             </Button>
             <Button size="sm" variant="ghost" onClick={resetDraft}>
               New
             </Button>
           </div>
+          {!isComplete ? (
+            <p className="text-xs text-white/70">
+              {fieldMappedTextValid
+                ? 'You can save a draft at any point. Generate the text to review, download or print it.'
+                : 'Correct the field-mapped output to save. It is not valid JSON.'}
+            </p>
+          ) : null}
         </GlassCard>
 
         <GlassCard padding="sm" border className="xl:min-h-0 xl:overflow-y-auto">
@@ -782,9 +791,11 @@ export default function Form337() {
                     <Button size="sm" variant="ghost" onClick={() => loadRecord(record)}>
                       Load
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => toggleRecordStatus(record)}>
-                      {record.status === 'ready_for_review' ? 'To Draft' : 'Mark Ready'}
-                    </Button>
+                    {record.narrativeDraftOutput && record.fieldMappedOutput ? (
+                      <Button size="sm" variant="ghost" onClick={() => toggleRecordStatus(record)}>
+                        {record.status === 'ready_for_review' ? 'To Draft' : 'Mark Ready'}
+                      </Button>
+                    ) : null}
                     <Button size="sm" variant="ghost" onClick={() => deleteRecord(record._id)}>
                       <FiTrash2 className="mr-1" /> Delete
                     </Button>

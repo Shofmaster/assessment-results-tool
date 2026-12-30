@@ -8,8 +8,9 @@ import userEvent from '@testing-library/user-event';
  * each field is reachable by a real label, which is also how screen readers
  * announce it.
  */
+const addRecord = vi.fn();
 vi.mock('../../hooks/useConvexData', () => ({
-  useAddForm337Record: () => vi.fn(),
+  useAddForm337Record: () => addRecord,
   useDefaultClaudeModel: () => 'claude-test',
   useForm337Records: () => [],
   useRemoveForm337Record: () => vi.fn(),
@@ -101,5 +102,17 @@ describe('Form 337 field labels', () => {
     expect(screen.getByLabelText(/engine make/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/unit model/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/unit serial number/i)).toBeInTheDocument();
+  });
+
+  it('saves a draft before anything is generated, and holds back the finished form', async () => {
+    render(<Form337 />);
+    await userEvent.type(screen.getByLabelText(/nationality & registration mark/i), 'N12345');
+    await userEvent.clear(screen.getByLabelText(/draft title/i));
+    expect(screen.getByRole('checkbox', { name: /ready for review/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /print/i })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: /save draft/i }));
+    expect(addRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'N12345', status: 'draft' }),
+    );
   });
 });

@@ -21,7 +21,7 @@ import {
   type DueListProvider,
   type MappedDueItem,
 } from './dueListImporter';
-import { logbookKey, matchDue } from '../../convex/lib/dueMatch';
+import { logbookKey, matchDue, sameLimit } from '../../convex/lib/dueMatch';
 import { formatDateOnly } from '../utils/dueForecast';
 
 export interface FleetTail {
@@ -212,14 +212,9 @@ export const seenOn = (row: Pick<StoredDue, 'reportAsOfDate' | 'createdAt'>) =>
 
 const WHEN = ['nextDueDate', 'nextDueHours', 'nextDueCycles', 'nextDueLandings'] as const;
 
-/** Whether an item is now due at a different time. Hours read off a page are rounded. */
-function moved(old: DueValues, now: DueValues): boolean {
-  return WHEN.some((field) => {
-    const [a, b] = [old[field], now[field]];
-    if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) > 0.11;
-    return a !== b;
-  });
-}
+/** Whether an item is now due at a different time. */
+const moved = (old: DueValues, now: DueValues) =>
+  WHEN.some((field) => !sameLimit(old[field], now[field]));
 
 /** What saving these items would change, matched the same way the server does it. */
 export function compareDue(stored: StoredDue[], items: DueItem[], provider: string, asOf: string) {

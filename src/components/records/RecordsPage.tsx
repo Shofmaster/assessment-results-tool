@@ -195,6 +195,11 @@ function AircraftCard({ aircraft }: { aircraft: AircraftRecords }) {
                   </button>
                 </div>
               ))}
+          {due.length > 1 ? (
+            <span className="block text-white/70">
+              An item in more than one list is counted once in what is due.
+            </span>
+          ) : null}
         </Line>
         <Line label="Logbook">
           {logbook ? (

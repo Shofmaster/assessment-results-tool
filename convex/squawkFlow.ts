@@ -169,10 +169,13 @@ export const finish = mutation({
     if (flow?.finishedAt) return;
     const writeUp = flow?.writeUp;
     if (!flow || !writeUp?.correctiveAction.trim()) throw new ConvexError("Write it up first.");
-    if (!flow.outcome) throw new ConvexError("Say how it ended first: fixed, no fault found or deferred.");
+    if (!flow.outcome) throw new ConvexError("Say how it ended first: fixed, could not duplicate or deferred.");
     const deferred = flow.outcome === "deferred";
     if (deferred && !flow.deferral?.item.trim()) {
       throw new ConvexError("Enter the MEL item or other authority for the deferral first.");
+    }
+    if (deferred && !flow.deferral?.expires && !flow.deferral?.noExpiry) {
+      throw new ConvexError("Enter the date the deferral expires in step 2, or tick No expiry date.");
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new ConvexError("Invalid date");
 

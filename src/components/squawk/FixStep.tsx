@@ -17,7 +17,7 @@ const PART_FIELDS: Array<[keyof Omit<Part, 'id'>, string]> = [
   ['serialOff', 'Serial off'],
   ['serialOn', 'Serial on'],
 ];
-const NO_DEFERRAL = { item: '', category: '', expires: '' };
+const NO_DEFERRAL: NonNullable<Flow['deferral']> = { item: '', category: '', expires: '' };
 
 /** What was found and done, in the mechanic's own words. Nothing here is filled in for them. */
 export default function FixStep({ state: { flow, change } }: { state: SquawkFlowState }) {
@@ -150,11 +150,23 @@ export default function FixStep({ state: { flow, change } }: { state: SquawkFlow
               <input
                 type="date"
                 value={deferral.expires}
+                disabled={deferral.noExpiry}
                 onChange={(e) => change({ deferral: { ...deferral, expires: e.target.value } })}
                 className={area}
               />
             </Labeled>
           </div>
+          <label className="flex min-h-11 items-center gap-3 text-white">
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0"
+              checked={deferral.noExpiry ?? false}
+              onChange={(e) =>
+                change({ deferral: { ...deferral, expires: '', noExpiry: e.target.checked } })
+              }
+            />
+            No expiry date
+          </label>
         </div>
       ) : null}
     </div>

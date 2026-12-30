@@ -140,6 +140,33 @@ describe('createClaudeMessage', () => {
     expect((fetch as any).mock.calls.length).toBe(2);
   });
 
+  it('answers a cancel at once, even behind another request', async () => {
+    let finishFirst = (_: unknown) => {};
+    (fetch as any).mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+    const first = createClaudeMessage(SAMPLE_PARAMS);
+    const asked = new AbortController();
+    const second = createClaudeMessage(SAMPLE_PARAMS, { signal: asked.signal });
+    asked.abort();
+    await expect(second).rejects.toBeInstanceOf(ClaudeRequestCancelledError);
+    finishFirst({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve({ content: [] }) });
+    await first;
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry when the server says a setting has to change first', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      headers: new Headers({ 'x-should-retry': 'false' }),
+      text: () => Promise.resolve('No anthropic API key is configured.'),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+    await expect(
+      createClaudeMessage({ model: 'm', max_tokens: 1, messages: [] })
+    ).rejects.toThrow('No anthropic API key is configured.');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('does not retry 4xx errors other than 429', async () => {
     (fetch as any).mockResolvedValue({
       ok: false,

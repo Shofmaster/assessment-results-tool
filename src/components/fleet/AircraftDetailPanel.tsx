@@ -10,6 +10,7 @@ import LifecycleTimeline from './LifecycleTimeline';
 import { ModificationsTab } from './ModificationsTab';
 import AircraftBaselineEditor from './AircraftBaselineEditor';
 import AircraftIdentityEditor from './AircraftIdentityEditor';
+import RemoveAircraft from './RemoveAircraft';
 import UtilizationRatesEditor from './UtilizationRatesEditor';
 
 type SubTab = 'overview' | 'modifications' | 'ask';
@@ -24,6 +25,7 @@ export default function AircraftDetailPanel({
   projectId,
   openDiscrepancyCount,
   onBack,
+  onRemoved,
   onViewDiscrepancies,
 }: {
   aircraft: AircraftAsset;
@@ -31,6 +33,7 @@ export default function AircraftDetailPanel({
   projectId: string;
   openDiscrepancyCount: number;
   onBack: () => void;
+  onRemoved: () => void;
   onViewDiscrepancies: () => void;
 }) {
   const [subTab, setSubTab] = useState<SubTab>('overview');
@@ -146,6 +149,8 @@ export default function AircraftDetailPanel({
           >
             {showTimeline ? <LifecycleTimeline aircraftId={aircraft._id} /> : null}
           </SettingsCard>
+
+          <RemoveAircraft key={aircraft._id} aircraft={aircraft} onRemoved={onRemoved} />
         </>
       )}
 

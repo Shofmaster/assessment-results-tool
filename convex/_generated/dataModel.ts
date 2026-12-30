@@ -318,7 +318,12 @@ export type DataModel = {
           text: string;
         }>;
         dataUsed?: string;
-        deferral?: { category: string; expires: string; item: string };
+        deferral?: {
+          category: string;
+          expires: string;
+          item: string;
+          noExpiry?: boolean;
+        };
         done?: string;
         finishedAt?: string;
         found?: string;
@@ -376,6 +381,7 @@ export type DataModel = {
       | "flow.deferral.category"
       | "flow.deferral.expires"
       | "flow.deferral.item"
+      | "flow.deferral.noExpiry"
       | "flow.done"
       | "flow.finishedAt"
       | "flow.found"

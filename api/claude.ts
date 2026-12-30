@@ -88,6 +88,10 @@ export default async function handler(req: any, res: any) {
       resolved = await resolveAiKey('anthropic', credentialContext);
     } catch (credErr: any) {
       const status = credErr instanceof AiCredentialError ? credErr.status : 503;
+      // Waiting does not add a missing key, so the app should say so at once.
+      if (credErr instanceof AiCredentialError && !credErr.temporary) {
+        res.setHeader('X-Should-Retry', 'false');
+      }
       res.status(status).send(credErr?.message || 'No Anthropic key is configured.');
       return;
     }
