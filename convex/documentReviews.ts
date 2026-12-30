@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
+import { newest } from "./lib/listing";
 
 const LIST_PAGE_SIZE = 50;
 
@@ -9,10 +10,10 @@ export const listByProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    return await ctx.db
-      .query("documentReviews")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .take(LIST_PAGE_SIZE);
+    return await newest(
+      ctx.db.query("documentReviews").withIndex("by_projectId", (q) => q.eq("projectId", args.projectId)),
+      LIST_PAGE_SIZE,
+    );
   },
 });
 

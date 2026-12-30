@@ -1,9 +1,11 @@
 import { internal } from "./_generated/api";
-import { query, mutation, internalQuery } from "./_generated/server";
+import { query, mutation, internalQuery, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
 import { clearable, editPatch } from "./lib/clearable";
 import { withLiveProject } from "./lib/tenantScope";
 import { requireLogbookEnabled, requireProjectOwner, requireProjectAccess } from "./_helpers";
+import { mergeOldestFirst, newest } from "./lib/listing";
 
 const LIST_PAGE_SIZE = 200;
 
@@ -54,6 +56,21 @@ async function generateCarNumber(ctx: any, projectId: string): Promise<string> {
   return `${yearPrefix}${String(next).padStart(3, "0")}`;
 }
 
+const OPEN_CAP = 1000;
+
+/** Every CAR still being worked. Issues saved before statuses existed have none, and are open. */
+export async function openIssues(ctx: QueryCtx, projectId: Id<"projects">) {
+  const lists = await Promise.all(
+    (["open", "in_progress", "pending_verification", undefined] as const).map((status) =>
+      ctx.db
+        .query("entityIssues")
+        .withIndex("by_projectId_status", (q) => q.eq("projectId", projectId).eq("status", status))
+        .take(OPEN_CAP),
+    ),
+  );
+  return mergeOldestFirst(...lists);
+}
+
 /** List entity issues for a project. Optionally filter by assessment. */
 export const listByProject = query({
   args: {
@@ -63,17 +80,23 @@ export const listByProject = query({
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
     if (args.assessmentId) {
-      return await ctx.db
-        .query("entityIssues")
-        .withIndex("by_projectId_assessment", (q) =>
-          q.eq("projectId", args.projectId).eq("assessmentId", args.assessmentId!)
-        )
-        .take(LIST_PAGE_SIZE);
+      return await newest(
+        ctx.db
+          .query("entityIssues")
+          .withIndex("by_projectId_assessment", (q) =>
+            q.eq("projectId", args.projectId).eq("assessmentId", args.assessmentId!)
+          ),
+        LIST_PAGE_SIZE,
+      );
     }
-    return await ctx.db
-      .query("entityIssues")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .take(LIST_PAGE_SIZE);
+    // Every open CAR, however old, and the latest of the rest.
+    return mergeOldestFirst(
+      await openIssues(ctx, args.projectId),
+      await newest(
+        ctx.db.query("entityIssues").withIndex("by_projectId", (q) => q.eq("projectId", args.projectId)),
+        LIST_PAGE_SIZE,
+      ),
+    );
   },
 });
 
@@ -85,12 +108,14 @@ export const listByStatus = query({
   },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    return await ctx.db
-      .query("entityIssues")
-      .withIndex("by_projectId_status", (q) =>
-        q.eq("projectId", args.projectId).eq("status", args.status)
-      )
-      .take(LIST_PAGE_SIZE);
+    return await newest(
+      ctx.db
+        .query("entityIssues")
+        .withIndex("by_projectId_status", (q) =>
+          q.eq("projectId", args.projectId).eq("status", args.status)
+        ),
+      LIST_PAGE_SIZE,
+    );
   },
 });
 

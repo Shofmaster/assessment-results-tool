@@ -30,6 +30,7 @@ import { Button, GlassCard, PageHeader } from './ui';
 import RosterComplianceDashboard from './roster/RosterComplianceDashboard';
 import ComingDueCard from './dashboard/ComingDueCard';
 import AdWatchCard from './dashboard/AdWatchCard';
+import { todayIso } from '../utils/dates';
 
 type NavItem = { id: string; label: string; href: string; show: boolean };
 
@@ -70,7 +71,7 @@ export default function ComplianceDashboard() {
 
   const summary = useQuery(
     api.qualityDashboard.getCommandCenterSummary,
-    activeProjectId ? { projectId: activeProjectId as any } : 'skip',
+    activeProjectId ? { projectId: activeProjectId as any, today: todayIso() } : 'skip',
   );
   const summaryLoaded = summary !== undefined;
 

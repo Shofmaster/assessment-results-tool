@@ -43,7 +43,8 @@ const rosterPromptFieldArg = v.object({
   placeholder: v.optional(v.string()),
 });
 
-const LIST_PAGE_SIZE = 500;
+/** Rows are small; a shop of 200 people with 20 requirements each stays whole. */
+const LIST_PAGE_SIZE = 5000;
 
 async function assignInitialOrgChartLayout(
   ctx: MutationCtx,
