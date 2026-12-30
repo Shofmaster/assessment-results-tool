@@ -4,6 +4,13 @@ import type { SearchProjectArgs } from './driveSearchIntegration';
 /** Passages kept for the parts catalogue, so a long maintenance manual cannot crowd it out. */
 export const PARTS_PASSAGES = 5;
 
+/** Which of these manuals are parts catalogues (IPC). */
+export function partsCatalogueIds(
+  manuals: Array<{ documentId: string; publicationType?: string }>
+): string[] {
+  return manuals.filter((m) => m.publicationType === 'parts_catalog').map((m) => m.documentId);
+}
+
 /**
  * Searches the parts catalogues on their own as well as the other manuals.
  * A catalogue page is mostly numbers, so it ranks below prose about the same fault.

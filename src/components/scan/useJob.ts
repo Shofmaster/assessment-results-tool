@@ -5,6 +5,7 @@ import {
 } from '../../hooks/useLibraryConvexData';
 import { identifyAircraft, type IdentityResult } from '../../services/jobScan/aircraftIdentity';
 import { manualLabel, scopeManuals } from '../../services/jobScan/manualScope';
+import { partsCatalogueIds } from '../../services/manualAndPartsSearch';
 import { addReading, describeFacts, EMPTY_FACTS } from '../../services/jobScan/screenReader';
 import type { ScanAircraft, ScanPublication, ScreenReading } from '../../services/jobScan/types';
 
@@ -50,9 +51,7 @@ export function useJob(projectId: string) {
       tailNumber: aircraft.tailNumber,
       strictDocuments: true,
       documentIds: [...new Set(used.map((p) => p.documentId))],
-      partsDocumentIds: used
-        .filter((p) => p.publicationType === 'parts_catalog')
-        .map((p) => p.documentId),
+      partsDocumentIds: partsCatalogueIds(used),
       documentLabels: Object.fromEntries(
         used.map((p) => [
           p.documentId,

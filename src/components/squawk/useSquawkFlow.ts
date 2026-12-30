@@ -5,6 +5,7 @@ import type { Id } from '../../../convex/_generated/dataModel';
 import { useQuery } from '../../hooks/useConvexQueryNoThrow';
 import { searchForAircraft } from '../../services/aircraftDocumentSearch';
 import { scopeListedManuals } from '../../services/jobScan/manualScope';
+import { partsCatalogueIds, searchManualsAndParts } from '../../services/manualAndPartsSearch';
 import type { ScanPublication } from '../../services/jobScan/types';
 import type { Flow, FlowSquawk, Passage, PastFix, SavedFlow } from '../../services/squawkFlow';
 
@@ -103,15 +104,15 @@ export function useSquawkFlow(id: string) {
         };
       }
       const documentIds = manuals.map((m) => m.documentId);
-      const { chunks } = await searchForAircraft(convex, aircraft._id, {
-        projectId,
-        query: [squawk.description, squawk.ataChapter, ...(squawk.partNumbers ?? [])]
-          .filter(Boolean)
-          .join(' '),
-        documentIds,
-        driveDocumentIds: documentIds,
-        topK: PASSAGES,
-      });
+      const query = [squawk.description, squawk.ataChapter, ...(squawk.partNumbers ?? [])]
+        .filter(Boolean)
+        .join(' ');
+      // The parts catalogue gets passages of its own, as in Ask, or the manual crowds it out.
+      const { chunks } = await searchManualsAndParts(
+        (args) => searchForAircraft(convex, aircraft._id, args),
+        { projectId, query, documentIds, driveDocumentIds: documentIds, topK: PASSAGES },
+        { documentIds: partsCatalogueIds(manuals), query }
+      );
       return {
         passages: chunks.map((c) => ({
           documentId: String(c.documentId),

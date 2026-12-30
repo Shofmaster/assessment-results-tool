@@ -168,29 +168,41 @@ async function look({ kind, term }, inPage, cmpTabId) {
 
   const read = async () => {
     const lists = (await inPage(findRows, [wanted, '', true])).map((f) => f.result).filter(Boolean);
-    return lists.flatMap((l) => l.rows).slice(0, 40);
+    return {
+      rows: lists.flatMap((l) => l.rows).slice(0, 40),
+      total: lists.reduce((n, l) => n + l.total, 0),
+      redrawn: lists.some((l) => l.fresh > 0),
+    };
   };
-  const before = JSON.stringify(await read());
+  const first = await read();
+  const before = JSON.stringify(first.rows);
   await inPage(pageTabs, [false], 0);
   await inPage(lookUp, [kind, wanted, true], frame.frameId);
 
   // These pages load in pieces and do not say when they are done, so wait for the
-  // rows to change and then hold still.
+  // list to answer and then hold still. A search for rows already showing answers by
+  // drawing them again or by taking the other rows away, with no change in what is read.
+  // A page that shows no answer at all is given 12 tries before its rows are believed.
   let rows = [];
   let last;
+  let lastTotal;
   let still = 0;
   let changed = false;
   for (let i = 0; i < 20 && still < 3; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 600));
+    let found;
     try {
-      rows = await read();
+      found = await read();
     } catch {
       continue; // The page is between two documents.
     }
+    rows = found.rows;
     const now = JSON.stringify(rows);
-    changed ||= now !== before;
-    still = now === last && ((changed && rows.length > 0) || i >= 12) ? still + 1 : 0;
+    changed ||= now !== before || found.total !== first.total || found.redrawn;
+    const answered = changed && rows.length > 0 && found.total === lastTotal;
+    still = now === last && (answered || i >= 12) ? still + 1 : 0;
     last = now;
+    lastTotal = found.total;
   }
   const page = {
     title: (await chrome.tabs.get(cmpTabId)).title ?? '',
