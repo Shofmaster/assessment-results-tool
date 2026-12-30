@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName } from "convex/server";
 import * as aircraftAssets from "../aircraftAssets";
 import * as entityIssues from "../entityIssues";
+import * as qualityDashboard from "../qualityDashboard";
 import * as aircraftComponents from "../aircraftComponents";
 import * as aircraftModifications from "../aircraftModifications";
 import * as auditChecklists from "../auditChecklists";
@@ -49,7 +50,7 @@ function makeCtx(subject: string | null, tables: Record<string, Row[]>) {
       .flat()
       .find((row) => row._id === id) ?? null;
   const read = (rows: Row[]): any => ({
-    order: () => read(rows),
+    order: (direction?: string) => read(direction === "desc" ? [...rows].reverse() : rows),
     collect: async () => rows,
     first: async () => rows[0] ?? null,
     unique: async () => rows[0] ?? null,
@@ -621,6 +622,29 @@ describe("people on the shop's home screen", () => {
     ];
     const { people } = await run(shopHome.today, rival, { projectId: "proj:rival" });
     expect(people).toEqual([{ _id: "a:late", person: "Sam", requirement: "Fuel cell", dueDate: "2020-01-01" }]);
+  });
+});
+
+describe("long lists", () => {
+  it("keeps the newest CARs and every open one, oldest first", async () => {
+    tables.entityIssues = Array.from({ length: 260 }, (_, i) => ({
+      _id: `car:${i}`,
+      _creationTime: i,
+      projectId: "proj:rival",
+      title: `CAR ${i}`,
+      severity: "minor",
+      status: i === 3 ? "open" : "closed",
+      dueDate: i === 3 ? "2020-01-01" : undefined,
+    }));
+    const list = await run(entityIssues.listByProject, rival, { projectId: "proj:rival" });
+    const ids = list.map((row: { _id: string }) => row._id);
+    expect(ids).toContain("car:3");
+    expect(ids).toContain("car:259");
+    expect(ids).not.toContain("car:10");
+    expect(ids.slice(0, 2)).toEqual(["car:3", "car:60"]);
+
+    const summary = await run(qualityDashboard.getCommandCenterSummary, rival, { projectId: "proj:rival" });
+    expect(summary.issues.overdue.map((row: { _id: string }) => row._id)).toEqual(["car:3"]);
   });
 });
 

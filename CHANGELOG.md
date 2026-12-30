@@ -16,6 +16,23 @@ git reset --hard <commit-hash>
 
 ---
 
+## 2026-12-30 — Long lists keep the newest rows, and every open CAR
+
+### Summary
+
+- **Long lists kept the oldest rows.** Once a project passed a list's limit, the newest work quietly
+  disappeared: CARs past 200, saved analyses and paperwork reviews past 50, audit simulations past
+  100, and roster assignments past 500. Lists now keep the newest rows.
+- **Every open CAR shows**, however old, in the CAR list and on the quality dashboard. The
+  dashboard's overdue and due-soon CARs were worked out from the oldest 200 only.
+- The roster and the dashboard's training counts hold up to 5,000 rows.
+- The quality dashboard uses the person's own day, so a CAR due today is not called overdue in
+  the evening.
+
+**Deploy:** Convex and the web app can go in either order; nothing in the schema changes.
+
+---
+
 ## 2026-12-30 — Guided squawk searches the parts catalogue on its own
 
 ### Summary

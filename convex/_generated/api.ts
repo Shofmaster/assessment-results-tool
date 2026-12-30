@@ -3821,7 +3821,7 @@ export const api: {
     getCommandCenterSummary: FunctionReference<
       "query",
       "public",
-      { projectId: Id<"projects"> },
+      { projectId: Id<"projects">; today?: string },
       any
     >;
   };

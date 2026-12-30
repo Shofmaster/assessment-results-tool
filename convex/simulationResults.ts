@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { requireProjectAccess, requireProjectOwner } from "./_helpers";
+import { newest } from "./lib/listing";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -9,10 +10,10 @@ export const listByProject = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    const rows = await ctx.db
-      .query("simulationResults")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .take(LIST_PAGE_SIZE);
+    const rows = await newest(
+      ctx.db.query("simulationResults").withIndex("by_projectId", (q) => q.eq("projectId", args.projectId)),
+      LIST_PAGE_SIZE,
+    );
     return rows.map(({ messages, faaConfig, ...rest }) => ({
       ...rest,
       messageCount: Array.isArray(messages) ? messages.length : 0,
@@ -29,10 +30,10 @@ export const searchByProject = query({
   },
   handler: async (ctx, args) => {
     await requireProjectAccess(ctx, args.projectId);
-    const rows = await ctx.db
-      .query("simulationResults")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .take(LIST_PAGE_SIZE);
+    const rows = await newest(
+      ctx.db.query("simulationResults").withIndex("by_projectId", (q) => q.eq("projectId", args.projectId)),
+      LIST_PAGE_SIZE,
+    );
 
     const queryText = (args.searchText ?? "").trim().toLowerCase();
     const limit = Math.max(1, Math.min(args.limit ?? LIST_PAGE_SIZE, LIST_PAGE_SIZE));

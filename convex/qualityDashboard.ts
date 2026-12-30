@@ -2,9 +2,11 @@ import { query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireProjectAccess } from "./_helpers";
 import { isProjectFeatureEnabled, PROFILE_FEATURE_KEYS } from "./lib/profileEngine";
+import { openIssues } from "./entityIssues";
+import { mergeOldestFirst, newest } from "./lib/listing";
 
 const ISSUE_PAGE = 200;
-const ROSTER_PAGE = 500;
+const ROSTER_PAGE = 5000;
 
 /** Calendar schedule next due (aligned with src/types/inspectionSchedule.ts v1). */
 function computeNextDueIso(item: {
@@ -80,16 +82,24 @@ function checklistItemEffectiveDueIso(item: {
  * Aggregated readiness data for the Quality command center (Chief Inspector / QM).
  */
 export const getCommandCenterSummary = query({
-  args: { projectId: v.id("projects") },
+  args: {
+    projectId: v.id("projects"),
+    /** The person's own day, so something due today is not called overdue in the evening. */
+    today: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const userId = await requireProjectAccess(ctx, args.projectId);
-    const today = todayIsoUtc();
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(args.today ?? "") ? args.today! : todayIsoUtc();
     const dueSoonCutoff = addDaysIsoUtc(today, 30);
 
-    const issues = await ctx.db
-      .query("entityIssues")
-      .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
-      .take(ISSUE_PAGE);
+    // Every open CAR counts toward overdue and due soon, however old it is.
+    const issues = mergeOldestFirst(
+      await openIssues(ctx, args.projectId),
+      await newest(
+        ctx.db.query("entityIssues").withIndex("by_projectId", (q) => q.eq("projectId", args.projectId)),
+        ISSUE_PAGE,
+      ),
+    );
 
     const statusCounts: Record<string, number> = {};
     const openLike = new Set(["open", "in_progress", "pending_verification"]);

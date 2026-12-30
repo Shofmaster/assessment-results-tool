@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useAppStore } from '../store/appStore';
 import { useQuery } from './useConvexQueryNoThrow';
 import { api } from '../../convex/_generated/api';
+import { todayIso } from '../utils/dates';
 import {
   navAttentionLevel,
   navAttentionTitle,
@@ -26,7 +27,7 @@ export function useReadinessSummary(opts: {
 
   const summary = useQuery(
     api.qualityDashboard.getCommandCenterSummary,
-    activeProjectId ? { projectId: activeProjectId as any } : 'skip',
+    activeProjectId ? { projectId: activeProjectId as any, today: todayIso() } : 'skip',
   ) as CommandCenterSummaryLike | undefined;
 
   const scopeLevel = useMemo(
